@@ -29,12 +29,20 @@
     "no": "No"
   },
   "home": {
-    "heading": "Bienvenidos",
-    "intro": "Lleva el control de los juegos de mesa de la familia, las partidas y las valoraciones. Las estadísticas llegarán pronto.",
-    "serverStatus": "Estado del servidor",
-    "statusChecking": "Comprobando…",
-    "statusOk": "OK",
-    "statusDown": "No disponible"
+    "heading": "Resumen",
+    "noGames": "Añade vuestros juegos para empezar a registrar partidas y valoraciones.",
+    "games": "juego activo | juegos activos",
+    "sessions": "partida jugada | partidas jugadas",
+    "playtime": "jugado en total",
+    "mostPlayed": "Más jugados",
+    "topRated": "Mejor valorados",
+    "leastRecent": "Sin jugar desde hace tiempo",
+    "favorites": "Favoritos de la familia",
+    "noSessions": "Todavía no hay partidas registradas.",
+    "noRatings": "Todavía no hay valoraciones.",
+    "noRatingsYet": "todavía sin valoraciones",
+    "recent": "Partidas recientes",
+    "allSessions": "Todas las partidas"
   },
   "setup": {
     "title": "¡Bienvenidos! Vamos a configurarlo",

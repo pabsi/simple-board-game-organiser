@@ -29,12 +29,20 @@
     "no": "No"
   },
   "home": {
-    "heading": "Welcome",
-    "intro": "Keep track of your family's board games, play sessions and ratings. Stats are coming soon.",
-    "serverStatus": "Server status",
-    "statusChecking": "Checking…",
-    "statusOk": "OK",
-    "statusDown": "Unreachable"
+    "heading": "Overview",
+    "noGames": "Add your games to start tracking sessions and ratings.",
+    "games": "active game | active games",
+    "sessions": "session played | sessions played",
+    "playtime": "played in total",
+    "mostPlayed": "Most played",
+    "topRated": "Top rated",
+    "leastRecent": "Not played for a while",
+    "favorites": "Family favourites",
+    "noSessions": "No sessions logged yet.",
+    "noRatings": "No ratings yet.",
+    "noRatingsYet": "no ratings yet",
+    "recent": "Recent sessions",
+    "allSessions": "All sessions"
   },
   "setup": {
     "title": "Welcome! Let's set things up",

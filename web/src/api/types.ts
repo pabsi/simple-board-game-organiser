@@ -122,3 +122,21 @@ export interface GameRatings {
   rating_count: number
   members: Rater[]
 }
+
+export interface Stats {
+  /** All sessions, including archived games'. */
+  sessions: number
+  total_minutes: number
+  active_games: number
+  /** Active games only, at most 5 each. */
+  most_played: Game[]
+  top_rated: Game[]
+  /** Never-played games first. */
+  least_recently_played: Game[]
+  member_favorites: {
+    member_id: number
+    name: string
+    color: string | null
+    games: { game_id: number; name: string; stars: number }[]
+  }[]
+}
