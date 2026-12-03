@@ -10,6 +10,7 @@ import type {
   Session,
   SessionInput,
   SessionListQuery,
+  Stats,
 } from './types'
 
 export { ApiError } from './client'
@@ -46,6 +47,8 @@ export const api = {
   createSession: (input: SessionInput) => request<Session>('POST', '/api/sessions', input),
   updateSession: (id: number, input: SessionInput) => request<Session>('PATCH', `/api/sessions/${id}`, input),
   deleteSession: (id: number) => request<void>('DELETE', `/api/sessions/${id}`),
+
+  getStats: () => request<Stats>('GET', '/api/stats'),
 
   getGameRatings: (gameId: number) => request<GameRatings>('GET', `/api/games/${gameId}/ratings`),
   rateGame: (gameId: number, memberId: number, stars: number) =>

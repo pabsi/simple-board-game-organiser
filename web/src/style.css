@@ -461,3 +461,34 @@ button.small {
     padding: 0.2rem 0.25rem;
   }
 }
+
+/* Dashboard: stat tiles and cards that fill the row on wide screens. */
+.stat-tiles,
+.dashboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--pico-spacing);
+  margin-bottom: var(--pico-spacing);
+}
+
+.stat-tiles article,
+.dashboard article {
+  margin: 0;
+}
+
+.stat-tiles p {
+  margin: 0;
+}
+
+.stat-value {
+  font-size: 2rem;
+  font-weight: bold;
+}
+
+.dashboard li .push-right {
+  float: right;
+}
+
+.dashboard ul.favorites li {
+  list-style: none;
+}
