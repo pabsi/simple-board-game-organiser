@@ -548,6 +548,28 @@ button.small {
   color: var(--pico-contrast);
 }
 
+/* All three buttons share one height; the toggle is square. */
+.app-toolbar button {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.app-toolbar .theme-toggle {
+  width: 30px;
+}
+
+/* Pico's focus ring only for keyboard focus, not after a mouse click. */
+.app-toolbar button:focus {
+  --pico-box-shadow: none;
+}
+
+.app-toolbar button:focus-visible {
+  outline: 2px solid var(--pico-primary);
+  outline-offset: 1px;
+}
+
 .app-toolbar .flag img {
   display: block;
   border-radius: 2px;
