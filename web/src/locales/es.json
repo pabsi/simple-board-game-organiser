@@ -5,7 +5,8 @@
   "nav": {
     "language": "Idioma",
     "home": "Inicio",
-    "settings": "Ajustes"
+    "settings": "Ajustes",
+    "games": "Juegos"
   },
   "languages": {
     "en": "English",
@@ -20,11 +21,15 @@
     "next": "Siguiente",
     "back": "Atrás",
     "loading": "Cargando…",
-    "actions": "Acciones"
+    "actions": "Acciones",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "yes": "Sí",
+    "no": "No"
   },
   "home": {
     "heading": "Bienvenidos",
-    "intro": "Lleva el control de los juegos de mesa de la familia, las partidas y las valoraciones. Los juegos, partidas y valoraciones llegarán pronto.",
+    "intro": "Lleva el control de los juegos de mesa de la familia, las partidas y las valoraciones. Las partidas y valoraciones llegarán pronto.",
     "serverStatus": "Estado del servidor",
     "statusChecking": "Comprobando…",
     "statusOk": "OK",
@@ -68,16 +73,85 @@
     "setup_already_completed": "La configuración ya se ha completado.",
     "member_not_found": "Ese miembro ya no existe.",
     "member_name_taken": "Ya existe un miembro con ese nombre (puede estar archivado).",
-    "last_active_member": "Al menos un miembro debe seguir activo."
+    "last_active_member": "Al menos un miembro debe seguir activo.",
+    "game_not_found": "Ese juego ya no existe.",
+    "game_name_taken": "Ya existe un juego con ese nombre (puede estar archivado).",
+    "game_has_sessions": "Este juego ya se ha jugado: se puede archivar, pero no eliminar."
   },
   "fieldErrors": {
     "required": "Este campo es obligatorio.",
     "too_long": "Es demasiado largo.",
     "duplicate": "Este nombre está repetido.",
-    "invalid": "Este valor no es válido."
+    "invalid": "Este valor no es válido.",
+    "out_of_range": "Este valor está fuera de rango.",
+    "less_than_min": "Debe ser como mínimo el número mínimo de jugadores.",
+    "invalid_bgg_link": "Debe ser un enlace https://boardgamegeek.com/…"
   },
   "notFound": {
     "heading": "Página no encontrada",
     "back": "Volver al inicio"
+  },
+  "games": {
+    "title": "Juegos",
+    "add": "Añadir juego",
+    "addFirst": "Añade tu primer juego",
+    "newTitle": "Nuevo juego",
+    "editTitle": "Editar juego",
+    "backToList": "Todos los juegos",
+    "search": "Buscar por nombre",
+    "allTypes": "Todos los tipos",
+    "coopOnly": "Solo cooperativos",
+    "portableOnly": "Solo portátiles",
+    "showArchived": "Mostrar archivados",
+    "sortBy": "Ordenar por",
+    "order": "Orden",
+    "asc": "Ascendente ↑",
+    "desc": "Descendente ↓",
+    "sorts": {
+      "name": "Nombre",
+      "created": "Fecha de alta",
+      "year": "Año",
+      "duration": "Duración",
+      "players": "Máx. jugadores"
+    },
+    "empty": "Todavía no hay juegos.",
+    "noMatches": "Ningún juego coincide con estos filtros.",
+    "clearFilters": "Quitar filtros",
+    "tags": "Etiquetas",
+    "coop": "Cooperativo",
+    "portable": "Portátil",
+    "archived": "Archivado",
+    "archive": "Archivar",
+    "restore": "Restaurar",
+    "viewOnBgg": "Ver en BoardGameGeek",
+    "addedOn": "Añadido",
+    "typeHelp": "Elige un tipo existente o escribe uno nuevo.",
+    "portableHelp": "Ideal para viajar: ocupa poco espacio.",
+    "cannotDelete": "Jugado una vez: este juego se puede archivar, pero no eliminar. | Jugado {n} veces: este juego se puede archivar, pero no eliminar.",
+    "deleteTitle": "¿Eliminar juego?",
+    "deleteMessage": "«{name}» se eliminará para siempre. No se puede deshacer.",
+    "sessionsAndRatings": "Partidas y valoraciones",
+    "comingSoon": "Llegará en una versión posterior.",
+    "fields": {
+      "name": "Nombre",
+      "type": "Tipo",
+      "players": "Jugadores",
+      "minPlayers": "Mín. jugadores",
+      "maxPlayers": "Máx. jugadores",
+      "estMinutes": "Duración",
+      "year": "Año",
+      "isCoop": "Cooperativo",
+      "portable": "Portátil",
+      "bggLink": "Enlace a BoardGameGeek",
+      "notes": "Notas"
+    }
+  },
+  "format": {
+    "playersRange": "{min}–{max}",
+    "playersMin": "{min}+",
+    "playersMax": "hasta {max}",
+    "minutes": "{n} min",
+    "hours": "{h} h",
+    "hoursMinutes": "{h} h {m} min"
   }
 }

@@ -5,7 +5,8 @@
   "nav": {
     "language": "Language",
     "home": "Home",
-    "settings": "Settings"
+    "settings": "Settings",
+    "games": "Games"
   },
   "languages": {
     "en": "English",
@@ -20,11 +21,15 @@
     "next": "Next",
     "back": "Back",
     "loading": "Loading…",
-    "actions": "Actions"
+    "actions": "Actions",
+    "edit": "Edit",
+    "delete": "Delete",
+    "yes": "Yes",
+    "no": "No"
   },
   "home": {
     "heading": "Welcome",
-    "intro": "Keep track of your family's board games, play sessions and ratings. Games, sessions and ratings are coming soon.",
+    "intro": "Keep track of your family's board games, play sessions and ratings. Sessions and ratings are coming soon.",
     "serverStatus": "Server status",
     "statusChecking": "Checking…",
     "statusOk": "OK",
@@ -68,16 +73,85 @@
     "setup_already_completed": "Setup has already been completed.",
     "member_not_found": "That member no longer exists.",
     "member_name_taken": "There is already a member with that name (it may be archived).",
-    "last_active_member": "At least one member must stay active."
+    "last_active_member": "At least one member must stay active.",
+    "game_not_found": "That game no longer exists.",
+    "game_name_taken": "There is already a game with that name (it may be archived).",
+    "game_has_sessions": "This game has been played, so it can be archived but not deleted."
   },
   "fieldErrors": {
     "required": "This field is required.",
     "too_long": "This is too long.",
     "duplicate": "This name is used twice.",
-    "invalid": "This value is not valid."
+    "invalid": "This value is not valid.",
+    "out_of_range": "This value is out of range.",
+    "less_than_min": "Must be at least the minimum number of players.",
+    "invalid_bgg_link": "Must be an https://boardgamegeek.com/… link."
   },
   "notFound": {
     "heading": "Page not found",
     "back": "Back to home"
+  },
+  "games": {
+    "title": "Games",
+    "add": "Add game",
+    "addFirst": "Add your first game",
+    "newTitle": "New game",
+    "editTitle": "Edit game",
+    "backToList": "All games",
+    "search": "Search by name",
+    "allTypes": "All types",
+    "coopOnly": "Co-op only",
+    "portableOnly": "Portable only",
+    "showArchived": "Show archived",
+    "sortBy": "Sort by",
+    "order": "Order",
+    "asc": "Ascending ↑",
+    "desc": "Descending ↓",
+    "sorts": {
+      "name": "Name",
+      "created": "Date added",
+      "year": "Year",
+      "duration": "Play time",
+      "players": "Max players"
+    },
+    "empty": "There are no games yet.",
+    "noMatches": "No games match these filters.",
+    "clearFilters": "Clear filters",
+    "tags": "Tags",
+    "coop": "Co-op",
+    "portable": "Portable",
+    "archived": "Archived",
+    "archive": "Archive",
+    "restore": "Restore",
+    "viewOnBgg": "View on BoardGameGeek",
+    "addedOn": "Added",
+    "typeHelp": "Pick an existing type or type a new one.",
+    "portableHelp": "Travel-friendly: takes up little space.",
+    "cannotDelete": "Played once: this game can be archived but not deleted. | Played {n} times: this game can be archived but not deleted.",
+    "deleteTitle": "Delete game?",
+    "deleteMessage": "“{name}” will be permanently deleted. This cannot be undone.",
+    "sessionsAndRatings": "Sessions and ratings",
+    "comingSoon": "Coming in a later version.",
+    "fields": {
+      "name": "Name",
+      "type": "Type",
+      "players": "Players",
+      "minPlayers": "Min players",
+      "maxPlayers": "Max players",
+      "estMinutes": "Play time",
+      "year": "Year",
+      "isCoop": "Co-op",
+      "portable": "Portable",
+      "bggLink": "BoardGameGeek link",
+      "notes": "Notes"
+    }
+  },
+  "format": {
+    "playersRange": "{min}–{max}",
+    "playersMin": "{min}+",
+    "playersMax": "up to {max}",
+    "minutes": "{n} min",
+    "hours": "{h} h",
+    "hoursMinutes": "{h} h {m} min"
   }
 }

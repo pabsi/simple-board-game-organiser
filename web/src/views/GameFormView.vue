@@ -1,0 +1,184 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+import { api, ApiError, type GameInput } from '../api'
+import TypeCombobox from '../components/TypeCombobox.vue'
+import { useErrorMessages } from '../errors'
+
+const props = defineProps<{ id?: string }>()
+const { t } = useI18n()
+const router = useRouter()
+const { errorMessage, fieldMessage } = useErrorMessages()
+
+const gameId = computed(() => (props.id ? Number(props.id) : null))
+const loading = ref(gameId.value !== null)
+const saving = ref(false)
+const formError = ref('')
+const errors = ref<Record<string, string>>({})
+
+const form = reactive({
+  name: '',
+  type: '',
+  min_players: '' as string | number,
+  max_players: '' as string | number,
+  est_minutes: '' as string | number,
+  year: '' as string | number,
+  is_coop: false,
+  portable: false,
+  bgg_link: '',
+  notes: '',
+})
+
+const NUMBER_FIELDS = ['min_players', 'max_players', 'est_minutes', 'year'] as const
+
+onMounted(async () => {
+  if (gameId.value === null) return
+  try {
+    const g = await api.getGame(gameId.value)
+    Object.assign(form, {
+      name: g.name,
+      type: g.type ?? '',
+      min_players: g.min_players ?? '',
+      max_players: g.max_players ?? '',
+      est_minutes: g.est_minutes ?? '',
+      year: g.year ?? '',
+      is_coop: g.is_coop,
+      portable: g.portable,
+      bgg_link: g.bgg_link ?? '',
+      notes: g.notes ?? '',
+    })
+  } catch (err) {
+    formError.value = errorMessage(err)
+  } finally {
+    loading.value = false
+  }
+})
+
+/** Converts the form to the API body; number inputs give '' when empty. */
+function toInput(): GameInput | null {
+  const fieldErrors: Record<string, string> = {}
+  const input: GameInput = {
+    name: form.name.trim(),
+    type: form.type.trim() || null,
+    is_coop: form.is_coop,
+    portable: form.portable,
+    bgg_link: form.bgg_link.trim() || null,
+    notes: form.notes.trim() || null,
+  }
+  for (const f of NUMBER_FIELDS) {
+    const raw = form[f]
+    if (raw === '' || raw === null) {
+      input[f] = null
+    } else if (Number.isInteger(Number(raw))) {
+      input[f] = Number(raw)
+    } else {
+      fieldErrors[f] = 'invalid'
+    }
+  }
+  if (!input.name) fieldErrors.name = 'required'
+  errors.value = fieldErrors
+  return Object.keys(fieldErrors).length ? null : input
+}
+
+async function save() {
+  formError.value = ''
+  const input = toInput()
+  if (!input) return
+  saving.value = true
+  try {
+    const g = gameId.value === null ? await api.createGame(input) : await api.updateGame(gameId.value, input)
+    await router.push(`/games/${g.id}`)
+  } catch (err) {
+    if (err instanceof ApiError && err.code === 'validation_failed') {
+      errors.value = err.fields
+    } else if (err instanceof ApiError && err.code === 'game_name_taken') {
+      errors.value = { name: 'taken' }
+    } else {
+      formError.value = errorMessage(err)
+    }
+  } finally {
+    saving.value = false
+  }
+}
+
+function invalid(field: string) {
+  return errors.value[field] ? 'true' : undefined
+}
+</script>
+
+<template>
+  <h1>{{ gameId === null ? t('games.newTitle') : t('games.editTitle') }}</h1>
+  <p v-if="loading" aria-busy="true">{{ t('common.loading') }}</p>
+  <form v-else class="game-form" novalidate @submit.prevent="save">
+    <p v-if="formError" role="alert" class="error">{{ formError }}</p>
+
+    <label>
+      {{ t('games.fields.name') }} *
+      <input v-model="form.name" type="text" maxlength="100" required :aria-invalid="invalid('name')" aria-describedby="name-error" />
+      <small v-if="errors.name" id="name-error">{{ errors.name === 'taken' ? t('errors.game_name_taken') : fieldMessage(errors.name) }}</small>
+    </label>
+
+    <label for="game-type">{{ t('games.fields.type') }}</label>
+    <TypeCombobox id="game-type" v-model="form.type" :invalid="!!errors.type" describedby="type-help" />
+    <small id="type-help">{{ errors.type ? fieldMessage(errors.type) : t('games.typeHelp') }}</small>
+
+    <div class="grid">
+      <label>
+        {{ t('games.fields.minPlayers') }}
+        <input v-model="form.min_players" type="number" min="1" max="99" step="1" :aria-invalid="invalid('min_players')" />
+        <small v-if="errors.min_players">{{ fieldMessage(errors.min_players) }}</small>
+      </label>
+      <label>
+        {{ t('games.fields.maxPlayers') }}
+        <input v-model="form.max_players" type="number" min="1" max="99" step="1" :aria-invalid="invalid('max_players')" />
+        <small v-if="errors.max_players">{{ fieldMessage(errors.max_players) }}</small>
+      </label>
+      <label>
+        {{ t('games.fields.estMinutes') }}
+        <input v-model="form.est_minutes" type="number" min="1" max="1440" step="1" :aria-invalid="invalid('est_minutes')" />
+        <small v-if="errors.est_minutes">{{ fieldMessage(errors.est_minutes) }}</small>
+      </label>
+      <label>
+        {{ t('games.fields.year') }}
+        <input v-model="form.year" type="number" min="1000" step="1" :aria-invalid="invalid('year')" />
+        <small v-if="errors.year">{{ fieldMessage(errors.year) }}</small>
+      </label>
+    </div>
+
+    <fieldset>
+      <label>
+        <input v-model="form.is_coop" type="checkbox" role="switch" />
+        {{ t('games.fields.isCoop') }}
+      </label>
+      <label>
+        <input v-model="form.portable" type="checkbox" role="switch" aria-describedby="portable-help" />
+        {{ t('games.fields.portable') }}
+      </label>
+      <small id="portable-help" class="switch-help">{{ t('games.portableHelp') }}</small>
+    </fieldset>
+
+    <label>
+      {{ t('games.fields.bggLink') }}
+      <input
+        v-model="form.bgg_link"
+        type="url"
+        maxlength="500"
+        placeholder="https://boardgamegeek.com/boardgame/…"
+        :aria-invalid="invalid('bgg_link')"
+      />
+      <small v-if="errors.bgg_link">{{ fieldMessage(errors.bgg_link) }}</small>
+    </label>
+
+    <label>
+      {{ t('games.fields.notes') }}
+      <textarea v-model="form.notes" rows="4" maxlength="2000" :aria-invalid="invalid('notes')"></textarea>
+      <small v-if="errors.notes">{{ fieldMessage(errors.notes) }}</small>
+    </label>
+
+    <div class="actions">
+      <button type="submit" :aria-busy="saving" :disabled="saving">{{ t('common.save') }}</button>
+      <button type="button" class="secondary outline" @click="router.back()">{{ t('common.cancel') }}</button>
+    </div>
+  </form>
+</template>

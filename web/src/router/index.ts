@@ -14,6 +14,15 @@ export const router = createRouter({
   routes: [
     { path: '/', name: 'home', component: HomeView },
     { path: '/setup', name: 'setup', component: () => import('../views/SetupView.vue'), meta: { bare: true } },
+    { path: '/games', name: 'games', component: () => import('../views/GamesView.vue') },
+    { path: '/games/new', name: 'game-new', component: () => import('../views/GameFormView.vue') },
+    { path: '/games/:id(\\d+)', name: 'game', component: () => import('../views/GameDetailView.vue'), props: true },
+    {
+      path: '/games/:id(\\d+)/edit',
+      name: 'game-edit',
+      component: () => import('../views/GameFormView.vue'),
+      props: true,
+    },
     { path: '/settings', name: 'settings', component: () => import('../views/SettingsView.vue') },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFoundView.vue') },
   ],
