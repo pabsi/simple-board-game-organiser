@@ -101,7 +101,8 @@ onMounted(async () => {
     <RouterLink to="/games/new" role="button">{{ t('games.add') }}</RouterLink>
   </header>
 
-  <form class="filters" role="search" @submit.prevent>
+  <search>
+  <form class="filters" @submit.prevent>
     <input v-model="search" type="search" :placeholder="t('games.search')" :aria-label="t('games.search')" />
     <select
       :value="query.type"
@@ -151,6 +152,7 @@ onMounted(async () => {
       </select>
     </div>
   </form>
+  </search>
 
   <p v-if="loading && games.length === 0" aria-busy="true">{{ t('common.loading') }}</p>
   <p v-else-if="error" role="alert" class="error">{{ error }}</p>
