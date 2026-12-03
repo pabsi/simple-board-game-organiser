@@ -7,7 +7,8 @@ import { defineConfig } from 'vite'
 const backend = 'http://127.0.0.1:8080'
 
 export default defineConfig({
-  plugins: [vue()],
+  // <search> is HTML (https://html.spec.whatwg.org/#the-search-element) but not yet in Vue's tag list.
+  plugins: [vue({ template: { compilerOptions: { isCustomElement: (tag) => tag === 'search' } } })],
   // vue-i18n esm-bundler feature flags (see node_modules/vue-i18n/README.md).
   define: {
     __VUE_I18N_FULL_INSTALL__: true,
