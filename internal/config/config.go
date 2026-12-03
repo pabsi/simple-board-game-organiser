@@ -1,0 +1,40 @@
+// Package config loads runtime configuration from environment variables.
+package config
+
+import (
+	"fmt"
+	"log/slog"
+	"os"
+	"strconv"
+)
+
+// Config holds the runtime configuration of the server.
+type Config struct {
+	// Port is the TCP port the HTTP server listens on (env PORT, default 8080).
+	Port string
+	// LogLevel is the minimum log level (env LOG_LEVEL: debug, info, warn, error; default info).
+	LogLevel slog.Level
+}
+
+// Load reads the configuration from the environment and validates it.
+func Load() (Config, error) {
+	cfg := Config{Port: getenv("PORT", "8080")}
+
+	if p, err := strconv.Atoi(cfg.Port); err != nil || p < 1 || p > 65535 {
+		return Config{}, fmt.Errorf("invalid PORT %q: must be an integer between 1 and 65535", cfg.Port)
+	}
+
+	level := getenv("LOG_LEVEL", "info")
+	if err := cfg.LogLevel.UnmarshalText([]byte(level)); err != nil {
+		return Config{}, fmt.Errorf("invalid LOG_LEVEL %q: %w", level, err)
+	}
+
+	return cfg, nil
+}
+
+func getenv(key, fallback string) string {
+	if v, ok := os.LookupEnv(key); ok && v != "" {
+		return v
+	}
+	return fallback
+}

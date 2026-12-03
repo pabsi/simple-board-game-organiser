@@ -1,0 +1,24 @@
+{
+  "app": {
+    "title": "Board Game Organiser"
+  },
+  "nav": {
+    "language": "Language"
+  },
+  "languages": {
+    "en": "English",
+    "es": "Español"
+  },
+  "home": {
+    "heading": "Welcome",
+    "intro": "Keep track of your family's board games, play sessions and ratings. This is a placeholder page: features are coming soon.",
+    "serverStatus": "Server status",
+    "statusChecking": "Checking…",
+    "statusOk": "OK",
+    "statusDown": "Unreachable"
+  },
+  "notFound": {
+    "heading": "Page not found",
+    "back": "Back to home"
+  }
+}

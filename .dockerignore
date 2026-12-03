@@ -1,0 +1,13 @@
+.git
+.gitignore
+**/node_modules
+internal/web/dist
+bin
+data
+*.db
+*.db-wal
+*.db-shm
+*.md
+compose.yaml
+Dockerfile
+.dockerignore

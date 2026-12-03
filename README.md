@@ -2,7 +2,7 @@
 
 A small self-hosted web app for a family to keep track of its board games: what we own, when we played, for how long, who played, and how each of us rates each game.
 
-> **Status:** planning. Nothing is runnable yet. See [PLAN.md](PLAN.md) for scope, design and milestones.
+> **Status:** M0 (scaffolding) done; it serves a placeholder page. See [PLAN.md](PLAN.md) for scope, design and milestones.
 
 ## What it does (v1)
 
@@ -22,3 +22,28 @@ A small self-hosted web app for a family to keep track of its board games: what 
 ## Intended use
 
 The app runs on a home network. **It has no authentication: do not expose it to the internet.**
+
+## Running it
+
+Requires Docker with the Compose v2 plugin (`docker compose`).
+
+```sh
+make docker        # build the image and start it on http://localhost:8080
+make docker-down   # stop it (the data volume is kept)
+```
+
+## Development
+
+Requires Go 1.25+, Node.js 22.12+ (Vite 8) and GNU Make.
+
+```sh
+make web-install   # install frontend dependencies
+make dev           # Go API on :8080 + Vite dev server on :5173 (open :5173)
+make test          # go vet + go test
+make build         # single binary in bin/server, with the frontend embedded
+make help          # list all targets
+```
+
+The frontend is built into `internal/web/dist` and embedded in the Go binary. That directory is not committed. `make test` and `make dev` create a placeholder there if it is missing, so Go compiles without a Node build. Plain `go test ./...` on a fresh clone fails until you run `make web-stub` or `make web-build`.
+
+Configuration is read from environment variables: `PORT` (default `8080`) and `LOG_LEVEL` (`debug`, `info`, `warn` or `error`; default `info`).

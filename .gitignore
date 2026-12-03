@@ -1,0 +1,12 @@
+# Frontend
+web/node_modules/
+internal/web/dist/
+
+# Build output
+/bin/
+
+# Local data
+*.db
+*.db-wal
+*.db-shm
+/data/
