@@ -19,6 +19,10 @@ onMounted(async () => {
   <article>
     <h1>{{ t('home.heading') }}</h1>
     <p>{{ t('home.intro') }}</p>
+    <div class="actions">
+      <RouterLink to="/sessions/new" role="button">{{ t('sessions.add') }}</RouterLink>
+      <RouterLink to="/games/new" role="button" class="secondary">{{ t('games.add') }}</RouterLink>
+    </div>
     <footer>
       {{ t('home.serverStatus') }}:
       <strong :data-status="status">

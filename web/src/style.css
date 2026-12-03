@@ -345,3 +345,41 @@ dl.details dd {
   margin: -0.25rem 0 var(--pico-spacing) calc(2.25em + 0.5rem);
   color: var(--pico-muted-color);
 }
+
+.player-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+}
+
+.player-list li {
+  list-style: none;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.notes-cell {
+  max-width: 24rem;
+  white-space: pre-wrap;
+}
+
+.actions > .push-right {
+  margin-left: auto;
+}
+
+.filters > label:has(input[type='date']) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.filters input[type='date'] {
+  margin-bottom: 0;
+  width: auto;
+}
+
+fieldset[aria-invalid='true'] legend {
+  color: var(--pico-del-color);
+}

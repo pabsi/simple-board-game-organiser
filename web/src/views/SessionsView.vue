@@ -1,0 +1,128 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
+import { api, type Game, type Member, type Session, type SessionListQuery } from '../api'
+import PlayerList from '../components/PlayerList.vue'
+import { parseDate } from '../dates'
+import { useErrorMessages } from '../errors'
+import { useGameFormat } from '../format'
+
+const { t, d } = useI18n()
+const route = useRoute()
+const router = useRouter()
+const { errorMessage } = useErrorMessages()
+const fmt = useGameFormat()
+
+const sessions = ref<Session[]>([])
+const games = ref<Game[]>([])
+const members = ref<Member[]>([])
+const loading = ref(true)
+const error = ref('')
+
+/** Filters live in the URL so reload and back/forward keep them. */
+const query = computed<SessionListQuery>(() => {
+  const num = (v: unknown) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : undefined)
+  const date = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined)
+  return { game_id: num(route.query.game_id), member_id: num(route.query.member_id), from: date(route.query.from), to: date(route.query.to) }
+})
+const hasFilters = computed(() => Object.values(query.value).some((v) => v !== undefined))
+const totalMinutes = computed(() => sessions.value.reduce((sum, s) => sum + s.duration_minutes, 0))
+
+function update(patch: Partial<SessionListQuery>) {
+  const q: Record<string, string> = {}
+  for (const [k, v] of Object.entries({ ...query.value, ...patch })) {
+    if (v !== undefined && v !== '') q[k] = String(v)
+  }
+  router.replace({ query: q })
+}
+
+function selected(e: Event): number | undefined {
+  const v = (e.target as HTMLSelectElement).value
+  return v ? Number(v) : undefined
+}
+
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    sessions.value = await api.listSessions(query.value)
+  } catch (err) {
+    error.value = errorMessage(err)
+  } finally {
+    loading.value = false
+  }
+}
+
+watch(query, load, { deep: true })
+onMounted(async () => {
+  load()
+  ;[games.value, members.value] = await Promise.all([
+    api.listGames({ archived: 'all' }).catch(() => []),
+    api.listMembers().catch(() => []),
+  ])
+})
+</script>
+
+<template>
+  <header class="page-header">
+    <h1>{{ t('sessions.title') }}</h1>
+    <RouterLink to="/sessions/new" role="button">{{ t('sessions.add') }}</RouterLink>
+  </header>
+
+  <form class="filters" @submit.prevent>
+    <select :value="query.game_id ?? ''" :aria-label="t('sessions.fields.game')" @change="update({ game_id: selected($event) })">
+      <option value="">{{ t('sessions.allGames') }}</option>
+      <option v-for="g in games" :key="g.id" :value="g.id">{{ g.name }}</option>
+    </select>
+    <select :value="query.member_id ?? ''" :aria-label="t('sessions.fields.player')" @change="update({ member_id: selected($event) })">
+      <option value="">{{ t('sessions.allPlayers') }}</option>
+      <option v-for="m in members" :key="m.id" :value="m.id">{{ m.name }}</option>
+    </select>
+    <label>
+      {{ t('sessions.from') }}
+      <input type="date" :value="query.from ?? ''" @change="update({ from: ($event.target as HTMLInputElement).value || undefined })" />
+    </label>
+    <label>
+      {{ t('sessions.to') }}
+      <input type="date" :value="query.to ?? ''" @change="update({ to: ($event.target as HTMLInputElement).value || undefined })" />
+    </label>
+    <button v-if="hasFilters" type="button" class="secondary outline" @click="router.replace({ query: {} })">
+      {{ t('games.clearFilters') }}
+    </button>
+  </form>
+
+  <p v-if="loading && sessions.length === 0" aria-busy="true">{{ t('common.loading') }}</p>
+  <p v-else-if="error" role="alert" class="error">{{ error }}</p>
+  <article v-else-if="sessions.length === 0">
+    <p>{{ hasFilters ? t('sessions.noMatches') : t('sessions.empty') }}</p>
+    <RouterLink v-if="!hasFilters" to="/sessions/new" role="button">{{ t('sessions.addFirst') }}</RouterLink>
+  </article>
+  <template v-else>
+    <p class="muted">{{ t('sessions.summary', { n: sessions.length, time: fmt.duration(totalMinutes) }, sessions.length) }}</p>
+    <table class="responsive striped">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('sessions.fields.playedOn') }}</th>
+          <th scope="col">{{ t('sessions.fields.game') }}</th>
+          <th scope="col">{{ t('sessions.fields.players') }}</th>
+          <th scope="col">{{ t('sessions.fields.duration') }}</th>
+          <th scope="col">{{ t('sessions.fields.notes') }}</th>
+          <th scope="col"><span class="visually-hidden">{{ t('common.actions') }}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="s in sessions" :key="s.id">
+          <td>{{ d(parseDate(s.played_on), 'short') }}</td>
+          <td><RouterLink :to="`/games/${s.game_id}`">{{ s.game_name }}</RouterLink></td>
+          <td><PlayerList :players="s.players" /></td>
+          <td><span class="cell-label">{{ t('sessions.fields.duration') }}: </span>{{ fmt.duration(s.duration_minutes) }}</td>
+          <td class="notes-cell">{{ s.notes ?? '' }}</td>
+          <td>
+            <RouterLink :to="{ path: `/sessions/${s.id}/edit`, query: { return: route.fullPath } }">{{ t('common.edit') }}</RouterLink>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </template>
+</template>

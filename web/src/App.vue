@@ -28,6 +28,7 @@ function inSection(path: string) {
           <li v-for="link in [
             { to: '/', label: 'nav.home' },
             { to: '/games', label: 'nav.games' },
+            { to: '/sessions', label: 'nav.sessions' },
             { to: '/settings', label: 'nav.settings' },
           ]" :key="link.to">
             <RouterLink :to="link.to" :class="{ current: inSection(link.to) }" :aria-current="inSection(link.to) ? 'page' : undefined">

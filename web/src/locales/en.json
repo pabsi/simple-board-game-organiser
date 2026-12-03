@@ -6,7 +6,8 @@
     "language": "Language",
     "home": "Home",
     "settings": "Settings",
-    "games": "Games"
+    "games": "Games",
+    "sessions": "Sessions"
   },
   "languages": {
     "en": "English",
@@ -29,7 +30,7 @@
   },
   "home": {
     "heading": "Welcome",
-    "intro": "Keep track of your family's board games, play sessions and ratings. Sessions and ratings are coming soon.",
+    "intro": "Keep track of your family's board games, play sessions and ratings. Ratings are coming soon.",
     "serverStatus": "Server status",
     "statusChecking": "Checking…",
     "statusOk": "OK",
@@ -60,7 +61,8 @@
     "archive": "Archive",
     "unarchive": "Restore",
     "archiveHint": "Archived members keep their play history and ratings, but cannot join new sessions.",
-    "addHeading": "Add a member"
+    "addHeading": "Add a member",
+    "archived": "Archived"
   },
   "errors": {
     "unknown": "Something went wrong. Please try again.",
@@ -76,7 +78,8 @@
     "last_active_member": "At least one member must stay active.",
     "game_not_found": "That game no longer exists.",
     "game_name_taken": "There is already a game with that name (it may be archived).",
-    "game_has_sessions": "This game has been played, so it can be archived but not deleted."
+    "game_has_sessions": "This game has been played, so it can be archived but not deleted.",
+    "session_not_found": "That session no longer exists."
   },
   "fieldErrors": {
     "required": "This field is required.",
@@ -85,7 +88,10 @@
     "invalid": "This value is not valid.",
     "out_of_range": "This value is out of range.",
     "less_than_min": "Must be at least the minimum number of players.",
-    "invalid_bgg_link": "Must be an https://boardgamegeek.com/… link."
+    "invalid_bgg_link": "Must be an https://boardgamegeek.com/… link.",
+    "in_future": "The date cannot be in the future.",
+    "not_found": "It no longer exists.",
+    "archived": "Archived items cannot be used here."
   },
   "notFound": {
     "heading": "Page not found",
@@ -112,7 +118,9 @@
       "created": "Date added",
       "year": "Year",
       "duration": "Play time",
-      "players": "Max players"
+      "players": "Max players",
+      "plays": "Times played",
+      "last_played": "Last played"
     },
     "empty": "There are no games yet.",
     "noMatches": "No games match these filters.",
@@ -130,7 +138,6 @@
     "cannotDelete": "Played once: this game can be archived but not deleted. | Played {n} times: this game can be archived but not deleted.",
     "deleteTitle": "Delete game?",
     "deleteMessage": "“{name}” will be permanently deleted. This cannot be undone.",
-    "sessionsAndRatings": "Sessions and ratings",
     "comingSoon": "Coming in a later version.",
     "fields": {
       "name": "Name",
@@ -144,7 +151,12 @@
       "portable": "Portable",
       "bggLink": "BoardGameGeek link",
       "notes": "Notes"
-    }
+    },
+    "lastPlayed": "Last played",
+    "never": "Never",
+    "plays": "once | {n} times",
+    "noSessions": "Not played yet.",
+    "ratings": "Ratings"
   },
   "format": {
     "playersRange": "{min}–{max}",
@@ -153,5 +165,32 @@
     "minutes": "{n} min",
     "hours": "{h} h",
     "hoursMinutes": "{h} h {m} min"
+  },
+  "sessions": {
+    "title": "Sessions",
+    "add": "Log a session",
+    "addFirst": "Log your first session",
+    "newTitle": "Log a session",
+    "editTitle": "Edit session",
+    "allGames": "All games",
+    "allPlayers": "All players",
+    "from": "From",
+    "to": "To",
+    "empty": "No sessions logged yet.",
+    "noMatches": "No sessions match these filters.",
+    "summary": "One session, {time} in total. | {n} sessions, {time} in total.",
+    "pickGame": "Choose a game…",
+    "noGames": "There are no active games yet.",
+    "deleteTitle": "Delete session?",
+    "deleteMessage": "This session will be permanently deleted. Ratings are kept.",
+    "fields": {
+      "game": "Game",
+      "player": "Player",
+      "players": "Players",
+      "playedOn": "Date",
+      "duration": "Duration",
+      "durationMinutes": "Duration (minutes)",
+      "notes": "Notes"
+    }
   }
 }

@@ -21,38 +21,6 @@ func (q *Queries) CountGameSessions(ctx context.Context, gameID int64) (int64, e
 	return count, err
 }
 
-const countSessionsByGame = `-- name: CountSessionsByGame :many
-SELECT game_id, COUNT(*) AS session_count FROM sessions GROUP BY game_id
-`
-
-type CountSessionsByGameRow struct {
-	GameID       int64
-	SessionCount int64
-}
-
-func (q *Queries) CountSessionsByGame(ctx context.Context) ([]CountSessionsByGameRow, error) {
-	rows, err := q.db.QueryContext(ctx, countSessionsByGame)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []CountSessionsByGameRow{}
-	for rows.Next() {
-		var i CountSessionsByGameRow
-		if err := rows.Scan(&i.GameID, &i.SessionCount); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const createGame = `-- name: CreateGame :one
 INSERT INTO games (name, type, min_players, max_players, est_minutes, year, is_coop, portable, bgg_link, notes)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -139,6 +107,41 @@ func (q *Queries) FindGameType(ctx context.Context, arg FindGameTypeParams) (sql
 	return type_, err
 }
 
+const gameSessionStats = `-- name: GameSessionStats :many
+SELECT game_id, COUNT(*) AS session_count, CAST(COALESCE(MAX(played_on), '') AS TEXT) AS last_played_on
+FROM sessions
+GROUP BY game_id
+`
+
+type GameSessionStatsRow struct {
+	GameID       int64
+	SessionCount int64
+	LastPlayedOn string
+}
+
+func (q *Queries) GameSessionStats(ctx context.Context) ([]GameSessionStatsRow, error) {
+	rows, err := q.db.QueryContext(ctx, gameSessionStats)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GameSessionStatsRow{}
+	for rows.Next() {
+		var i GameSessionStatsRow
+		if err := rows.Scan(&i.GameID, &i.SessionCount, &i.LastPlayedOn); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getGame = `-- name: GetGame :one
 SELECT id, name, type, min_players, max_players, est_minutes, year, is_coop, portable, bgg_link, notes, created_at, archived_at FROM games WHERE id = ?
 `
@@ -161,6 +164,24 @@ func (q *Queries) GetGame(ctx context.Context, id int64) (Game, error) {
 		&i.CreatedAt,
 		&i.ArchivedAt,
 	)
+	return i, err
+}
+
+const getGameSessionStats = `-- name: GetGameSessionStats :one
+SELECT COUNT(*) AS session_count, CAST(COALESCE(MAX(played_on), '') AS TEXT) AS last_played_on
+FROM sessions
+WHERE game_id = ?
+`
+
+type GetGameSessionStatsRow struct {
+	SessionCount int64
+	LastPlayedOn string
+}
+
+func (q *Queries) GetGameSessionStats(ctx context.Context, gameID int64) (GetGameSessionStatsRow, error) {
+	row := q.db.QueryRowContext(ctx, getGameSessionStats, gameID)
+	var i GetGameSessionStatsRow
+	err := row.Scan(&i.SessionCount, &i.LastPlayedOn)
 	return i, err
 }
 

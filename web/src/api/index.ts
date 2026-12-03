@@ -1,5 +1,15 @@
 import { request } from './client'
-import type { Game, GameInput, GameListQuery, Member, MemberInput, MemberPatch } from './types'
+import type {
+  Game,
+  GameInput,
+  GameListQuery,
+  Member,
+  MemberInput,
+  MemberPatch,
+  Session,
+  SessionInput,
+  SessionListQuery,
+} from './types'
 
 export { ApiError } from './client'
 export * from './types'
@@ -28,4 +38,11 @@ export const api = {
   updateGame: (id: number, input: GameInput) => request<Game>('PATCH', `/api/games/${id}`, input),
   deleteGame: (id: number) => request<void>('DELETE', `/api/games/${id}`),
   listGameTypes: (q = '') => request<string[]>('GET', `/api/game-types${queryString({ q })}`),
+
+  listSessions: (query: SessionListQuery = {}) =>
+    request<Session[]>('GET', `/api/sessions${queryString({ ...query })}`),
+  getSession: (id: number) => request<Session>('GET', `/api/sessions/${id}`),
+  createSession: (input: SessionInput) => request<Session>('POST', '/api/sessions', input),
+  updateSession: (id: number, input: SessionInput) => request<Session>('PATCH', `/api/sessions/${id}`, input),
+  deleteSession: (id: number) => request<void>('DELETE', `/api/sessions/${id}`),
 }
