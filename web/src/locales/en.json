@@ -56,8 +56,7 @@
   },
   "settings": {
     "title": "Settings",
-    "membersHeading": "Family members",
-    "languageHeading": "Language"
+    "membersHeading": "Family members"
   },
   "members": {
     "name": "Name",
@@ -216,5 +215,9 @@
     "playFirst": "Members can rate this game after playing it.",
     "keptHint": "Kept from a deleted session; play again to change it.",
     "notPlayedYet": "Not played yet, so cannot rate: {names}."
+  },
+  "theme": {
+    "toDark": "Switch to dark theme",
+    "toLight": "Switch to light theme"
   }
 }

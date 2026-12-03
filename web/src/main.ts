@@ -1,5 +1,6 @@
 import '@picocss/pico/css/pico.min.css'
 import './style.css'
+import './theme'
 
 import { createApp } from 'vue'
 import App from './App.vue'

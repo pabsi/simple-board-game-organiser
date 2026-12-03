@@ -56,8 +56,7 @@
   },
   "settings": {
     "title": "Ajustes",
-    "membersHeading": "Miembros de la familia",
-    "languageHeading": "Idioma"
+    "membersHeading": "Miembros de la familia"
   },
   "members": {
     "name": "Nombre",
@@ -216,5 +215,9 @@
     "playFirst": "Los miembros pueden valorar este juego después de jugarlo.",
     "keptHint": "Conservada de una partida eliminada; vuelve a jugar para cambiarla.",
     "notPlayedYet": "Todavía no han jugado, así que no pueden valorar: {names}."
+  },
+  "theme": {
+    "toDark": "Cambiar al tema oscuro",
+    "toLight": "Cambiar al tema claro"
   }
 }

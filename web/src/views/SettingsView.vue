@@ -3,7 +3,6 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, ApiError, type Member, type MemberPatch } from '../api'
 import ColorDot from '../components/ColorDot.vue'
-import LanguageSelect from '../components/LanguageSelect.vue'
 import { nextColor } from '../colors'
 import { useErrorMessages } from '../errors'
 
@@ -188,8 +187,4 @@ onMounted(load)
     </template>
   </section>
 
-  <section>
-    <h2>{{ t('settings.languageHeading') }}</h2>
-    <LanguageSelect />
-  </section>
 </template>

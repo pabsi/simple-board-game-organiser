@@ -18,13 +18,6 @@
   align-items: center;
 }
 
-select.language-select {
-  width: auto;
-}
-
-.app-nav select.language-select {
-  margin-bottom: 0;
-}
 
 .app-nav a.current {
   font-weight: bold;
@@ -252,7 +245,23 @@ td.tags {
   display: none;
 }
 
+@media (max-width: 1023px) {
+  /* Keep the top-right toolbar clear of the app title. */
+  .app-nav {
+    padding-right: 8.5rem;
+  }
+}
+
 @media (max-width: 900px) {
+  .filters .sort {
+    width: 100%;
+  }
+
+  .filters .sort select {
+    flex: 1;
+    min-width: 0;
+  }
+
   .cell-label {
     display: inline;
     color: var(--pico-muted-color);
@@ -510,4 +519,55 @@ button.small {
 
 .dashboard ul.favorites li {
   list-style: none;
+}
+
+/* Language flags and theme toggle, top-right on every page. */
+.app-toolbar {
+  position: absolute;
+  top: 0.75rem;
+  right: var(--pico-spacing);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.app-toolbar [role='group'] {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.app-toolbar button {
+  width: auto;
+  margin: 0;
+  padding: 0.2rem;
+  line-height: 1;
+  background: transparent;
+  border: 2px solid transparent;
+  color: var(--pico-color);
+}
+
+.app-toolbar .flag img {
+  display: block;
+  border-radius: 2px;
+}
+
+.app-toolbar .flag[aria-pressed='false'] {
+  opacity: 0.5;
+}
+
+.app-toolbar .flag[aria-pressed='true'] {
+  border-color: var(--pico-primary);
+}
+
+.app-toolbar .theme-toggle {
+  font-size: 1.25rem;
+  padding: 0.2rem 0.45rem;
+}
+
+/* Room for the toolbar above page headers on wide screens. */
+@media (min-width: 1024px) {
+  .app-main {
+    padding-top: 3.5rem;
+  }
 }
