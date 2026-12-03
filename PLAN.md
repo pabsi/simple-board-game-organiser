@@ -126,7 +126,7 @@ Indexes: `sessions(game_id, played_on)`, `session_players(member_id)`, `games(ty
 | R1 | Setup is complete when `settings.setup_completed = 'true'`. It requires ≥ 1 member. Until then every UI route redirects to `/setup` and non-setup API writes return `409 setup_required`. | API + router guard |
 | R2 | Members are never deleted, only archived. Archived members cannot be added to new sessions. Their existing sessions and ratings stay and count in stats. The last active member cannot be archived (`409 last_active_member`). | API |
 | R3 | A game with sessions cannot be deleted (`409 game_has_sessions`); it can be archived. Archived games are hidden from "new session" pickers. | FK `RESTRICT` + API |
-| R4 | A session has ≥ 1 player, all active members. | API |
+| R4 | A session has ≥ 1 player, all active members, and an active game. When an existing session is edited, archived members already in it and its game (even if since archived) may stay. `played_on` is a valid date, at most one day after the server's UTC today, to allow for time zones. Duration is 1–1440 minutes. | API |
 | R5 | A member may rate a game only if they appear in ≥ 1 session of that game (`409 rating_requires_play`). A SQLite `CHECK` cannot contain a subquery (https://www.sqlite.org/lang_createtable.html), so this rule is checked in the API, with a `BEFORE INSERT`/`BEFORE UPDATE` trigger on `ratings` as backstop. | API + trigger |
 | R6 | One rating per (member, game); rating again overwrites (upsert). | PK |
 | R7 | If deleting a session removes a member's only play of a game, their existing rating is kept. | — |
@@ -147,15 +147,15 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 | GET | `/api/members?archived=` | List members by name: all by default, `true` for archived only, `false` for active only |
 | POST | `/api/members` | Add member |
 | PATCH | `/api/members/{id}` | `name`, `color` (`null` clears it) and `archived` (true/false); fields left out are unchanged |
-| GET | `/api/games?archived=&type=&portable=&coop=&q=&sort=&order=` | List/filter games. `archived`: active only by default, `true` for archived only, `all` for both. `sort`: `name` (default, Unicode collation), `created`, `year`, `duration` or `players` (max). `order`: `asc` (default) or `desc`. Unset values sort last; ties are broken by name. Each game includes `session_count`. |
+| GET | `/api/games?archived=&type=&portable=&coop=&q=&sort=&order=` | List/filter games. `archived`: active only by default, `true` for archived only, `all` for both. `sort`: `name` (default, Unicode collation), `created`, `year`, `duration`, `players` (max), `plays` or `last_played`. `order`: `asc` (default) or `desc`. Unset values sort last; ties are broken by name. Each game includes `session_count` and `last_played_on`. |
 | POST | `/api/games` | Create game |
 | GET | `/api/games/{id}` | Game detail (+ ratings, session summary) |
 | PATCH | `/api/games/{id}` | Edit / archive |
 | DELETE | `/api/games/{id}` | Delete if no sessions (R3; otherwise `409 game_has_sessions`). Leftover ratings (R7) are deleted with the game. |
 | GET | `/api/game-types?q=` | Distinct types for autocomplete |
-| GET | `/api/sessions?game_id=&member_id=&from=&to=` | List sessions |
-| POST | `/api/sessions` | Log session |
-| GET / PATCH / DELETE | `/api/sessions/{id}` | Read / edit / delete session |
+| GET | `/api/sessions?game_id=&member_id=&from=&to=` | List sessions, newest first, each with `game_name` and `players`. `from` and `to` are inclusive dates. |
+| POST | `/api/sessions` | Log a session: `game_id`, `played_on`, `duration_minutes`, `notes`, `member_ids` (duplicates are ignored) |
+| GET / PATCH / DELETE | `/api/sessions/{id}` | Read / edit / delete a session. With PATCH, fields left out are unchanged and `member_ids` replaces the players. Deleting keeps ratings (R7). |
 | GET | `/api/games/{id}/ratings` | All ratings for a game |
 | PUT | `/api/games/{id}/ratings/{memberId}` | Upsert rating |
 | DELETE | `/api/games/{id}/ratings/{memberId}` | Remove rating |

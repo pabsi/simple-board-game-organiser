@@ -4,11 +4,12 @@ import { useI18n } from 'vue-i18n'
 import { type LocationQuery, useRoute, useRouter } from 'vue-router'
 import { api, GAME_SORTS, type Game, type GameListQuery, type GameSort, type SortOrder } from '../api'
 import { useErrorMessages } from '../errors'
+import { parseDate } from '../dates'
 import { useGameFormat } from '../format'
 
 const SORT_STORAGE_KEY = 'games.sort'
 
-const { t } = useI18n()
+const { t, d } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { errorMessage } = useErrorMessages()
@@ -170,6 +171,7 @@ onMounted(async () => {
         <th scope="col">{{ t('games.fields.players') }}</th>
         <th scope="col">{{ t('games.fields.estMinutes') }}</th>
         <th scope="col">{{ t('games.fields.year') }}</th>
+        <th scope="col">{{ t('games.lastPlayed') }}</th>
         <th scope="col"><span class="visually-hidden">{{ t('games.tags') }}</span></th>
       </tr>
     </thead>
@@ -182,6 +184,14 @@ onMounted(async () => {
         <td><span class="cell-label">{{ t('games.fields.players') }}: </span>{{ fmt.players(g.min_players, g.max_players) }}</td>
         <td><span class="cell-label">{{ t('games.fields.estMinutes') }}: </span>{{ fmt.duration(g.est_minutes) }}</td>
         <td><span class="cell-label">{{ t('games.fields.year') }}: </span>{{ g.year ?? '—' }}</td>
+        <td>
+          <span class="cell-label">{{ t('games.lastPlayed') }}: </span>
+          <template v-if="g.last_played_on">
+            {{ d(parseDate(g.last_played_on), 'short') }}
+            <span class="muted">({{ t('games.plays', { n: g.session_count }, g.session_count) }})</span>
+          </template>
+          <template v-else>{{ t('games.never') }}</template>
+        </td>
         <td class="tags">
           <span v-if="g.is_coop" class="badge">{{ t('games.coop') }}</span>
           <span v-if="g.portable" class="badge">{{ t('games.portable') }}</span>

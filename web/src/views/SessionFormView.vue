@@ -1,0 +1,220 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
+import { api, ApiError, type Game, type Member, type Session } from '../api'
+import ColorDot from '../components/ColorDot.vue'
+import ConfirmDialog from '../components/ConfirmDialog.vue'
+import { todayISO } from '../dates'
+import { useErrorMessages } from '../errors'
+
+const props = defineProps<{ id?: string }>()
+const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
+const { errorMessage, fieldMessage } = useErrorMessages()
+
+const sessionId = computed(() => (props.id ? Number(props.id) : null))
+/** Where to go after saving or deleting; only same-app paths are followed. */
+const returnTo = computed(() => {
+  const r = route.query.return
+  return typeof r === 'string' && r.startsWith('/') && !r.startsWith('//') ? r : '/sessions'
+})
+
+const games = ref<Game[]>([])
+const members = ref<Member[]>([])
+const existing = ref<Session | null>(null)
+const loading = ref(true)
+const saving = ref(false)
+const deleting = ref(false)
+const confirmDelete = ref(false)
+const formError = ref('')
+const errors = ref<Record<string, string>>({})
+
+const form = reactive({
+  game_id: '' as number | '',
+  played_on: todayISO(),
+  duration_minutes: '' as number | '',
+  notes: '',
+  member_ids: [] as number[],
+})
+/** Whether the user typed a duration, so picking a game does not overwrite it. */
+let durationTouched = false
+
+/** Active games, plus the session's current game if it has been archived since. */
+const gameOptions = computed(() =>
+  games.value.filter((g) => !g.archived_at || g.id === existing.value?.game_id),
+)
+/** Active members, plus archived members who already played in this session (R2). */
+const memberOptions = computed(() =>
+  members.value.filter((m) => !m.archived_at || existing.value?.players.some((p) => p.id === m.id)),
+)
+
+watch(
+  () => form.game_id,
+  (id) => {
+    const g = games.value.find((g) => g.id === id)
+    if (g?.est_minutes && !durationTouched) form.duration_minutes = g.est_minutes
+  },
+)
+
+onMounted(async () => {
+  try {
+    const [g, m, s] = await Promise.all([
+      api.listGames({ archived: 'all' }),
+      api.listMembers(),
+      sessionId.value === null ? Promise.resolve(null) : api.getSession(sessionId.value),
+    ])
+    games.value = g
+    members.value = m
+    existing.value = s
+    if (s) {
+      durationTouched = true
+      Object.assign(form, {
+        game_id: s.game_id,
+        played_on: s.played_on,
+        duration_minutes: s.duration_minutes,
+        notes: s.notes ?? '',
+        member_ids: s.players.map((p) => p.id),
+      })
+    } else {
+      const preset = Number(route.query.game_id)
+      if (gameOptions.value.some((g) => g.id === preset)) form.game_id = preset
+    }
+  } catch (err) {
+    formError.value = errorMessage(err)
+  } finally {
+    loading.value = false
+  }
+})
+
+function validate(): boolean {
+  const e: Record<string, string> = {}
+  if (form.game_id === '') e.game_id = 'required'
+  if (!form.played_on) e.played_on = 'required'
+  const minutes = Number(form.duration_minutes)
+  if (form.duration_minutes === '' || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+    e.duration_minutes = 'out_of_range'
+  }
+  if (form.member_ids.length === 0) e.member_ids = 'required'
+  errors.value = e
+  return Object.keys(e).length === 0
+}
+
+async function save() {
+  formError.value = ''
+  if (!validate()) return
+  saving.value = true
+  const input = {
+    game_id: Number(form.game_id),
+    played_on: form.played_on,
+    duration_minutes: Number(form.duration_minutes),
+    notes: form.notes.trim() || null,
+    member_ids: form.member_ids,
+  }
+  try {
+    if (sessionId.value === null) await api.createSession(input)
+    else await api.updateSession(sessionId.value, input)
+    await router.push(returnTo.value)
+  } catch (err) {
+    if (err instanceof ApiError && err.code === 'validation_failed') errors.value = err.fields
+    else formError.value = errorMessage(err)
+  } finally {
+    saving.value = false
+  }
+}
+
+async function remove() {
+  if (sessionId.value === null) return
+  deleting.value = true
+  try {
+    await api.deleteSession(sessionId.value)
+    confirmDelete.value = false
+    await router.push(returnTo.value)
+  } catch (err) {
+    confirmDelete.value = false
+    formError.value = errorMessage(err)
+  } finally {
+    deleting.value = false
+  }
+}
+
+function invalid(field: string) {
+  return errors.value[field] ? 'true' : undefined
+}
+</script>
+
+<template>
+  <h1>{{ sessionId === null ? t('sessions.newTitle') : t('sessions.editTitle') }}</h1>
+  <p v-if="loading" aria-busy="true">{{ t('common.loading') }}</p>
+  <form v-else class="game-form" novalidate @submit.prevent="save">
+    <p v-if="formError" role="alert" class="error">{{ formError }}</p>
+
+    <label>
+      {{ t('sessions.fields.game') }} *
+      <select v-model="form.game_id" :aria-invalid="invalid('game_id')">
+        <option value="" disabled>{{ t('sessions.pickGame') }}</option>
+        <option v-for="g in gameOptions" :key="g.id" :value="g.id">{{ g.name }}</option>
+      </select>
+      <small v-if="errors.game_id">{{ fieldMessage(errors.game_id) }}</small>
+      <small v-else-if="gameOptions.length === 0">
+        {{ t('sessions.noGames') }} <RouterLink to="/games/new">{{ t('games.add') }}</RouterLink>
+      </small>
+    </label>
+
+    <div class="grid">
+      <label>
+        {{ t('sessions.fields.playedOn') }} *
+        <input v-model="form.played_on" type="date" :max="todayISO()" :aria-invalid="invalid('played_on')" />
+        <small v-if="errors.played_on">{{ fieldMessage(errors.played_on) }}</small>
+      </label>
+      <label>
+        {{ t('sessions.fields.durationMinutes') }} *
+        <input
+          v-model="form.duration_minutes"
+          type="number"
+          min="1"
+          max="1440"
+          step="1"
+          :aria-invalid="invalid('duration_minutes')"
+          @input="durationTouched = true"
+        />
+        <small v-if="errors.duration_minutes">{{ fieldMessage(errors.duration_minutes) }}</small>
+      </label>
+    </div>
+
+    <fieldset :aria-invalid="invalid('member_ids')">
+      <legend>{{ t('sessions.fields.players') }} *</legend>
+      <label v-for="m in memberOptions" :key="m.id">
+        <input v-model="form.member_ids" type="checkbox" :value="m.id" />
+        <ColorDot :color="m.color" />{{ m.name }}
+        <span v-if="m.archived_at" class="badge muted">{{ t('members.archived') }}</span>
+      </label>
+      <small v-if="errors.member_ids" class="error">{{ fieldMessage(errors.member_ids) }}</small>
+    </fieldset>
+
+    <label>
+      {{ t('sessions.fields.notes') }}
+      <textarea v-model="form.notes" rows="3" maxlength="2000" :aria-invalid="invalid('notes')"></textarea>
+      <small v-if="errors.notes">{{ fieldMessage(errors.notes) }}</small>
+    </label>
+
+    <div class="actions">
+      <button type="submit" :aria-busy="saving" :disabled="saving">{{ t('common.save') }}</button>
+      <RouterLink :to="returnTo" role="button" class="secondary outline">{{ t('common.cancel') }}</RouterLink>
+      <button v-if="sessionId !== null" type="button" class="danger outline push-right" @click="confirmDelete = true">
+        {{ t('common.delete') }}
+      </button>
+    </div>
+  </form>
+
+  <ConfirmDialog
+    :open="confirmDelete"
+    :title="t('sessions.deleteTitle')"
+    :message="t('sessions.deleteMessage')"
+    :confirm-label="t('common.delete')"
+    :busy="deleting"
+    @cancel="confirmDelete = false"
+    @confirm="remove"
+  />
+</template>

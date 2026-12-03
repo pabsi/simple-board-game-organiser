@@ -2,7 +2,7 @@
 
 A small self-hosted web app for a family to keep track of its board games: what we own, when we played, for how long, who played, and how each of us rates each game.
 
-> **Status:** M3 done: setup wizard, family members and games catalogue. See [PLAN.md](PLAN.md) for scope, design and milestones.
+> **Status:** M4 done: setup wizard, family members, games catalogue and play sessions. See [PLAN.md](PLAN.md) for scope, design and milestones.
 
 ## What it does (v1)
 

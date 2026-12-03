@@ -6,7 +6,8 @@
     "language": "Idioma",
     "home": "Inicio",
     "settings": "Ajustes",
-    "games": "Juegos"
+    "games": "Juegos",
+    "sessions": "Partidas"
   },
   "languages": {
     "en": "English",
@@ -29,7 +30,7 @@
   },
   "home": {
     "heading": "Bienvenidos",
-    "intro": "Lleva el control de los juegos de mesa de la familia, las partidas y las valoraciones. Las partidas y valoraciones llegarán pronto.",
+    "intro": "Lleva el control de los juegos de mesa de la familia, las partidas y las valoraciones. Las valoraciones llegarán pronto.",
     "serverStatus": "Estado del servidor",
     "statusChecking": "Comprobando…",
     "statusOk": "OK",
@@ -60,7 +61,8 @@
     "archive": "Archivar",
     "unarchive": "Restaurar",
     "archiveHint": "Los miembros archivados conservan su historial de partidas y valoraciones, pero no pueden unirse a partidas nuevas.",
-    "addHeading": "Añadir un miembro"
+    "addHeading": "Añadir un miembro",
+    "archived": "Archivado"
   },
   "errors": {
     "unknown": "Algo ha ido mal. Inténtalo de nuevo.",
@@ -76,7 +78,8 @@
     "last_active_member": "Al menos un miembro debe seguir activo.",
     "game_not_found": "Ese juego ya no existe.",
     "game_name_taken": "Ya existe un juego con ese nombre (puede estar archivado).",
-    "game_has_sessions": "Este juego ya se ha jugado: se puede archivar, pero no eliminar."
+    "game_has_sessions": "Este juego ya se ha jugado: se puede archivar, pero no eliminar.",
+    "session_not_found": "Esa partida ya no existe."
   },
   "fieldErrors": {
     "required": "Este campo es obligatorio.",
@@ -85,7 +88,10 @@
     "invalid": "Este valor no es válido.",
     "out_of_range": "Este valor está fuera de rango.",
     "less_than_min": "Debe ser como mínimo el número mínimo de jugadores.",
-    "invalid_bgg_link": "Debe ser un enlace https://boardgamegeek.com/…"
+    "invalid_bgg_link": "Debe ser un enlace https://boardgamegeek.com/…",
+    "in_future": "La fecha no puede estar en el futuro.",
+    "not_found": "Ya no existe.",
+    "archived": "Aquí no se pueden usar elementos archivados."
   },
   "notFound": {
     "heading": "Página no encontrada",
@@ -112,7 +118,9 @@
       "created": "Fecha de alta",
       "year": "Año",
       "duration": "Duración",
-      "players": "Máx. jugadores"
+      "players": "Máx. jugadores",
+      "plays": "Veces jugado",
+      "last_played": "Última partida"
     },
     "empty": "Todavía no hay juegos.",
     "noMatches": "Ningún juego coincide con estos filtros.",
@@ -130,7 +138,6 @@
     "cannotDelete": "Jugado una vez: este juego se puede archivar, pero no eliminar. | Jugado {n} veces: este juego se puede archivar, pero no eliminar.",
     "deleteTitle": "¿Eliminar juego?",
     "deleteMessage": "«{name}» se eliminará para siempre. No se puede deshacer.",
-    "sessionsAndRatings": "Partidas y valoraciones",
     "comingSoon": "Llegará en una versión posterior.",
     "fields": {
       "name": "Nombre",
@@ -144,7 +151,12 @@
       "portable": "Portátil",
       "bggLink": "Enlace a BoardGameGeek",
       "notes": "Notas"
-    }
+    },
+    "lastPlayed": "Última partida",
+    "never": "Nunca",
+    "plays": "una vez | {n} veces",
+    "noSessions": "Todavía no se ha jugado.",
+    "ratings": "Valoraciones"
   },
   "format": {
     "playersRange": "{min}–{max}",
@@ -153,5 +165,32 @@
     "minutes": "{n} min",
     "hours": "{h} h",
     "hoursMinutes": "{h} h {m} min"
+  },
+  "sessions": {
+    "title": "Partidas",
+    "add": "Registrar partida",
+    "addFirst": "Registra tu primera partida",
+    "newTitle": "Registrar partida",
+    "editTitle": "Editar partida",
+    "allGames": "Todos los juegos",
+    "allPlayers": "Todos los jugadores",
+    "from": "Desde",
+    "to": "Hasta",
+    "empty": "Todavía no hay partidas registradas.",
+    "noMatches": "Ninguna partida coincide con estos filtros.",
+    "summary": "Una partida, {time} en total. | {n} partidas, {time} en total.",
+    "pickGame": "Elige un juego…",
+    "noGames": "Todavía no hay juegos activos.",
+    "deleteTitle": "¿Eliminar partida?",
+    "deleteMessage": "Esta partida se eliminará para siempre. Las valoraciones se conservan.",
+    "fields": {
+      "game": "Juego",
+      "player": "Jugador",
+      "players": "Jugadores",
+      "playedOn": "Fecha",
+      "duration": "Duración",
+      "durationMinutes": "Duración (minutos)",
+      "notes": "Notas"
+    }
   }
 }

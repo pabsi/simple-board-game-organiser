@@ -25,8 +25,15 @@ DELETE FROM ratings WHERE game_id = ?;
 -- name: CountGameSessions :one
 SELECT COUNT(*) FROM sessions WHERE game_id = ?;
 
--- name: CountSessionsByGame :many
-SELECT game_id, COUNT(*) AS session_count FROM sessions GROUP BY game_id;
+-- name: GameSessionStats :many
+SELECT game_id, COUNT(*) AS session_count, CAST(COALESCE(MAX(played_on), '') AS TEXT) AS last_played_on
+FROM sessions
+GROUP BY game_id;
+
+-- name: GetGameSessionStats :one
+SELECT COUNT(*) AS session_count, CAST(COALESCE(MAX(played_on), '') AS TEXT) AS last_played_on
+FROM sessions
+WHERE game_id = ?;
 
 -- name: ListGameTypes :many
 -- DISTINCT uses the column's NOCASE collation, so case variants collapse.
