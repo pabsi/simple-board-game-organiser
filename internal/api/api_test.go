@@ -1,68 +1,21 @@
 package api
 
 import (
-	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	"github.com/pabsi/simple-board-game-organiser/internal/db/dbtest"
 )
 
-var stubSPA = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-	w.Write([]byte("spa"))
-})
-
 func TestHealthz(t *testing.T) {
-	rec := httptest.NewRecorder()
-	NewHandler(dbtest.New(t), stubSPA).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	rec := do(t, newTestHandler(t), http.MethodGet, "/healthz", nil)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", rec.Code)
-	}
+	expect(t, rec, http.StatusOK)
 	if ct := rec.Header().Get("Content-Type"); ct != "application/json" {
 		t.Errorf("Content-Type = %q, want application/json", ct)
 	}
-	var body map[string]string
-	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
-		t.Fatalf("decode body: %v", err)
-	}
-	if body["status"] != "ok" {
+	if body := decode[map[string]string](t, rec); body["status"] != "ok" {
 		t.Errorf("status field = %q, want ok", body["status"])
-	}
-}
-
-func TestUnknownAPIRouteReturnsJSON404(t *testing.T) {
-	rec := httptest.NewRecorder()
-	NewHandler(dbtest.New(t), stubSPA).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/does-not-exist", nil))
-
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("status = %d, want 404", rec.Code)
-	}
-	var body errorBody
-	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
-		t.Fatalf("decode body: %v", err)
-	}
-	if body.Error.Code != "not_found" {
-		t.Errorf("error.code = %q, want not_found", body.Error.Code)
-	}
-}
-
-func TestOtherGETRoutesGoToSPA(t *testing.T) {
-	rec := httptest.NewRecorder()
-	NewHandler(dbtest.New(t), stubSPA).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/games/42", nil))
-
-	if rec.Code != http.StatusOK || rec.Body.String() != "spa" {
-		t.Errorf("got %d %q, want 200 \"spa\"", rec.Code, rec.Body.String())
-	}
-}
-
-func TestNonGETOutsideAPIIsRejected(t *testing.T) {
-	rec := httptest.NewRecorder()
-	NewHandler(dbtest.New(t), stubSPA).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/games", nil))
-
-	if rec.Code != http.StatusMethodNotAllowed {
-		t.Errorf("status = %d, want 405", rec.Code)
 	}
 }
 
@@ -70,17 +23,36 @@ func TestHealthzReportsDatabaseFailure(t *testing.T) {
 	conn := dbtest.New(t)
 	conn.Close()
 
-	rec := httptest.NewRecorder()
-	NewHandler(conn, stubSPA).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	rec := do(t, NewHandler(conn, stubSPA), http.MethodGet, "/healthz", nil)
+	expectError(t, rec, http.StatusServiceUnavailable, "db_unavailable")
+}
 
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Fatalf("status = %d, want 503", rec.Code)
+func TestUnknownAPIRouteReturnsJSON404(t *testing.T) {
+	rec := do(t, newTestHandler(t), http.MethodGet, "/api/does-not-exist", nil)
+	expectError(t, rec, http.StatusNotFound, "not_found")
+}
+
+func TestOtherGETRoutesGoToSPA(t *testing.T) {
+	rec := do(t, newTestHandler(t), http.MethodGet, "/games/42", nil)
+	if rec.Code != http.StatusOK || rec.Body.String() != "spa" {
+		t.Errorf("got %d %q, want 200 \"spa\"", rec.Code, rec.Body.String())
 	}
-	var body errorBody
-	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
-		t.Fatalf("decode body: %v", err)
-	}
-	if body.Error.Code != "db_unavailable" {
-		t.Errorf("error.code = %q, want db_unavailable", body.Error.Code)
+}
+
+func TestNonGETOutsideAPIIsRejected(t *testing.T) {
+	rec := do(t, newTestHandler(t), http.MethodPost, "/games", nil)
+	expect(t, rec, http.StatusMethodNotAllowed)
+}
+
+func TestInvalidJSON(t *testing.T) {
+	h := newTestHandler(t)
+	for name, body := range map[string]string{
+		"malformed":     `{"members": [`,
+		"unknown field": `{"members": [{"name": "Ana"}], "extra": 1}`,
+		"two objects":   `{"members": []} {}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			expectError(t, do(t, h, http.MethodPost, "/api/setup", body), http.StatusBadRequest, "invalid_json")
+		})
 	}
 }

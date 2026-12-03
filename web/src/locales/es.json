@@ -3,19 +3,78 @@
     "title": "Organizador de juegos de mesa"
   },
   "nav": {
-    "language": "Idioma"
+    "language": "Idioma",
+    "home": "Inicio",
+    "settings": "Ajustes"
   },
   "languages": {
     "en": "English",
     "es": "Español"
   },
+  "common": {
+    "add": "Añadir",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "remove": "Quitar",
+    "rename": "Renombrar",
+    "next": "Siguiente",
+    "back": "Atrás",
+    "loading": "Cargando…",
+    "actions": "Acciones"
+  },
   "home": {
     "heading": "Bienvenidos",
-    "intro": "Lleva el control de los juegos de mesa de la familia, las partidas y las valoraciones. Esta es una página provisional: las funciones llegarán pronto.",
+    "intro": "Lleva el control de los juegos de mesa de la familia, las partidas y las valoraciones. Los juegos, partidas y valoraciones llegarán pronto.",
     "serverStatus": "Estado del servidor",
     "statusChecking": "Comprobando…",
     "statusOk": "OK",
     "statusDown": "No disponible"
+  },
+  "setup": {
+    "title": "¡Bienvenidos! Vamos a configurarlo",
+    "step": "Paso {step} de {total}",
+    "membersHeading": "¿Quién forma la familia?",
+    "membersIntro": "Añade a todos los que juegan. Más tarde podrás añadir, renombrar o archivar miembros en Ajustes.",
+    "addMember": "Añadir otro miembro",
+    "confirmHeading": "¿Todo listo?",
+    "confirmIntro": "Se crearán estos miembros:",
+    "finish": "Terminar"
+  },
+  "settings": {
+    "title": "Ajustes",
+    "membersHeading": "Miembros de la familia",
+    "languageHeading": "Idioma"
+  },
+  "members": {
+    "name": "Nombre",
+    "color": "Color",
+    "colorFor": "Color de {name}",
+    "status": "Estado",
+    "active": "Activo",
+    "archivedOn": "Archivado el {date}",
+    "archive": "Archivar",
+    "unarchive": "Restaurar",
+    "archiveHint": "Los miembros archivados conservan su historial de partidas y valoraciones, pero no pueden unirse a partidas nuevas.",
+    "addHeading": "Añadir un miembro"
+  },
+  "errors": {
+    "unknown": "Algo ha ido mal. Inténtalo de nuevo.",
+    "network_error": "No se puede conectar con el servidor. Comprueba que está en marcha.",
+    "internal_error": "El servidor ha tenido un problema. Inténtalo de nuevo.",
+    "invalid_json": "La petición no es válida.",
+    "validation_failed": "Corrige los campos marcados.",
+    "not_found": "No encontrado.",
+    "setup_required": "Primero completa la configuración.",
+    "setup_already_completed": "La configuración ya se ha completado.",
+    "member_not_found": "Ese miembro ya no existe.",
+    "member_name_taken": "Ya existe un miembro con ese nombre (puede estar archivado).",
+    "last_active_member": "Al menos un miembro debe seguir activo."
+  },
+  "fieldErrors": {
+    "required": "Este campo es obligatorio.",
+    "too_long": "Es demasiado largo.",
+    "duplicate": "Este nombre está repetido.",
+    "invalid": "Este valor no es válido."
   },
   "notFound": {
     "heading": "Página no encontrada",

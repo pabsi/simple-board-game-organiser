@@ -1,29 +1,46 @@
-// Package api implements the HTTP JSON API.
+// Package api implements the HTTP JSON API (PLAN.md §6).
+//
+// JSON uses snake_case field names. Errors use the envelope
+// {"error": {"code", "message", "fields"?}} where code is stable and
+// translated by the frontend.
 package api
 
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/pabsi/simple-board-game-organiser/internal/db/sqlc"
 )
 
 // server holds the dependencies shared by the API handlers.
 type server struct {
 	db *sql.DB
+	q  *sqlc.Queries
 }
 
 // NewHandler returns the root HTTP handler: health endpoint, JSON API under
 // /api/, and spa for every other GET request.
 func NewHandler(db *sql.DB, spa http.Handler) http.Handler {
-	s := &server{db: db}
+	s := &server{db: db, q: sqlc.New(db)}
 	mux := http.NewServeMux()
+
 	mux.HandleFunc("GET /healthz", s.healthz)
+
+	mux.HandleFunc("GET /api/setup/status", s.setupStatus)
+	mux.HandleFunc("POST /api/setup", s.completeSetup)
+
+	mux.HandleFunc("GET /api/members", s.listMembers)
+	mux.Handle("POST /api/members", s.requireSetup(s.createMember))
+	mux.Handle("PATCH /api/members/{id}", s.requireSetup(s.updateMember))
+
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "endpoint not found")
 	})
+
 	// "GET /" would conflict with "/api/" under ServeMux precedence rules
 	// (neither pattern is more specific), so the method check is done here.
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -49,26 +66,22 @@ func (s *server) healthz(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-type errorBody struct {
-	Error struct {
-		Code    string `json:"code"`
-		Message string `json:"message"`
-	} `json:"error"`
-}
-
-// writeError writes the API error envelope: {"error": {"code": ..., "message": ...}}.
-// code is stable and translated by the frontend; message is for humans/logs.
-func writeError(w http.ResponseWriter, status int, code, message string) {
-	var body errorBody
-	body.Error.Code = code
-	body.Error.Message = message
-	writeJSON(w, status, body)
-}
-
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(v); err != nil {
-		slog.Error("encode JSON response", "err", err)
+// inTx runs fn in a transaction, committing on success.
+func (s *server) inTx(ctx context.Context, fn func(q *sqlc.Queries) error) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
 	}
+	defer tx.Rollback() //nolint:errcheck // no-op after Commit
+	if err := fn(s.q.WithTx(tx)); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
+
+// now returns the current time in the stored timestamp format (R11).
+func now() string {
+	return time.Now().UTC().Format(time.RFC3339)
+}
+
+var errNotFound = errors.New("not found")

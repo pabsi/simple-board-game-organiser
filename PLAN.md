@@ -124,7 +124,7 @@ Indexes: `sessions(game_id, played_on)`, `session_players(member_id)`, `games(ty
 | ID | Rule | Enforced in |
 |---|---|---|
 | R1 | Setup is complete when `settings.setup_completed = 'true'`. It requires ≥ 1 member. Until then every UI route redirects to `/setup` and non-setup API writes return `409 setup_required`. | API + router guard |
-| R2 | Members are never deleted, only archived. Archived members cannot be added to new sessions. Their existing sessions and ratings stay and count in stats. | API |
+| R2 | Members are never deleted, only archived. Archived members cannot be added to new sessions. Their existing sessions and ratings stay and count in stats. The last active member cannot be archived (`409 last_active_member`). | API |
 | R3 | A game with sessions cannot be deleted (`409 game_has_sessions`); it can be archived. Archived games are hidden from "new session" pickers. | FK `RESTRICT` + API |
 | R4 | A session has ≥ 1 player, all active members. | API |
 | R5 | A member may rate a game only if they appear in ≥ 1 session of that game (`409 rating_requires_play`). A SQLite `CHECK` cannot contain a subquery (https://www.sqlite.org/lang_createtable.html), so this rule is checked in the API, with a `BEFORE INSERT`/`BEFORE UPDATE` trigger on `ratings` as backstop. | API + trigger |
@@ -137,16 +137,16 @@ Indexes: `sessions(game_id, played_on)`, `session_players(member_id)`, `games(ty
 
 ## 6. REST API
 
-All JSON. Errors: `{"error": {"code": "rating_requires_play", "message": "..."}}`. The `code` is stable and the frontend translates it.
+All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requires_play", "message": "..."}}`. The `code` is stable and the frontend translates it. Validation errors are `400 validation_failed` with `fields`, a map from field to code (`required`, `too_long`, `duplicate`, `invalid`). For example, `{"members.0.name": "required"}`.
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/healthz` | Liveness/readiness (DB ping) |
 | GET | `/api/setup/status` | `{ "completed": bool }` |
 | POST | `/api/setup` | Create initial members and mark setup complete |
-| GET | `/api/members?archived=` | List members |
+| GET | `/api/members?archived=` | List members by name: all by default, `true` for archived only, `false` for active only |
 | POST | `/api/members` | Add member |
-| PATCH | `/api/members/{id}` | Rename / recolour / archive / unarchive |
+| PATCH | `/api/members/{id}` | `name`, `color` (`null` clears it) and `archived` (true/false); fields left out are unchanged |
 | GET | `/api/games?archived=&type=&portable=&coop=&q=` | List/filter games |
 | POST | `/api/games` | Create game |
 | GET | `/api/games/{id}` | Game detail (+ ratings, session summary) |

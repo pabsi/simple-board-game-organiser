@@ -3,19 +3,78 @@
     "title": "Board Game Organiser"
   },
   "nav": {
-    "language": "Language"
+    "language": "Language",
+    "home": "Home",
+    "settings": "Settings"
   },
   "languages": {
     "en": "English",
     "es": "Español"
   },
+  "common": {
+    "add": "Add",
+    "save": "Save",
+    "cancel": "Cancel",
+    "remove": "Remove",
+    "rename": "Rename",
+    "next": "Next",
+    "back": "Back",
+    "loading": "Loading…",
+    "actions": "Actions"
+  },
   "home": {
     "heading": "Welcome",
-    "intro": "Keep track of your family's board games, play sessions and ratings. This is a placeholder page: features are coming soon.",
+    "intro": "Keep track of your family's board games, play sessions and ratings. Games, sessions and ratings are coming soon.",
     "serverStatus": "Server status",
     "statusChecking": "Checking…",
     "statusOk": "OK",
     "statusDown": "Unreachable"
+  },
+  "setup": {
+    "title": "Welcome! Let's set things up",
+    "step": "Step {step} of {total}",
+    "membersHeading": "Who is in the family?",
+    "membersIntro": "Add everyone who plays. You can add, rename or archive members later in Settings.",
+    "addMember": "Add another member",
+    "confirmHeading": "Ready?",
+    "confirmIntro": "These members will be created:",
+    "finish": "Finish setup"
+  },
+  "settings": {
+    "title": "Settings",
+    "membersHeading": "Family members",
+    "languageHeading": "Language"
+  },
+  "members": {
+    "name": "Name",
+    "color": "Colour",
+    "colorFor": "Colour for {name}",
+    "status": "Status",
+    "active": "Active",
+    "archivedOn": "Archived on {date}",
+    "archive": "Archive",
+    "unarchive": "Restore",
+    "archiveHint": "Archived members keep their play history and ratings, but cannot join new sessions.",
+    "addHeading": "Add a member"
+  },
+  "errors": {
+    "unknown": "Something went wrong. Please try again.",
+    "network_error": "Cannot reach the server. Check that it is running.",
+    "internal_error": "The server had a problem. Please try again.",
+    "invalid_json": "The request was not valid.",
+    "validation_failed": "Please fix the highlighted fields.",
+    "not_found": "Not found.",
+    "setup_required": "Please complete the setup first.",
+    "setup_already_completed": "Setup has already been completed.",
+    "member_not_found": "That member no longer exists.",
+    "member_name_taken": "There is already a member with that name (it may be archived).",
+    "last_active_member": "At least one member must stay active."
+  },
+  "fieldErrors": {
+    "required": "This field is required.",
+    "too_long": "This is too long.",
+    "duplicate": "This name is used twice.",
+    "invalid": "This value is not valid."
   },
   "notFound": {
     "heading": "Page not found",
