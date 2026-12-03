@@ -535,6 +535,7 @@ button.small {
 .app-toolbar [role='group'] {
   display: flex;
   gap: 0.35rem;
+  margin: 0; /* Pico gives [role=group] a bottom margin, which lifted the flags */
 }
 
 .app-toolbar button {
