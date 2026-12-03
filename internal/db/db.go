@@ -86,3 +86,13 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	}
 	return nil
 }
+
+// Backup writes a consistent copy of the database to path with VACUUM INTO
+// (https://www.sqlite.org/lang_vacuum.html). It is safe while the server is
+// running. SQLite refuses to overwrite an existing non-empty file.
+func Backup(ctx context.Context, conn *sql.DB, path string) error {
+	if _, err := conn.ExecContext(ctx, "VACUUM INTO ?", path); err != nil {
+		return fmt.Errorf("backup to %s: %w", path, err)
+	}
+	return nil
+}

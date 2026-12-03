@@ -7,5 +7,6 @@ import { i18n } from './i18n'
 import { router } from './router'
 
 document.documentElement.lang = i18n.global.locale.value
+document.title = i18n.global.t('app.title')
 
 createApp(App).use(router).use(i18n).mount('#app')

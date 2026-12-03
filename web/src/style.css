@@ -485,6 +485,25 @@ button.small {
   font-weight: bold;
 }
 
+@media (max-width: 576px) {
+  .stat-tiles {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.5rem;
+  }
+
+  .stat-tiles article {
+    padding: 0.75rem;
+  }
+
+  .stat-value {
+    font-size: 1.1rem;
+  }
+
+  .stat-tiles .muted {
+    font-size: 0.8rem;
+  }
+}
+
 .dashboard li .push-right {
   float: right;
 }

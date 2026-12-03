@@ -43,4 +43,5 @@ export function setLocale(locale: Locale): void {
   i18n.global.locale.value = locale
   localStorage.setItem(STORAGE_KEY, locale)
   document.documentElement.lang = locale
+  document.title = i18n.global.t('app.title')
 }
