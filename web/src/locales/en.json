@@ -30,7 +30,7 @@
   },
   "home": {
     "heading": "Welcome",
-    "intro": "Keep track of your family's board games, play sessions and ratings. Ratings are coming soon.",
+    "intro": "Keep track of your family's board games, play sessions and ratings. Stats are coming soon.",
     "serverStatus": "Server status",
     "statusChecking": "Checking…",
     "statusOk": "OK",
@@ -79,7 +79,9 @@
     "game_not_found": "That game no longer exists.",
     "game_name_taken": "There is already a game with that name (it may be archived).",
     "game_has_sessions": "This game has been played, so it can be archived but not deleted.",
-    "session_not_found": "That session no longer exists."
+    "session_not_found": "That session no longer exists.",
+    "rating_requires_play": "Members can only rate games they have played.",
+    "rating_not_found": "That rating no longer exists."
   },
   "fieldErrors": {
     "required": "This field is required.",
@@ -120,7 +122,8 @@
       "duration": "Play time",
       "players": "Max players",
       "plays": "Times played",
-      "last_played": "Last played"
+      "last_played": "Last played",
+      "rating": "Rating"
     },
     "empty": "There are no games yet.",
     "noMatches": "No games match these filters.",
@@ -138,7 +141,6 @@
     "cannotDelete": "Played once: this game can be archived but not deleted. | Played {n} times: this game can be archived but not deleted.",
     "deleteTitle": "Delete game?",
     "deleteMessage": "“{name}” will be permanently deleted. This cannot be undone.",
-    "comingSoon": "Coming in a later version.",
     "fields": {
       "name": "Name",
       "type": "Type",
@@ -155,8 +157,7 @@
     "lastPlayed": "Last played",
     "never": "Never",
     "plays": "once | {n} times",
-    "noSessions": "Not played yet.",
-    "ratings": "Ratings"
+    "noSessions": "Not played yet."
   },
   "format": {
     "playersRange": "{min}–{max}",
@@ -192,5 +193,20 @@
       "durationMinutes": "Duration (minutes)",
       "notes": "Notes"
     }
+  },
+  "ratings": {
+    "title": "Rating",
+    "member": "Member",
+    "plays": "Times played",
+    "stars": "Stars",
+    "clear": "Remove",
+    "none": "Not rated",
+    "nStars": "1 star | {n} stars",
+    "average": "Average {avg} out of 5 from one rating | Average {avg} out of 5 from {n} ratings",
+    "count": "one rating | {n} ratings",
+    "ratingBy": "Rating by {name}",
+    "playFirst": "Members can rate this game after playing it.",
+    "keptHint": "Kept from a deleted session; play again to change it.",
+    "notPlayedYet": "Not played yet, so cannot rate: {names}."
   }
 }

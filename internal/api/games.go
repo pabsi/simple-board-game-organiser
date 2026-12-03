@@ -29,21 +29,23 @@ const (
 )
 
 type gameJSON struct {
-	ID           int64   `json:"id"`
-	Name         string  `json:"name"`
-	Type         *string `json:"type"`
-	MinPlayers   *int64  `json:"min_players"`
-	MaxPlayers   *int64  `json:"max_players"`
-	EstMinutes   *int64  `json:"est_minutes"`
-	Year         *int64  `json:"year"`
-	IsCoop       bool    `json:"is_coop"`
-	Portable     bool    `json:"portable"`
-	BggLink      *string `json:"bgg_link"`
-	Notes        *string `json:"notes"`
-	CreatedAt    string  `json:"created_at"`
-	ArchivedAt   *string `json:"archived_at"`
-	SessionCount int64   `json:"session_count"`
-	LastPlayedOn *string `json:"last_played_on"`
+	ID           int64    `json:"id"`
+	Name         string   `json:"name"`
+	Type         *string  `json:"type"`
+	MinPlayers   *int64   `json:"min_players"`
+	MaxPlayers   *int64   `json:"max_players"`
+	EstMinutes   *int64   `json:"est_minutes"`
+	Year         *int64   `json:"year"`
+	IsCoop       bool     `json:"is_coop"`
+	Portable     bool     `json:"portable"`
+	BggLink      *string  `json:"bgg_link"`
+	Notes        *string  `json:"notes"`
+	CreatedAt    string   `json:"created_at"`
+	ArchivedAt   *string  `json:"archived_at"`
+	SessionCount int64    `json:"session_count"`
+	LastPlayedOn *string  `json:"last_played_on"`
+	AvgRating    *float64 `json:"avg_rating"`
+	RatingCount  int64    `json:"rating_count"`
 }
 
 // gameStats summarises a game's play sessions.
@@ -52,7 +54,7 @@ type gameStats struct {
 	lastPlayed string // YYYY-MM-DD, "" if never played
 }
 
-func toGameJSON(g sqlc.Game, st gameStats) gameJSON {
+func toGameJSON(g sqlc.Game, st gameStats, rs ratingStats) gameJSON {
 	var last *string
 	if st.lastPlayed != "" {
 		last = &st.lastPlayed
@@ -73,6 +75,8 @@ func toGameJSON(g sqlc.Game, st gameStats) gameJSON {
 		ArchivedAt:   stringPtr(g.ArchivedAt),
 		SessionCount: st.sessions,
 		LastPlayedOn: last,
+		AvgRating:    rs.avgPtr(),
+		RatingCount:  rs.count,
 	}
 }
 
@@ -214,6 +218,7 @@ func reuseTypeSpelling(r *http.Request, q *sqlc.Queries, v *sqlc.UpdateGameParam
 type gameRow struct {
 	sqlc.Game
 	gameStats
+	ratings ratingStats
 }
 
 // Sort keys for GET /api/games. Values that are not set always sort last.
@@ -228,6 +233,7 @@ var gameSorts = map[string]func(a, b gameRow) int{
 	"players":     func(a, b gameRow) int { return cmp.Compare(a.MaxPlayers.Int64, b.MaxPlayers.Int64) },
 	"plays":       func(a, b gameRow) int { return cmp.Compare(a.sessions, b.sessions) },
 	"last_played": func(a, b gameRow) int { return cmp.Compare(a.lastPlayed, b.lastPlayed) },
+	"rating":      func(a, b gameRow) int { return cmp.Compare(a.ratings.avg, b.ratings.avg) },
 }
 
 // gameSortIsNull reports, per sort key, whether a game has no value to sort by.
@@ -236,6 +242,7 @@ var gameSortIsNull = map[string]func(g gameRow) bool{
 	"duration":    func(g gameRow) bool { return !g.EstMinutes.Valid },
 	"players":     func(g gameRow) bool { return !g.MaxPlayers.Valid },
 	"last_played": func(g gameRow) bool { return g.lastPlayed == "" },
+	"rating":      func(g gameRow) bool { return g.ratings.count == 0 },
 }
 
 type gameListParams struct {
@@ -313,7 +320,7 @@ func (p gameListParams) match(g sqlc.Game) bool {
 
 // listGames returns games filtered by q (name contains), type, portable,
 // coop and archived (default: active only; true: archived only; all), sorted
-// by sort (name, created, year, duration, players, plays, last_played) and
+// by sort (name, created, year, duration, players, plays, last_played, rating) and
 // order (asc, desc).
 // Names compare with Unicode collation, so accents sort next to their base letter.
 func (s *server) listGames(w http.ResponseWriter, r *http.Request) {
@@ -333,11 +340,16 @@ func (s *server) listGames(w http.ResponseWriter, r *http.Request) {
 		writeInternal(w, r, err)
 		return
 	}
+	ratings, err := s.ratingStats(r)
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
 
 	rows := make([]gameRow, 0, len(games))
 	for _, g := range games {
 		if p.match(g) {
-			rows = append(rows, gameRow{g, stats[g.ID]})
+			rows = append(rows, gameRow{g, stats[g.ID], ratings[g.ID]})
 		}
 	}
 
@@ -352,19 +364,24 @@ func (s *server) listGames(w http.ResponseWriter, r *http.Request) {
 				return -1
 			}
 		}
-		c := byKey(a, b)
-		if c == 0 {
-			c = coll.CompareString(a.Name, b.Name)
+		names := coll.CompareString(a.Name, b.Name)
+		if p.sort == "name" {
+			if p.desc {
+				return -names
+			}
+			return names
 		}
+		// order applies to the sort key only; ties always break by name A→Z.
+		c := byKey(a, b)
 		if p.desc {
 			c = -c
 		}
-		return c
+		return cmp.Or(c, names)
 	})
 
 	out := make([]gameJSON, len(rows))
 	for i, row := range rows {
-		out[i] = toGameJSON(row.Game, row.gameStats)
+		out[i] = toGameJSON(row.Game, row.gameStats, row.ratings)
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -406,7 +423,12 @@ func (s *server) getGame(w http.ResponseWriter, r *http.Request) {
 		writeInternal(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toGameJSON(g, st))
+	rs, err := getRatingStats(r, s.q, id)
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toGameJSON(g, st, rs))
 }
 
 func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
@@ -446,7 +468,7 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		writeInternal(w, r, err)
 	default:
-		writeJSON(w, http.StatusCreated, toGameJSON(created, gameStats{}))
+		writeJSON(w, http.StatusCreated, toGameJSON(created, gameStats{}, ratingStats{}))
 	}
 }
 
@@ -464,6 +486,7 @@ func (s *server) updateGame(w http.ResponseWriter, r *http.Request) {
 	var (
 		updated sqlc.Game
 		stats   gameStats
+		ratings ratingStats
 		fields  map[string]string
 	)
 	err := s.inTx(r.Context(), func(q *sqlc.Queries) error {
@@ -489,7 +512,10 @@ func (s *server) updateGame(w http.ResponseWriter, r *http.Request) {
 		if updated, err = q.UpdateGame(r.Context(), v); err != nil {
 			return err
 		}
-		stats, err = getGameStats(r, q, id)
+		if stats, err = getGameStats(r, q, id); err != nil {
+			return err
+		}
+		ratings, err = getRatingStats(r, q, id)
 		return err
 	})
 	switch {
@@ -502,7 +528,7 @@ func (s *server) updateGame(w http.ResponseWriter, r *http.Request) {
 	case len(fields) > 0:
 		writeValidation(w, fields)
 	default:
-		writeJSON(w, http.StatusOK, toGameJSON(updated, stats))
+		writeJSON(w, http.StatusOK, toGameJSON(updated, stats, ratings))
 	}
 }
 

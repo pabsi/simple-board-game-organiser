@@ -30,7 +30,7 @@
   },
   "home": {
     "heading": "Bienvenidos",
-    "intro": "Lleva el control de los juegos de mesa de la familia, las partidas y las valoraciones. Las valoraciones llegarán pronto.",
+    "intro": "Lleva el control de los juegos de mesa de la familia, las partidas y las valoraciones. Las estadísticas llegarán pronto.",
     "serverStatus": "Estado del servidor",
     "statusChecking": "Comprobando…",
     "statusOk": "OK",
@@ -79,7 +79,9 @@
     "game_not_found": "Ese juego ya no existe.",
     "game_name_taken": "Ya existe un juego con ese nombre (puede estar archivado).",
     "game_has_sessions": "Este juego ya se ha jugado: se puede archivar, pero no eliminar.",
-    "session_not_found": "Esa partida ya no existe."
+    "session_not_found": "Esa partida ya no existe.",
+    "rating_requires_play": "Los miembros solo pueden valorar juegos que han jugado.",
+    "rating_not_found": "Esa valoración ya no existe."
   },
   "fieldErrors": {
     "required": "Este campo es obligatorio.",
@@ -120,7 +122,8 @@
       "duration": "Duración",
       "players": "Máx. jugadores",
       "plays": "Veces jugado",
-      "last_played": "Última partida"
+      "last_played": "Última partida",
+      "rating": "Valoración"
     },
     "empty": "Todavía no hay juegos.",
     "noMatches": "Ningún juego coincide con estos filtros.",
@@ -138,7 +141,6 @@
     "cannotDelete": "Jugado una vez: este juego se puede archivar, pero no eliminar. | Jugado {n} veces: este juego se puede archivar, pero no eliminar.",
     "deleteTitle": "¿Eliminar juego?",
     "deleteMessage": "«{name}» se eliminará para siempre. No se puede deshacer.",
-    "comingSoon": "Llegará en una versión posterior.",
     "fields": {
       "name": "Nombre",
       "type": "Tipo",
@@ -155,8 +157,7 @@
     "lastPlayed": "Última partida",
     "never": "Nunca",
     "plays": "una vez | {n} veces",
-    "noSessions": "Todavía no se ha jugado.",
-    "ratings": "Valoraciones"
+    "noSessions": "Todavía no se ha jugado."
   },
   "format": {
     "playersRange": "{min}–{max}",
@@ -192,5 +193,20 @@
       "durationMinutes": "Duración (minutos)",
       "notes": "Notas"
     }
+  },
+  "ratings": {
+    "title": "Valoración",
+    "member": "Miembro",
+    "plays": "Veces jugado",
+    "stars": "Estrellas",
+    "clear": "Quitar",
+    "none": "Sin valorar",
+    "nStars": "1 estrella | {n} estrellas",
+    "average": "Media de {avg} sobre 5 con una valoración | Media de {avg} sobre 5 con {n} valoraciones",
+    "count": "una valoración | {n} valoraciones",
+    "ratingBy": "Valoración de {name}",
+    "playFirst": "Los miembros pueden valorar este juego después de jugarlo.",
+    "keptHint": "Conservada de una partida eliminada; vuelve a jugar para cambiarla.",
+    "notPlayedYet": "Todavía no han jugado, así que no pueden valorar: {names}."
   }
 }

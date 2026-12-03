@@ -165,7 +165,7 @@ func TestListGamesFiltersAndSorts(t *testing.T) {
 		{"?sort=duration", "[Hanabi azul Zombicide Árbol]"},
 		{"?sort=duration&order=desc", "[Zombicide azul Hanabi Árbol]"},
 		{"?sort=year", "[Zombicide azul Árbol Hanabi]"},
-		{"?sort=players&order=desc", "[Zombicide Hanabi azul Árbol]"},
+		{"?sort=players&order=desc", "[Zombicide Hanabi Árbol azul]"}, // ties (4 players) stay A→Z
 		{"?sort=created", "[Zombicide Árbol azul Hanabi]"},
 	}
 	for _, tt := range tests {
@@ -176,7 +176,7 @@ func TestListGamesFiltersAndSorts(t *testing.T) {
 		})
 	}
 
-	for _, q := range []string{"?sort=rating", "?order=up", "?coop=yes", "?archived=maybe"} {
+	for _, q := range []string{"?sort=popularity", "?order=up", "?coop=yes", "?archived=maybe"} {
 		expectError(t, do(t, h, http.MethodGet, "/api/games"+q, nil), http.StatusBadRequest, "validation_failed")
 	}
 }

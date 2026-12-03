@@ -129,7 +129,7 @@ Indexes: `sessions(game_id, played_on)`, `session_players(member_id)`, `games(ty
 | R4 | A session has ≥ 1 player, all active members, and an active game. When an existing session is edited, archived members already in it and its game (even if since archived) may stay. `played_on` is a valid date, at most one day after the server's UTC today, to allow for time zones. Duration is 1–1440 minutes. | API |
 | R5 | A member may rate a game only if they appear in ≥ 1 session of that game (`409 rating_requires_play`). A SQLite `CHECK` cannot contain a subquery (https://www.sqlite.org/lang_createtable.html), so this rule is checked in the API, with a `BEFORE INSERT`/`BEFORE UPDATE` trigger on `ratings` as backstop. | API + trigger |
 | R6 | One rating per (member, game); rating again overwrites (upsert). | PK |
-| R7 | If deleting a session removes a member's only play of a game, their existing rating is kept. | — |
+| R7 | If deleting a session removes a member's only play of a game, their existing rating is kept and still counts. It is read-only until they play the game again, and it can still be removed. | API + DB |
 | R8 | `type` is optional free text, trimmed. Suggestions come from existing distinct values (case-insensitive prefix/substring match). When the input matches an existing value case-insensitively, the existing spelling on another game is reused, so `deck building` does not create a duplicate of `Deck building`. A game can still change the case of a type that no other game uses. | API |
 | R9 | `bgg_link` is optional. If present it must be an `https` URL whose host is `boardgamegeek.com` or `www.boardgamegeek.com`. | API |
 | R10 | `min_players ≤ max_players`, positive durations, stars 1–5. | CHECK + API |
@@ -147,7 +147,7 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 | GET | `/api/members?archived=` | List members by name: all by default, `true` for archived only, `false` for active only |
 | POST | `/api/members` | Add member |
 | PATCH | `/api/members/{id}` | `name`, `color` (`null` clears it) and `archived` (true/false); fields left out are unchanged |
-| GET | `/api/games?archived=&type=&portable=&coop=&q=&sort=&order=` | List/filter games. `archived`: active only by default, `true` for archived only, `all` for both. `sort`: `name` (default, Unicode collation), `created`, `year`, `duration`, `players` (max), `plays` or `last_played`. `order`: `asc` (default) or `desc`. Unset values sort last; ties are broken by name. Each game includes `session_count` and `last_played_on`. |
+| GET | `/api/games?archived=&type=&portable=&coop=&q=&sort=&order=` | List/filter games. `archived`: active only by default, `true` for archived only, `all` for both. `sort`: `name` (default, Unicode collation), `created`, `year`, `duration`, `players` (max), `plays`, `last_played` or `rating` (average). `order`: `asc` (default) or `desc`. Unset values sort last; ties are broken by name. Each game includes `session_count`, `last_played_on`, `avg_rating` and `rating_count`. |
 | POST | `/api/games` | Create game |
 | GET | `/api/games/{id}` | Game detail (+ ratings, session summary) |
 | PATCH | `/api/games/{id}` | Edit / archive |
@@ -156,9 +156,9 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 | GET | `/api/sessions?game_id=&member_id=&from=&to=` | List sessions, newest first, each with `game_name` and `players`. `from` and `to` are inclusive dates. |
 | POST | `/api/sessions` | Log a session: `game_id`, `played_on`, `duration_minutes`, `notes`, `member_ids` (duplicates are ignored) |
 | GET / PATCH / DELETE | `/api/sessions/{id}` | Read / edit / delete a session. With PATCH, fields left out are unchanged and `member_ids` replaces the players. Deleting keeps ratings (R7). |
-| GET | `/api/games/{id}/ratings` | All ratings for a game |
-| PUT | `/api/games/{id}/ratings/{memberId}` | Upsert rating |
-| DELETE | `/api/games/{id}/ratings/{memberId}` | Remove rating |
+| GET | `/api/games/{id}/ratings` | `avg_rating`, `rating_count`, and `members`: everyone who played or rated the game, with `plays`, `stars` and `can_rate` (R5) |
+| PUT | `/api/games/{id}/ratings/{memberId}` | Upsert rating with `{"stars": 1–5}` (R6). Returns `409 rating_requires_play` unless the member played the game (R5); archived members who played may rate. Returns the game's ratings. |
+| DELETE | `/api/games/{id}/ratings/{memberId}` | Remove a rating (also allowed for ratings kept under R7). Returns the game's ratings. |
 | GET | `/api/stats` | Aggregated stats (section 1) |
 
 ## 7. Frontend
