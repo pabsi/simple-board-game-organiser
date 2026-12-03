@@ -215,3 +215,33 @@ func TestGameWithSessionsCannotBeDeleted(t *testing.T) {
 	// R3
 	mustFail(t, conn, "FOREIGN KEY", `DELETE FROM games WHERE id = 1`)
 }
+
+func TestBackup(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	conn, err := db.Open(ctx, filepath.Join(dir, "app.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	exec(t, conn, `INSERT INTO games (name) VALUES ('Catan')`)
+
+	backupPath := filepath.Join(dir, "backup.db")
+	if err := db.Backup(ctx, conn, backupPath); err != nil {
+		t.Fatal(err)
+	}
+	// SQLite will not overwrite an existing backup.
+	if err := db.Backup(ctx, conn, backupPath); err == nil {
+		t.Error("second backup to the same path succeeded, want error")
+	}
+
+	restored, err := db.Open(ctx, backupPath)
+	if err != nil {
+		t.Fatalf("open backup: %v", err)
+	}
+	defer restored.Close()
+	var name string
+	if err := restored.QueryRow(`SELECT name FROM games`).Scan(&name); err != nil || name != "Catan" {
+		t.Errorf("backup game = %q, err %v; want Catan", name, err)
+	}
+}

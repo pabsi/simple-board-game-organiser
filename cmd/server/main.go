@@ -4,6 +4,7 @@
 //
 //	server [serve]      start the HTTP server (default)
 //	server healthcheck  exit 0 if the local server answers /healthz with 200
+//	server backup PATH  write a copy of the database (DB_PATH) to PATH
 package main
 
 import (
@@ -47,8 +48,13 @@ func run(args []string) error {
 		return serve(cfg)
 	case "healthcheck":
 		return healthcheck(cfg)
+	case "backup":
+		if len(args) != 2 {
+			return errors.New("usage: backup PATH")
+		}
+		return backup(cfg, args[1])
 	default:
-		return fmt.Errorf("unknown command %q (want: serve, healthcheck)", cmd)
+		return fmt.Errorf("unknown command %q (want: serve, healthcheck, backup)", cmd)
 	}
 }
 
@@ -114,6 +120,20 @@ func healthcheck(cfg config.Config) error {
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("healthz returned %d", resp.StatusCode)
 	}
+	return nil
+}
+
+func backup(cfg config.Config, path string) error {
+	ctx := context.Background()
+	conn, err := db.Open(ctx, cfg.DBPath)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if err := db.Backup(ctx, conn, path); err != nil {
+		return err
+	}
+	fmt.Println("backup written to", path)
 	return nil
 }
 

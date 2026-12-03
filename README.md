@@ -2,7 +2,7 @@
 
 A small self-hosted web app for a family to keep track of its board games: what we own, when we played, for how long, who played, and how each of us rates each game.
 
-> **Status:** M6 done: setup wizard, family members, games catalogue, play sessions, ratings and a stats dashboard. See [PLAN.md](PLAN.md) for scope, design and milestones.
+> **Status:** v1 complete (M0–M7): setup wizard, family members, games catalogue, play sessions, ratings, stats dashboard and backups. See [PLAN.md](PLAN.md) for scope, design and milestones.
 
 ## What it does (v1)
 
@@ -31,6 +31,29 @@ Requires Docker with the Compose v2 plugin (`docker compose`).
 make docker        # build the image and start it on http://localhost:8080
 make docker-down   # stop it (the data volume is kept)
 ```
+
+### Backup and restore
+
+The database lives in the Docker volume `simple-board-game-organiser_bgdata`. Make backups with the built-in command, which uses SQLite's [`VACUUM INTO`](https://www.sqlite.org/lang_vacuum.html). It is safe while the app is running. Don't copy `app.db` directly: changes still in its `-wal` file would be missing from the copy.
+
+```sh
+# Back up and copy the file out of the container
+docker compose exec app /app backup /data/backup-$(date +%F).db
+docker compose cp app:/data/backup-$(date +%F).db .
+```
+
+The backup command refuses to overwrite an existing file.
+
+To restore, stop the app, replace `app.db` with the backup, and start the app again:
+
+```sh
+docker compose stop app
+docker run --rm -v simple-board-game-organiser_bgdata:/data -v "$PWD":/backup:ro alpine:3 \
+  sh -c 'rm -f /data/app.db-wal /data/app.db-shm && cp /backup/backup-YYYY-MM-DD.db /data/app.db && chown 65532:65532 /data/app.db'
+docker compose start app
+```
+
+This overwrites the current data. `65532` is the user the app runs as.
 
 ## Development
 
