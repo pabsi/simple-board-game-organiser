@@ -544,7 +544,8 @@ button.small {
   line-height: 1;
   background: transparent;
   border: 2px solid transparent;
-  color: var(--pico-color);
+  /* Not --pico-color: Pico redefines it inside buttons as the (white) button text. */
+  color: var(--pico-contrast);
 }
 
 .app-toolbar .flag img {
@@ -560,9 +561,8 @@ button.small {
   border-color: var(--pico-primary);
 }
 
-.app-toolbar .theme-toggle {
-  font-size: 1.25rem;
-  padding: 0.2rem 0.45rem;
+.app-toolbar .theme-toggle svg {
+  display: block;
 }
 
 /* Room for the toolbar above page headers on wide screens. */
