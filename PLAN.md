@@ -191,13 +191,13 @@ A combobox component on the game form debounces input and calls `/api/game-types
 ## 8. Docker
 
 - **Multi-stage `Dockerfile`**:
-  1. `node:24` stage: `npm ci && npm run build` produces `web/dist`.
-  2. `golang:1.25` stage: `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build` with `web/dist` embedded.
+  1. `node:24` stage: `npm ci && npm run build` produces `internal/web/dist`.
+  2. `golang:1.25` stage: `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build` with `internal/web/dist` embedded.
   3. Runtime: `gcr.io/distroless/static-debian12:nonroot`, containing the binary only. `/data` is pre-created and owned by the nonroot user.
+  - An exec-form `HEALTHCHECK` that calls the binary itself (`/app healthcheck`), because distroless has no shell or curl.
 - **`compose.yaml`**:
   - One service, `app`, with port `8080` and the named volume `bgdata:/data`.
-  - A healthcheck that calls the binary itself (`/app healthcheck`), because distroless has no shell or curl.
-  - `restart: unless-stopped`.
+  - `restart: unless-stopped`. The healthcheck is inherited from the image.
 - **Configuration via env vars**:
   - `PORT` (default `8080`).
   - `DB_PATH` (default `/data/app.db`).

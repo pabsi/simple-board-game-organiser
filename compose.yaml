@@ -1,0 +1,16 @@
+services:
+  app:
+    build: .
+    image: simple-board-game-organiser:local
+    platform: linux/amd64
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      LOG_LEVEL: info
+    volumes:
+      - bgdata:/data
+    restart: unless-stopped
+
+volumes:
+  bgdata:

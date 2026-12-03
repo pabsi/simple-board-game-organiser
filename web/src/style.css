@@ -1,0 +1,16 @@
+/* App-wide tweaks on top of Pico CSS. Desktop-first; see PLAN.md §7. */
+.app-header nav {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.app-header select {
+  margin-bottom: 0;
+  width: auto;
+}
+
+@media (max-width: 576px) {
+  .app-header .brand {
+    font-size: 1rem;
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "app": {
+    "title": "Organizador de juegos de mesa"
+  },
+  "nav": {
+    "language": "Idioma"
+  },
+  "languages": {
+    "en": "English",
+    "es": "Español"
+  },
+  "home": {
+    "heading": "Bienvenidos",
+    "intro": "Lleva el control de los juegos de mesa de la familia, las partidas y las valoraciones. Esta es una página provisional: las funciones llegarán pronto.",
+    "serverStatus": "Estado del servidor",
+    "statusChecking": "Comprobando…",
+    "statusOk": "OK",
+    "statusDown": "No disponible"
+  },
+  "notFound": {
+    "heading": "Página no encontrada",
+    "back": "Volver al inicio"
+  }
+}
