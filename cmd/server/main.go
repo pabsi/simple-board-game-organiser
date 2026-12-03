@@ -20,6 +20,7 @@ import (
 
 	"github.com/pabsi/simple-board-game-organiser/internal/api"
 	"github.com/pabsi/simple-board-game-organiser/internal/config"
+	"github.com/pabsi/simple-board-game-organiser/internal/db"
 	"github.com/pabsi/simple-board-game-organiser/internal/web"
 )
 
@@ -55,22 +56,29 @@ func serve(cfg config.Config) error {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
 	slog.SetDefault(logger)
 
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	dist, err := web.Dist()
 	if err != nil {
 		return fmt.Errorf("load embedded frontend: %w", err)
 	}
 
+	conn, err := db.Open(ctx, cfg.DBPath)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	slog.Info("database ready", "path", cfg.DBPath)
+
 	srv := &http.Server{
 		Addr:              net.JoinHostPort("", cfg.Port),
-		Handler:           logRequests(api.NewHandler(web.SPAHandler(dist))),
+		Handler:           logRequests(api.NewHandler(conn, web.SPAHandler(dist))),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	errCh := make(chan error, 1)
 	go func() {

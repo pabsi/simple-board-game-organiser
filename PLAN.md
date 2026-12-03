@@ -31,7 +31,7 @@ A self-hosted web app for a family to keep a catalogue of board games, log play 
 
 | Layer | Choice | Reference |
 |---|---|---|
-| Language (backend) | Go 1.25 | https://go.dev/doc/devel/release |
+| Language (backend) | Go 1.26 (required by modernc.org/sqlite and goose) | https://go.dev/doc/devel/release |
 | HTTP routing | stdlib `net/http` (method + wildcard patterns, Go ≥ 1.22) | https://go.dev/blog/routing-enhancements |
 | SQLite driver | `modernc.org/sqlite` (pure Go, no CGO) | https://pkg.go.dev/modernc.org/sqlite |
 | Query layer | `sqlc` (SQL → type-safe Go) | https://docs.sqlc.dev/ |
@@ -192,7 +192,7 @@ A combobox component on the game form debounces input and calls `/api/game-types
 
 - **Multi-stage `Dockerfile`**:
   1. `node:24` stage: `npm ci && npm run build` produces `internal/web/dist`.
-  2. `golang:1.25` stage: `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build` with `internal/web/dist` embedded.
+  2. `golang:1.26` stage: `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build` with `internal/web/dist` embedded.
   3. Runtime: `gcr.io/distroless/static-debian12:nonroot`, containing the binary only. `/data` is pre-created and owned by the nonroot user.
   - An exec-form `HEALTHCHECK` that calls the binary itself (`/app healthcheck`), because distroless has no shell or curl.
 - **`compose.yaml`**:

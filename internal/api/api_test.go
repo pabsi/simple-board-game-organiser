@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/pabsi/simple-board-game-organiser/internal/db/dbtest"
 )
 
 var stubSPA = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -13,7 +15,7 @@ var stubSPA = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
 func TestHealthz(t *testing.T) {
 	rec := httptest.NewRecorder()
-	NewHandler(stubSPA).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	NewHandler(dbtest.New(t), stubSPA).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
@@ -32,7 +34,7 @@ func TestHealthz(t *testing.T) {
 
 func TestUnknownAPIRouteReturnsJSON404(t *testing.T) {
 	rec := httptest.NewRecorder()
-	NewHandler(stubSPA).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/does-not-exist", nil))
+	NewHandler(dbtest.New(t), stubSPA).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/does-not-exist", nil))
 
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", rec.Code)
@@ -48,7 +50,7 @@ func TestUnknownAPIRouteReturnsJSON404(t *testing.T) {
 
 func TestOtherGETRoutesGoToSPA(t *testing.T) {
 	rec := httptest.NewRecorder()
-	NewHandler(stubSPA).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/games/42", nil))
+	NewHandler(dbtest.New(t), stubSPA).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/games/42", nil))
 
 	if rec.Code != http.StatusOK || rec.Body.String() != "spa" {
 		t.Errorf("got %d %q, want 200 \"spa\"", rec.Code, rec.Body.String())
@@ -57,9 +59,28 @@ func TestOtherGETRoutesGoToSPA(t *testing.T) {
 
 func TestNonGETOutsideAPIIsRejected(t *testing.T) {
 	rec := httptest.NewRecorder()
-	NewHandler(stubSPA).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/games", nil))
+	NewHandler(dbtest.New(t), stubSPA).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/games", nil))
 
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("status = %d, want 405", rec.Code)
+	}
+}
+
+func TestHealthzReportsDatabaseFailure(t *testing.T) {
+	conn := dbtest.New(t)
+	conn.Close()
+
+	rec := httptest.NewRecorder()
+	NewHandler(conn, stubSPA).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503", rec.Code)
+	}
+	var body errorBody
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if body.Error.Code != "db_unavailable" {
+		t.Errorf("error.code = %q, want db_unavailable", body.Error.Code)
 	}
 }
