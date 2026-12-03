@@ -1,16 +1,31 @@
 import { request } from './client'
-import type { Member, MemberInput, MemberPatch } from './types'
+import type { Game, GameInput, GameListQuery, Member, MemberInput, MemberPatch } from './types'
 
 export { ApiError } from './client'
-export type * from './types'
+export * from './types'
+
+function queryString(params: Record<string, string | number | boolean | undefined>): string {
+  const qs = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== '') qs.set(k, String(v))
+  }
+  const s = qs.toString()
+  return s ? `?${s}` : ''
+}
 
 export const api = {
   setupStatus: () => request<{ completed: boolean }>('GET', '/api/setup/status'),
   completeSetup: (members: MemberInput[]) =>
     request<{ completed: boolean; members: Member[] }>('POST', '/api/setup', { members }),
 
-  listMembers: (archived?: boolean) =>
-    request<Member[]>('GET', archived === undefined ? '/api/members' : `/api/members?archived=${archived}`),
+  listMembers: (archived?: boolean) => request<Member[]>('GET', `/api/members${queryString({ archived })}`),
   createMember: (input: MemberInput) => request<Member>('POST', '/api/members', input),
   updateMember: (id: number, patch: MemberPatch) => request<Member>('PATCH', `/api/members/${id}`, patch),
+
+  listGames: (query: GameListQuery = {}) => request<Game[]>('GET', `/api/games${queryString({ ...query })}`),
+  getGame: (id: number) => request<Game>('GET', `/api/games/${id}`),
+  createGame: (input: GameInput) => request<Game>('POST', '/api/games', input),
+  updateGame: (id: number, input: GameInput) => request<Game>('PATCH', `/api/games/${id}`, input),
+  deleteGame: (id: number) => request<void>('DELETE', `/api/games/${id}`),
+  listGameTypes: (q = '') => request<string[]>('GET', `/api/game-types${queryString({ q })}`),
 }

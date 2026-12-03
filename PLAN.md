@@ -130,7 +130,7 @@ Indexes: `sessions(game_id, played_on)`, `session_players(member_id)`, `games(ty
 | R5 | A member may rate a game only if they appear in ≥ 1 session of that game (`409 rating_requires_play`). A SQLite `CHECK` cannot contain a subquery (https://www.sqlite.org/lang_createtable.html), so this rule is checked in the API, with a `BEFORE INSERT`/`BEFORE UPDATE` trigger on `ratings` as backstop. | API + trigger |
 | R6 | One rating per (member, game); rating again overwrites (upsert). | PK |
 | R7 | If deleting a session removes a member's only play of a game, their existing rating is kept. | — |
-| R8 | `type` is optional free text, trimmed. Suggestions come from existing distinct values (case-insensitive prefix/substring match). When the input matches an existing value case-insensitively, the existing spelling is reused, so `deck building` does not create a duplicate of `Deck building`. | API |
+| R8 | `type` is optional free text, trimmed. Suggestions come from existing distinct values (case-insensitive prefix/substring match). When the input matches an existing value case-insensitively, the existing spelling on another game is reused, so `deck building` does not create a duplicate of `Deck building`. A game can still change the case of a type that no other game uses. | API |
 | R9 | `bgg_link` is optional. If present it must be an `https` URL whose host is `boardgamegeek.com` or `www.boardgamegeek.com`. | API |
 | R10 | `min_players ≤ max_players`, positive durations, stars 1–5. | CHECK + API |
 | R11 | Timestamps are stored in UTC (RFC 3339) and shown in browser local time. `played_on` is a plain date. | API + UI |
@@ -147,11 +147,11 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 | GET | `/api/members?archived=` | List members by name: all by default, `true` for archived only, `false` for active only |
 | POST | `/api/members` | Add member |
 | PATCH | `/api/members/{id}` | `name`, `color` (`null` clears it) and `archived` (true/false); fields left out are unchanged |
-| GET | `/api/games?archived=&type=&portable=&coop=&q=` | List/filter games |
+| GET | `/api/games?archived=&type=&portable=&coop=&q=&sort=&order=` | List/filter games. `archived`: active only by default, `true` for archived only, `all` for both. `sort`: `name` (default, Unicode collation), `created`, `year`, `duration` or `players` (max). `order`: `asc` (default) or `desc`. Unset values sort last; ties are broken by name. Each game includes `session_count`. |
 | POST | `/api/games` | Create game |
 | GET | `/api/games/{id}` | Game detail (+ ratings, session summary) |
 | PATCH | `/api/games/{id}` | Edit / archive |
-| DELETE | `/api/games/{id}` | Delete if no sessions |
+| DELETE | `/api/games/{id}` | Delete if no sessions (R3; otherwise `409 game_has_sessions`). Leftover ratings (R7) are deleted with the game. |
 | GET | `/api/game-types?q=` | Distinct types for autocomplete |
 | GET | `/api/sessions?game_id=&member_id=&from=&to=` | List sessions |
 | POST | `/api/sessions` | Log session |
@@ -249,8 +249,8 @@ README.md
 | M1 | Schema and migrations, sqlc setup, pragmas | Migrations apply on startup; tests run on in-memory DB |
 | M2 | Setup wizard and members | R1, R2 tested; first run redirects to `/setup` |
 | M3 | Games catalogue (type autocomplete, portable, co-op, BGG link) | R3, R8, R9, R10 tested; filters work |
-| M4 | Sessions | R4, R7 tested; create, edit and delete sessions |
-| M5 | Ratings | R5, R6 tested; star widget only for members who have played |
+| M4 | Sessions | R4, R7 tested; create, edit and delete sessions; games list sorts by times played and last played |
+| M5 | Ratings | R5, R6 tested; star widget only for members who have played; games list sorts by average rating |
 | M6 | Stats dashboard | All stats in section 1 shown |
 | M7 | i18n completion, responsive polish, backup command | EN/ES complete; layouts verified at the section 7 resolutions; backup works |
 

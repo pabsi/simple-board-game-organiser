@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -17,8 +18,16 @@ var stubSPA = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
 // newTestHandler returns an API handler backed by a fresh in-memory database.
 func newTestHandler(t *testing.T) http.Handler {
+	h, _ := newTestEnv(t)
+	return h
+}
+
+// newTestEnv returns an API handler and its database, for tests that need to
+// set up rows the API cannot create yet.
+func newTestEnv(t *testing.T) (http.Handler, *sql.DB) {
 	t.Helper()
-	return NewHandler(dbtest.New(t), stubSPA)
+	conn := dbtest.New(t)
+	return NewHandler(conn, stubSPA), conn
 }
 
 // do sends a request with an optional JSON body (a string is sent verbatim).

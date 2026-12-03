@@ -107,6 +107,13 @@ func nullString(s *string) sql.NullString {
 	return sql.NullString{String: *s, Valid: true}
 }
 
+func int64Ptr(n sql.NullInt64) *int64 {
+	if !n.Valid {
+		return nil
+	}
+	return &n.Int64
+}
+
 func stringPtr(ns sql.NullString) *string {
 	if !ns.Valid {
 		return nil

@@ -37,6 +37,13 @@ func NewHandler(db *sql.DB, spa http.Handler) http.Handler {
 	mux.Handle("POST /api/members", s.requireSetup(s.createMember))
 	mux.Handle("PATCH /api/members/{id}", s.requireSetup(s.updateMember))
 
+	mux.HandleFunc("GET /api/games", s.listGames)
+	mux.Handle("POST /api/games", s.requireSetup(s.createGame))
+	mux.HandleFunc("GET /api/games/{id}", s.getGame)
+	mux.Handle("PATCH /api/games/{id}", s.requireSetup(s.updateGame))
+	mux.Handle("DELETE /api/games/{id}", s.requireSetup(s.deleteGame))
+	mux.HandleFunc("GET /api/game-types", s.listGameTypes)
+
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "endpoint not found")
 	})

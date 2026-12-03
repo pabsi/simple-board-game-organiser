@@ -5,6 +5,11 @@ import LanguageSelect from './components/LanguageSelect.vue'
 
 const { t } = useI18n()
 const route = useRoute()
+
+/** Section links stay highlighted on their sub-pages (e.g. /games/42). */
+function inSection(path: string) {
+  return path === '/' ? route.path === '/' : route.path === path || route.path.startsWith(`${path}/`)
+}
 </script>
 
 <template>
@@ -20,8 +25,15 @@ const route = useRoute()
           </li>
         </ul>
         <ul class="nav-links">
-          <li><RouterLink to="/">{{ t('nav.home') }}</RouterLink></li>
-          <li><RouterLink to="/settings">{{ t('nav.settings') }}</RouterLink></li>
+          <li v-for="link in [
+            { to: '/', label: 'nav.home' },
+            { to: '/games', label: 'nav.games' },
+            { to: '/settings', label: 'nav.settings' },
+          ]" :key="link.to">
+            <RouterLink :to="link.to" :class="{ current: inSection(link.to) }" :aria-current="inSection(link.to) ? 'page' : undefined">
+              {{ t(link.label) }}
+            </RouterLink>
+          </li>
         </ul>
         <ul class="nav-language">
           <li><LanguageSelect /></li>

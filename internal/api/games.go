@@ -1,0 +1,536 @@
+package api
+
+import (
+	"cmp"
+	"database/sql"
+	"errors"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"golang.org/x/text/collate"
+	"golang.org/x/text/language"
+
+	"github.com/pabsi/simple-board-game-organiser/internal/db/sqlc"
+)
+
+// Limits for game fields (PLAN.md §5 R9, R10).
+const (
+	maxGameNameLen = 100
+	maxTypeLen     = 40
+	maxNotesLen    = 2000
+	maxLinkLen     = 500
+	maxPlayers     = 99
+	maxEstMinutes  = 1440
+	minYear        = 1000
+)
+
+type gameJSON struct {
+	ID           int64   `json:"id"`
+	Name         string  `json:"name"`
+	Type         *string `json:"type"`
+	MinPlayers   *int64  `json:"min_players"`
+	MaxPlayers   *int64  `json:"max_players"`
+	EstMinutes   *int64  `json:"est_minutes"`
+	Year         *int64  `json:"year"`
+	IsCoop       bool    `json:"is_coop"`
+	Portable     bool    `json:"portable"`
+	BggLink      *string `json:"bgg_link"`
+	Notes        *string `json:"notes"`
+	CreatedAt    string  `json:"created_at"`
+	ArchivedAt   *string `json:"archived_at"`
+	SessionCount int64   `json:"session_count"`
+}
+
+func toGameJSON(g sqlc.Game, sessions int64) gameJSON {
+	return gameJSON{
+		ID:           g.ID,
+		Name:         g.Name,
+		Type:         stringPtr(g.Type),
+		MinPlayers:   int64Ptr(g.MinPlayers),
+		MaxPlayers:   int64Ptr(g.MaxPlayers),
+		EstMinutes:   int64Ptr(g.EstMinutes),
+		Year:         int64Ptr(g.Year),
+		IsCoop:       g.IsCoop == 1,
+		Portable:     g.Portable == 1,
+		BggLink:      stringPtr(g.BggLink),
+		Notes:        stringPtr(g.Notes),
+		CreatedAt:    g.CreatedAt,
+		ArchivedAt:   stringPtr(g.ArchivedAt),
+		SessionCount: sessions,
+	}
+}
+
+// gameInput is the body of POST /api/games and PATCH /api/games/{id}. For
+// POST absent fields take their defaults; for PATCH they are left unchanged.
+// null clears nullable fields; empty strings are treated as null.
+type gameInput struct {
+	Name       optional[string] `json:"name"`
+	Type       optional[string] `json:"type"`
+	MinPlayers optional[int64]  `json:"min_players"`
+	MaxPlayers optional[int64]  `json:"max_players"`
+	EstMinutes optional[int64]  `json:"est_minutes"`
+	Year       optional[int64]  `json:"year"`
+	IsCoop     optional[bool]   `json:"is_coop"`
+	Portable   optional[bool]   `json:"portable"`
+	BggLink    optional[string] `json:"bgg_link"`
+	Notes      optional[string] `json:"notes"`
+	Archived   optional[bool]   `json:"archived"`
+}
+
+// apply merges the input into v, normalising strings.
+func (in gameInput) apply(v *sqlc.UpdateGameParams) {
+	if in.Name.Set {
+		v.Name = strings.TrimSpace(in.Name.Value) // null → "" → required
+	}
+	applyString(&v.Type, in.Type)
+	applyInt(&v.MinPlayers, in.MinPlayers)
+	applyInt(&v.MaxPlayers, in.MaxPlayers)
+	applyInt(&v.EstMinutes, in.EstMinutes)
+	applyInt(&v.Year, in.Year)
+	applyBool(&v.IsCoop, in.IsCoop)
+	applyBool(&v.Portable, in.Portable)
+	applyString(&v.BggLink, in.BggLink)
+	applyString(&v.Notes, in.Notes)
+	if in.Archived.Set {
+		switch {
+		case in.Archived.Value && !v.ArchivedAt.Valid:
+			v.ArchivedAt = sql.NullString{String: now(), Valid: true}
+		case !in.Archived.Value:
+			v.ArchivedAt = sql.NullString{}
+		}
+	}
+}
+
+func applyString(dst *sql.NullString, o optional[string]) {
+	if !o.Set {
+		return
+	}
+	s := strings.TrimSpace(o.Value)
+	*dst = sql.NullString{String: s, Valid: !o.Null && s != ""}
+}
+
+func applyInt(dst *sql.NullInt64, o optional[int64]) {
+	if o.Set {
+		*dst = sql.NullInt64{Int64: o.Value, Valid: !o.Null}
+	}
+}
+
+func applyBool(dst *int64, o optional[bool]) {
+	if o.Set {
+		*dst = 0
+		if o.Value {
+			*dst = 1
+		}
+	}
+}
+
+// validateGame checks the merged values (R9, R10) and returns field errors.
+func validateGame(v sqlc.UpdateGameParams) map[string]string {
+	fields := map[string]string{}
+	tooLong := func(field string, s sql.NullString, limit int) {
+		if s.Valid && utf8.RuneCountInString(s.String) > limit {
+			fields[field] = "too_long"
+		}
+	}
+	inRange := func(field string, n sql.NullInt64, lo, hi int64) bool {
+		if n.Valid && (n.Int64 < lo || n.Int64 > hi) {
+			fields[field] = "out_of_range"
+			return false
+		}
+		return true
+	}
+
+	switch {
+	case v.Name == "":
+		fields["name"] = "required"
+	case utf8.RuneCountInString(v.Name) > maxGameNameLen:
+		fields["name"] = "too_long"
+	}
+	tooLong("type", v.Type, maxTypeLen)
+	tooLong("notes", v.Notes, maxNotesLen)
+
+	minOK := inRange("min_players", v.MinPlayers, 1, maxPlayers)
+	maxOK := inRange("max_players", v.MaxPlayers, 1, maxPlayers)
+	if minOK && maxOK && v.MinPlayers.Valid && v.MaxPlayers.Valid && v.MaxPlayers.Int64 < v.MinPlayers.Int64 {
+		fields["max_players"] = "less_than_min"
+	}
+	inRange("est_minutes", v.EstMinutes, 1, maxEstMinutes)
+	inRange("year", v.Year, minYear, int64(time.Now().Year()+1))
+
+	if v.BggLink.Valid {
+		if utf8.RuneCountInString(v.BggLink.String) > maxLinkLen {
+			fields["bgg_link"] = "too_long"
+		} else if !isBGGLink(v.BggLink.String) {
+			fields["bgg_link"] = "invalid_bgg_link"
+		}
+	}
+	return fields
+}
+
+// isBGGLink reports whether s is an https URL on boardgamegeek.com (R9).
+func isBGGLink(s string) bool {
+	u, err := url.Parse(s)
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	return host == "boardgamegeek.com" || host == "www.boardgamegeek.com"
+}
+
+// reuseTypeSpelling replaces v.Type with the spelling already used by another
+// game when they match case-insensitively (R8).
+func reuseTypeSpelling(r *http.Request, q *sqlc.Queries, v *sqlc.UpdateGameParams) error {
+	if !v.Type.Valid {
+		return nil
+	}
+	existing, err := q.FindGameType(r.Context(), sqlc.FindGameTypeParams{Type: v.Type, ExcludeID: v.ID})
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return nil
+	case err != nil:
+		return err
+	}
+	v.Type = existing
+	return nil
+}
+
+// Sort keys for GET /api/games. Values that are not set always sort last.
+var gameSorts = map[string]func(a, b sqlc.Game) int{
+	"name": func(a, b sqlc.Game) int { return 0 }, // name is the tie-breaker for every sort
+	// created_at has 1 s resolution; id preserves insertion order within a second.
+	"created": func(a, b sqlc.Game) int {
+		return cmp.Or(cmp.Compare(a.CreatedAt, b.CreatedAt), cmp.Compare(a.ID, b.ID))
+	},
+	"year":     func(a, b sqlc.Game) int { return cmp.Compare(a.Year.Int64, b.Year.Int64) },
+	"duration": func(a, b sqlc.Game) int { return cmp.Compare(a.EstMinutes.Int64, b.EstMinutes.Int64) },
+	"players":  func(a, b sqlc.Game) int { return cmp.Compare(a.MaxPlayers.Int64, b.MaxPlayers.Int64) },
+}
+
+// gameSortIsNull reports, per sort key, whether a game has no value to sort by.
+var gameSortIsNull = map[string]func(g sqlc.Game) bool{
+	"year":     func(g sqlc.Game) bool { return !g.Year.Valid },
+	"duration": func(g sqlc.Game) bool { return !g.EstMinutes.Valid },
+	"players":  func(g sqlc.Game) bool { return !g.MaxPlayers.Valid },
+}
+
+type gameListParams struct {
+	q, typ, archived, sort string
+	portable, coop         *bool
+	desc                   bool
+}
+
+func parseGameListParams(r *http.Request) (gameListParams, map[string]string) {
+	qs := r.URL.Query()
+	p := gameListParams{
+		q:        strings.ToLower(strings.TrimSpace(qs.Get("q"))),
+		typ:      strings.TrimSpace(qs.Get("type")),
+		archived: qs.Get("archived"),
+		sort:     cmp.Or(qs.Get("sort"), "name"),
+	}
+	fields := map[string]string{}
+
+	boolParam := func(name string) *bool {
+		switch qs.Get(name) {
+		case "":
+			return nil
+		case "true":
+			return new(true)
+		case "false":
+			return new(false)
+		}
+		fields[name] = "invalid"
+		return nil
+	}
+	p.portable = boolParam("portable")
+	p.coop = boolParam("coop")
+
+	if p.archived != "" && p.archived != "true" && p.archived != "false" && p.archived != "all" {
+		fields["archived"] = "invalid"
+	}
+	if _, ok := gameSorts[p.sort]; !ok {
+		fields["sort"] = "invalid"
+	}
+	switch qs.Get("order") {
+	case "", "asc":
+	case "desc":
+		p.desc = true
+	default:
+		fields["order"] = "invalid"
+	}
+	return p, fields
+}
+
+func (p gameListParams) match(g sqlc.Game) bool {
+	switch p.archived {
+	case "", "false":
+		if g.ArchivedAt.Valid {
+			return false
+		}
+	case "true":
+		if !g.ArchivedAt.Valid {
+			return false
+		}
+	}
+	if p.q != "" && !strings.Contains(strings.ToLower(g.Name), p.q) {
+		return false
+	}
+	if p.typ != "" && !strings.EqualFold(g.Type.String, p.typ) {
+		return false
+	}
+	if p.portable != nil && (g.Portable == 1) != *p.portable {
+		return false
+	}
+	if p.coop != nil && (g.IsCoop == 1) != *p.coop {
+		return false
+	}
+	return true
+}
+
+// listGames returns games filtered by q (name contains), type, portable,
+// coop and archived (default: active only; true: archived only; all), sorted
+// by sort (name, created, year, duration, players) and order (asc, desc).
+// Names compare with Unicode collation, so accents sort next to their base letter.
+func (s *server) listGames(w http.ResponseWriter, r *http.Request) {
+	p, fields := parseGameListParams(r)
+	if len(fields) > 0 {
+		writeValidation(w, fields)
+		return
+	}
+
+	games, err := s.q.ListGames(r.Context())
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+	counts, err := s.sessionCounts(r)
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+
+	games = slices.DeleteFunc(games, func(g sqlc.Game) bool { return !p.match(g) })
+
+	coll := collate.New(language.Und, collate.IgnoreCase) // not safe for concurrent use: one per request
+	byKey, isNull := gameSorts[p.sort], gameSortIsNull[p.sort]
+	slices.SortStableFunc(games, func(a, b sqlc.Game) int {
+		if isNull != nil {
+			if an, bn := isNull(a), isNull(b); an != bn {
+				if an {
+					return 1
+				}
+				return -1
+			}
+		}
+		c := byKey(a, b)
+		if c == 0 {
+			c = coll.CompareString(a.Name, b.Name)
+		}
+		if p.desc {
+			c = -c
+		}
+		return c
+	})
+
+	out := make([]gameJSON, len(games))
+	for i, g := range games {
+		out[i] = toGameJSON(g, counts[g.ID])
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *server) sessionCounts(r *http.Request) (map[int64]int64, error) {
+	rows, err := s.q.CountSessionsByGame(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	counts := make(map[int64]int64, len(rows))
+	for _, row := range rows {
+		counts[row.GameID] = row.SessionCount
+	}
+	return counts, nil
+}
+
+func (s *server) getGame(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		writeError(w, http.StatusNotFound, "game_not_found", "game not found")
+		return
+	}
+	g, err := s.q.GetGame(r.Context(), id)
+	if errors.Is(err, sql.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "game_not_found", "game not found")
+		return
+	}
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+	n, err := s.q.CountGameSessions(r.Context(), id)
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toGameJSON(g, n))
+}
+
+func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
+	var in gameInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	var v sqlc.UpdateGameParams
+	in.apply(&v)
+	if fields := validateGame(v); len(fields) > 0 {
+		writeValidation(w, fields)
+		return
+	}
+
+	var created sqlc.Game
+	err := s.inTx(r.Context(), func(q *sqlc.Queries) error {
+		if err := reuseTypeSpelling(r, q, &v); err != nil {
+			return err
+		}
+		var err error
+		created, err = q.CreateGame(r.Context(), sqlc.CreateGameParams{
+			Name: v.Name, Type: v.Type, MinPlayers: v.MinPlayers, MaxPlayers: v.MaxPlayers,
+			EstMinutes: v.EstMinutes, Year: v.Year, IsCoop: v.IsCoop, Portable: v.Portable,
+			BggLink: v.BggLink, Notes: v.Notes,
+		})
+		if err != nil || !v.ArchivedAt.Valid {
+			return err
+		}
+		v.ID = created.ID
+		v.Type = created.Type
+		created, err = q.UpdateGame(r.Context(), v)
+		return err
+	})
+	switch {
+	case isUniqueViolation(err):
+		writeError(w, http.StatusConflict, "game_name_taken", "a game with that name already exists")
+	case err != nil:
+		writeInternal(w, r, err)
+	default:
+		writeJSON(w, http.StatusCreated, toGameJSON(created, 0))
+	}
+}
+
+func (s *server) updateGame(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		writeError(w, http.StatusNotFound, "game_not_found", "game not found")
+		return
+	}
+	var in gameInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+
+	var (
+		updated  sqlc.Game
+		sessions int64
+		fields   map[string]string
+	)
+	err := s.inTx(r.Context(), func(q *sqlc.Queries) error {
+		g, err := q.GetGame(r.Context(), id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return errNotFound
+		}
+		if err != nil {
+			return err
+		}
+		v := sqlc.UpdateGameParams{
+			ID: g.ID, Name: g.Name, Type: g.Type, MinPlayers: g.MinPlayers, MaxPlayers: g.MaxPlayers,
+			EstMinutes: g.EstMinutes, Year: g.Year, IsCoop: g.IsCoop, Portable: g.Portable,
+			BggLink: g.BggLink, Notes: g.Notes, ArchivedAt: g.ArchivedAt,
+		}
+		in.apply(&v)
+		if fields = validateGame(v); len(fields) > 0 {
+			return nil
+		}
+		if err := reuseTypeSpelling(r, q, &v); err != nil {
+			return err
+		}
+		if updated, err = q.UpdateGame(r.Context(), v); err != nil {
+			return err
+		}
+		sessions, err = q.CountGameSessions(r.Context(), id)
+		return err
+	})
+	switch {
+	case errors.Is(err, errNotFound):
+		writeError(w, http.StatusNotFound, "game_not_found", "game not found")
+	case isUniqueViolation(err):
+		writeError(w, http.StatusConflict, "game_name_taken", "a game with that name already exists")
+	case err != nil:
+		writeInternal(w, r, err)
+	case len(fields) > 0:
+		writeValidation(w, fields)
+	default:
+		writeJSON(w, http.StatusOK, toGameJSON(updated, sessions))
+	}
+}
+
+var errGameHasSessions = errors.New("game has sessions")
+
+// deleteGame deletes a game that has never been played (R3). Games with
+// sessions can only be archived. Ratings left over after their sessions were
+// deleted (R7) are removed with the game.
+func (s *server) deleteGame(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		writeError(w, http.StatusNotFound, "game_not_found", "game not found")
+		return
+	}
+	err := s.inTx(r.Context(), func(q *sqlc.Queries) error {
+		if _, err := q.GetGame(r.Context(), id); errors.Is(err, sql.ErrNoRows) {
+			return errNotFound
+		} else if err != nil {
+			return err
+		}
+		n, err := q.CountGameSessions(r.Context(), id)
+		if err != nil {
+			return err
+		}
+		if n > 0 {
+			return errGameHasSessions
+		}
+		if err := q.DeleteGameRatings(r.Context(), id); err != nil {
+			return err
+		}
+		return q.DeleteGame(r.Context(), id)
+	})
+	switch {
+	case errors.Is(err, errNotFound):
+		writeError(w, http.StatusNotFound, "game_not_found", "game not found")
+	case errors.Is(err, errGameHasSessions):
+		writeError(w, http.StatusConflict, "game_has_sessions", "games with sessions can be archived but not deleted")
+	case err != nil:
+		writeInternal(w, r, err)
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// listGameTypes returns the distinct game types containing q (case-insensitive),
+// for the type autocomplete (R8).
+func (s *server) listGameTypes(w http.ResponseWriter, r *http.Request) {
+	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
+	rows, err := s.q.ListGameTypes(r.Context())
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+	out := make([]string, 0, len(rows))
+	for _, t := range rows {
+		if t.Valid && strings.Contains(strings.ToLower(t.String), q) {
+			out = append(out, t.String)
+		}
+	}
+	coll := collate.New(language.Und, collate.IgnoreCase)
+	slices.SortFunc(out, coll.CompareString)
+	writeJSON(w, http.StatusOK, out)
+}

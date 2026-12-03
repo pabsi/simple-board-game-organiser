@@ -26,14 +26,14 @@ select.language-select {
   margin-bottom: 0;
 }
 
-.app-nav a.router-link-exact-active:not(.brand) {
+.app-nav a.current {
   font-weight: bold;
   text-decoration: underline;
 }
 
 .app-main {
   padding: var(--pico-spacing);
-  max-width: 1200px;
+  max-width: 1600px;
 }
 
 .bare {
@@ -173,4 +173,175 @@ tr.is-archived td:not(:last-child) {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--pico-spacing);
+  margin-bottom: var(--pico-spacing);
+}
+
+.page-header h1,
+.page-header hgroup {
+  margin-bottom: 0;
+}
+
+.page-header > [role='button'] {
+  width: auto;
+}
+
+/* Games list filter bar: wraps into rows on narrow screens. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem var(--pico-spacing);
+  align-items: center;
+  margin-bottom: var(--pico-spacing);
+}
+
+.filters > input[type='search'] {
+  flex: 1 1 16rem;
+  margin-bottom: 0;
+}
+
+.filters > select,
+.filters .sort select {
+  width: auto;
+  margin-bottom: 0;
+}
+
+.filters > label {
+  margin-bottom: 0;
+  white-space: nowrap;
+}
+
+.filters .sort {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  margin: 0 0.25rem 0.25rem 0;
+  border-radius: 1rem;
+  font-size: 0.8em;
+  background: var(--pico-secondary-background);
+  color: var(--pico-secondary-inverse);
+  white-space: nowrap;
+}
+
+.badge.muted {
+  background: var(--pico-muted-border-color);
+  color: var(--pico-muted-color);
+}
+
+td.tags {
+  white-space: nowrap;
+}
+
+/* Field names shown inside table cells only in the phone card layout. */
+.cell-label {
+  display: none;
+}
+
+@media (max-width: 576px) {
+  .cell-label {
+    display: inline;
+    color: var(--pico-muted-color);
+  }
+
+  td.tags {
+    white-space: normal;
+  }
+
+  .filters .sort {
+    margin-left: 0;
+  }
+}
+
+button.danger {
+  --pico-background-color: var(--pico-del-color);
+  --pico-border-color: var(--pico-del-color);
+}
+
+button.danger.outline {
+  --pico-color: var(--pico-del-color);
+  --pico-background-color: transparent;
+}
+
+.game-form {
+  max-width: 48rem;
+}
+
+dl.details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 2rem;
+  max-width: 40rem;
+}
+
+dl.details dt {
+  font-weight: bold;
+}
+
+dl.details dd {
+  margin: 0;
+}
+
+.notes {
+  white-space: pre-wrap;
+}
+
+.combobox {
+  position: relative;
+}
+
+.combobox > input {
+  margin-bottom: 0;
+}
+
+.combobox-list {
+  position: absolute;
+  z-index: 10;
+  left: 0;
+  right: 0;
+  max-height: 14rem;
+  overflow-y: auto;
+  margin: 0.25rem 0 0;
+  padding: 0.25rem 0;
+  list-style: none;
+  background: var(--pico-background-color);
+  border: var(--pico-border-width) solid var(--pico-form-element-border-color);
+  border-radius: var(--pico-border-radius);
+  box-shadow: var(--pico-dropdown-box-shadow, 0 4px 12px rgb(0 0 0 / 15%));
+}
+
+.combobox-list li {
+  list-style: none;
+  margin: 0;
+  padding: 0.4rem var(--pico-form-element-spacing-horizontal);
+  cursor: pointer;
+}
+
+.combobox-list li[aria-selected='true'],
+.combobox-list li:hover {
+  background: var(--pico-primary-focus);
+}
+
+.combobox + small {
+  display: block;
+  margin: 0.25rem 0 var(--pico-spacing);
+  color: var(--pico-muted-color);
+}
+
+/* Help text under a switch, indented to line up with the switch's label text. */
+.switch-help {
+  display: block;
+  margin: -0.25rem 0 var(--pico-spacing) calc(2.25em + 0.5rem);
+  color: var(--pico-muted-color);
 }

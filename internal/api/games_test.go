@@ -1,0 +1,262 @@
+package api
+
+import (
+	"database/sql"
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+func createGame(t *testing.T, h http.Handler, body map[string]any) gameJSON {
+	t.Helper()
+	rec := do(t, h, http.MethodPost, "/api/games", body)
+	expect(t, rec, http.StatusCreated)
+	return decode[gameJSON](t, rec)
+}
+
+func listGames(t *testing.T, h http.Handler, query string) []string {
+	t.Helper()
+	rec := do(t, h, http.MethodGet, "/api/games"+query, nil)
+	expect(t, rec, http.StatusOK)
+	games := decode[[]gameJSON](t, rec)
+	out := make([]string, len(games))
+	for i, g := range games {
+		out[i] = g.Name
+	}
+	return out
+}
+
+func addSession(t *testing.T, conn *sql.DB, gameID int64) {
+	t.Helper()
+	if _, err := conn.Exec(`INSERT INTO sessions (game_id, played_on, duration_minutes) VALUES (?, '2026-12-01', 30)`, gameID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCreateGame(t *testing.T) {
+	h := newTestHandler(t)
+	completeSetup(t, h, "Ana")
+
+	g := createGame(t, h, map[string]any{
+		"name": "  Catan ", "type": " Strategy ", "min_players": 3, "max_players": 4,
+		"est_minutes": 90, "year": 1995, "is_coop": false, "portable": true,
+		"bgg_link": "https://boardgamegeek.com/boardgame/13/catan", "notes": "Seafarers expansion too",
+	})
+	if g.ID == 0 || g.Name != "Catan" || *g.Type != "Strategy" || *g.MinPlayers != 3 || *g.MaxPlayers != 4 ||
+		*g.EstMinutes != 90 || *g.Year != 1995 || g.IsCoop || !g.Portable || g.SessionCount != 0 || g.ArchivedAt != nil {
+		t.Errorf("created = %+v", g)
+	}
+
+	minimal := createGame(t, h, map[string]any{"name": "Azul", "type": "", "notes": "  "})
+	if minimal.Type != nil || minimal.Notes != nil || minimal.MinPlayers != nil || minimal.IsCoop || minimal.Portable {
+		t.Errorf("minimal = %+v, want empty strings stored as null and defaults", minimal)
+	}
+
+	expectError(t, do(t, h, http.MethodPost, "/api/games", map[string]any{"name": "CATAN"}), http.StatusConflict, "game_name_taken")
+	expectError(t, do(t, h, http.MethodPost, "/api/games", map[string]any{"name": "X", "min_players": 2.5}), http.StatusBadRequest, "invalid_json")
+}
+
+func TestGameValidation(t *testing.T) {
+	h := newTestHandler(t)
+	completeSetup(t, h, "Ana")
+	long := func(n int) string { return strings.Repeat("a", n) }
+
+	tests := []struct {
+		name  string
+		body  map[string]any
+		field string
+		code  string
+	}{
+		{"name required", map[string]any{"name": " "}, "name", "required"},
+		{"name missing", map[string]any{"type": "x"}, "name", "required"},
+		{"name too long", map[string]any{"name": long(101)}, "name", "too_long"},
+		{"type too long", map[string]any{"name": "X", "type": long(41)}, "type", "too_long"},
+		{"notes too long", map[string]any{"name": "X", "notes": long(2001)}, "notes", "too_long"},
+		{"min players zero (R10)", map[string]any{"name": "X", "min_players": 0}, "min_players", "out_of_range"},
+		{"max players too high", map[string]any{"name": "X", "max_players": 100}, "max_players", "out_of_range"},
+		{"max below min (R10)", map[string]any{"name": "X", "min_players": 4, "max_players": 2}, "max_players", "less_than_min"},
+		{"duration zero (R10)", map[string]any{"name": "X", "est_minutes": 0}, "est_minutes", "out_of_range"},
+		{"duration over a day", map[string]any{"name": "X", "est_minutes": 1441}, "est_minutes", "out_of_range"},
+		{"year too old", map[string]any{"name": "X", "year": 999}, "year", "out_of_range"},
+		{"year in the future", map[string]any{"name": "X", "year": 3000}, "year", "out_of_range"},
+		{"bgg link http (R9)", map[string]any{"name": "X", "bgg_link": "http://boardgamegeek.com/boardgame/13"}, "bgg_link", "invalid_bgg_link"},
+		{"bgg link other host (R9)", map[string]any{"name": "X", "bgg_link": "https://evil.example/boardgamegeek.com"}, "bgg_link", "invalid_bgg_link"},
+		{"bgg link lookalike host (R9)", map[string]any{"name": "X", "bgg_link": "https://boardgamegeek.com.evil.example/"}, "bgg_link", "invalid_bgg_link"},
+		{"bgg link with credentials (R9)", map[string]any{"name": "X", "bgg_link": "https://u:p@boardgamegeek.com/"}, "bgg_link", "invalid_bgg_link"},
+		{"bgg link not a URL (R9)", map[string]any{"name": "X", "bgg_link": "catan"}, "bgg_link", "invalid_bgg_link"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			e := expectError(t, do(t, h, http.MethodPost, "/api/games", tt.body), http.StatusBadRequest, "validation_failed")
+			if e.Fields[tt.field] != tt.code {
+				t.Errorf("fields = %v, want %s: %s", e.Fields, tt.field, tt.code)
+			}
+		})
+	}
+
+	for _, link := range []string{"https://boardgamegeek.com/boardgame/13/catan", "https://www.BoardGameGeek.com/boardgame/13"} {
+		createGame(t, h, map[string]any{"name": link, "bgg_link": link})
+	}
+}
+
+func TestGameTypes(t *testing.T) {
+	h := newTestHandler(t)
+	completeSetup(t, h, "Ana")
+
+	createGame(t, h, map[string]any{"name": "Dominion", "type": "Deck building"})
+	// R8: same type in a different case reuses the existing spelling.
+	g := createGame(t, h, map[string]any{"name": "Clank!", "type": "deck BUILDING"})
+	if *g.Type != "Deck building" {
+		t.Errorf("type = %q, want existing spelling %q", *g.Type, "Deck building")
+	}
+	createGame(t, h, map[string]any{"name": "Gloomhaven", "type": "Dungeon crawler"})
+	createGame(t, h, map[string]any{"name": "Uno", "type": "Casual"})
+
+	got := func(q string) string {
+		rec := do(t, h, http.MethodGet, "/api/game-types"+q, nil)
+		expect(t, rec, http.StatusOK)
+		return fmt.Sprint(decode[[]string](t, rec))
+	}
+	if g := got(""); g != "[Casual Deck building Dungeon crawler]" {
+		t.Errorf("all types = %s", g)
+	}
+	if g := got("?q=D"); g != "[Deck building Dungeon crawler]" {
+		t.Errorf("types matching D = %s", g)
+	}
+	if g := got("?q=build"); g != "[Deck building]" {
+		t.Errorf("types matching build = %s", g)
+	}
+
+	// Changing the case of a game's own type is allowed when no other game uses it.
+	uno := fmt.Sprintf("/api/games/%d", 4)
+	rec := do(t, h, http.MethodPatch, uno, map[string]any{"type": "CASUAL"})
+	expect(t, rec, http.StatusOK)
+	if g := decode[gameJSON](t, rec); *g.Type != "CASUAL" {
+		t.Errorf("type = %q, want CASUAL", *g.Type)
+	}
+}
+
+func TestListGamesFiltersAndSorts(t *testing.T) {
+	h := newTestHandler(t)
+	completeSetup(t, h, "Ana")
+
+	createGame(t, h, map[string]any{"name": "Zombicide", "type": "Co-op", "is_coop": true, "max_players": 6, "est_minutes": 120, "year": 2012})
+	createGame(t, h, map[string]any{"name": "Árbol", "type": "Casual", "portable": true, "max_players": 4, "year": 2020})
+	createGame(t, h, map[string]any{"name": "azul", "type": "Abstract", "max_players": 4, "est_minutes": 45, "year": 2017})
+	createGame(t, h, map[string]any{"name": "Hanabi", "type": "Casual", "is_coop": true, "portable": true, "max_players": 5, "est_minutes": 25})
+	old := createGame(t, h, map[string]any{"name": "Monopoly", "archived": true})
+	if old.ArchivedAt == nil {
+		t.Fatal("game created with archived: true is not archived")
+	}
+
+	tests := []struct{ query, want string }{
+		// Default: active games by name; accents and case collate naturally.
+		{"", "[Árbol azul Hanabi Zombicide]"},
+		{"?order=desc", "[Zombicide Hanabi azul Árbol]"},
+		{"?archived=true", "[Monopoly]"},
+		{"?archived=all", "[Árbol azul Hanabi Monopoly Zombicide]"},
+		{"?q=AN", "[Hanabi]"},
+		{"?type=casual", "[Árbol Hanabi]"},
+		{"?portable=true", "[Árbol Hanabi]"},
+		{"?coop=true", "[Hanabi Zombicide]"},
+		{"?coop=false&portable=true", "[Árbol]"},
+		// Unset values sort last in both directions; ties break by name.
+		{"?sort=duration", "[Hanabi azul Zombicide Árbol]"},
+		{"?sort=duration&order=desc", "[Zombicide azul Hanabi Árbol]"},
+		{"?sort=year", "[Zombicide azul Árbol Hanabi]"},
+		{"?sort=players&order=desc", "[Zombicide Hanabi azul Árbol]"},
+		{"?sort=created", "[Zombicide Árbol azul Hanabi]"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.query, func(t *testing.T) {
+			if got := fmt.Sprint(listGames(t, h, tt.query)); got != tt.want {
+				t.Errorf("GET /api/games%s = %s, want %s", tt.query, got, tt.want)
+			}
+		})
+	}
+
+	for _, q := range []string{"?sort=rating", "?order=up", "?coop=yes", "?archived=maybe"} {
+		expectError(t, do(t, h, http.MethodGet, "/api/games"+q, nil), http.StatusBadRequest, "validation_failed")
+	}
+}
+
+func TestUpdateGame(t *testing.T) {
+	h := newTestHandler(t)
+	completeSetup(t, h, "Ana")
+	g := createGame(t, h, map[string]any{"name": "Catan", "type": "Strategy", "min_players": 3, "max_players": 4, "notes": "n"})
+	path := fmt.Sprintf("/api/games/%d", g.ID)
+
+	rec := do(t, h, http.MethodPatch, path, map[string]any{"name": "Catan (5th ed.)", "portable": true})
+	expect(t, rec, http.StatusOK)
+	u := decode[gameJSON](t, rec)
+	if u.Name != "Catan (5th ed.)" || !u.Portable || *u.Type != "Strategy" || *u.MinPlayers != 3 || *u.Notes != "n" {
+		t.Errorf("updated = %+v, want absent fields unchanged", u)
+	}
+
+	u = decode[gameJSON](t, do(t, h, http.MethodPatch, path, `{"type": null, "notes": "", "max_players": null}`))
+	if u.Type != nil || u.Notes != nil || u.MaxPlayers != nil || *u.MinPlayers != 3 {
+		t.Errorf("updated = %+v, want type, notes and max_players cleared", u)
+	}
+
+	// R10 is checked against the merged values.
+	e := expectError(t, do(t, h, http.MethodPatch, path, map[string]any{"max_players": 2}), http.StatusBadRequest, "validation_failed")
+	if e.Fields["max_players"] != "less_than_min" {
+		t.Errorf("fields = %v", e.Fields)
+	}
+
+	u = decode[gameJSON](t, do(t, h, http.MethodPatch, path, map[string]any{"archived": true}))
+	if u.ArchivedAt == nil {
+		t.Error("archived_at = nil after archiving")
+	}
+	u = decode[gameJSON](t, do(t, h, http.MethodPatch, path, map[string]any{"archived": false}))
+	if u.ArchivedAt != nil {
+		t.Error("archived_at set after restoring")
+	}
+
+	createGame(t, h, map[string]any{"name": "Azul"})
+	expectError(t, do(t, h, http.MethodPatch, path, map[string]any{"name": "azul"}), http.StatusConflict, "game_name_taken")
+	expectError(t, do(t, h, http.MethodPatch, "/api/games/999", map[string]any{"name": "X"}), http.StatusNotFound, "game_not_found")
+	expectError(t, do(t, h, http.MethodGet, "/api/games/999", nil), http.StatusNotFound, "game_not_found")
+	expectError(t, do(t, h, http.MethodGet, "/api/games/abc", nil), http.StatusNotFound, "game_not_found")
+}
+
+func TestDeleteGame(t *testing.T) {
+	h, conn := newTestEnv(t)
+	members := completeSetup(t, h, "Ana")
+	played := createGame(t, h, map[string]any{"name": "Catan"})
+	unplayed := createGame(t, h, map[string]any{"name": "Azul"})
+
+	addSession(t, conn, played.ID)
+	rec := do(t, h, http.MethodGet, fmt.Sprintf("/api/games/%d", played.ID), nil)
+	if g := decode[gameJSON](t, rec); g.SessionCount != 1 {
+		t.Errorf("session_count = %d, want 1", g.SessionCount)
+	}
+
+	// R3: a game with sessions can only be archived.
+	expectError(t, do(t, h, http.MethodDelete, fmt.Sprintf("/api/games/%d", played.ID), nil), http.StatusConflict, "game_has_sessions")
+
+	expect(t, do(t, h, http.MethodDelete, fmt.Sprintf("/api/games/%d", unplayed.ID), nil), http.StatusNoContent)
+	expectError(t, do(t, h, http.MethodGet, fmt.Sprintf("/api/games/%d", unplayed.ID), nil), http.StatusNotFound, "game_not_found")
+	expectError(t, do(t, h, http.MethodDelete, fmt.Sprintf("/api/games/%d", unplayed.ID), nil), http.StatusNotFound, "game_not_found")
+
+	// A rating kept after its only session was deleted (R7) does not block deleting the game.
+	if _, err := conn.Exec(`INSERT INTO session_players (session_id, member_id) VALUES (1, ?)`, members[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`INSERT INTO ratings (member_id, game_id, stars) VALUES (?, ?, 4)`, members[0].ID, played.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(`DELETE FROM sessions`); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, do(t, h, http.MethodDelete, fmt.Sprintf("/api/games/%d", played.ID), nil), http.StatusNoContent)
+}
+
+func TestGameWritesRequireSetup(t *testing.T) {
+	h := newTestHandler(t)
+	expectError(t, do(t, h, http.MethodPost, "/api/games", map[string]any{"name": "X"}), http.StatusConflict, "setup_required")
+	expectError(t, do(t, h, http.MethodPatch, "/api/games/1", map[string]any{"name": "X"}), http.StatusConflict, "setup_required")
+	expectError(t, do(t, h, http.MethodDelete, "/api/games/1", nil), http.StatusConflict, "setup_required")
+	expect(t, do(t, h, http.MethodGet, "/api/games", nil), http.StatusOK)
+}
