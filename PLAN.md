@@ -1,0 +1,267 @@
+# Simple Board Game Organiser — Plan
+
+A self-hosted web app for a family to keep a catalogue of board games, log play sessions, and rate games they have played.
+
+## 1. Scope
+
+### In scope (v1)
+
+- One-time **setup wizard** to define family members.
+- **Members**: add, rename, archive (no deletion, history is preserved).
+- **Games catalogue**: create, edit, archive; delete only if the game has no sessions.
+- **Play sessions**: date, duration, participating members, notes.
+- **Ratings**: 1–5 stars, one per member per game, updatable, allowed only after that member has played that game.
+- **Stats**: most played, total playtime, average rating per game, top-rated per member, least recently played.
+- **UI in English and Spanish**, switchable at runtime.
+- **Docker-first** deployment, single container, local builds.
+
+### Out of scope (v1, may come later)
+
+- Authentication / user management.
+- Scores, winners, teams.
+- Guests (non-member players).
+- Live session timer.
+- Cover images, BGG API import.
+- Rating comments.
+- CSV/JSON export.
+- CI and publishing images to ghcr.io.
+- Frontend automated tests.
+
+## 2. Tech stack
+
+| Layer | Choice | Reference |
+|---|---|---|
+| Language (backend) | Go 1.25 | https://go.dev/doc/devel/release |
+| HTTP routing | stdlib `net/http` (method + wildcard patterns, Go ≥ 1.22) | https://go.dev/blog/routing-enhancements |
+| SQLite driver | `modernc.org/sqlite` (pure Go, no CGO) | https://pkg.go.dev/modernc.org/sqlite |
+| Query layer | `sqlc` (SQL → type-safe Go) | https://docs.sqlc.dev/ |
+| Migrations | `goose`, migrations embedded in the binary | https://github.com/pressly/goose |
+| Frontend | Vue 3 + Vite + TypeScript + Vue Router | https://vuejs.org, https://vite.dev |
+| i18n | `vue-i18n` | https://vue-i18n.intlify.dev |
+| Styling | Pico CSS | https://picocss.com |
+| Packaging | Frontend build embedded with Go `embed` → single binary | https://pkg.go.dev/embed |
+| Runtime | Docker (linux/amd64), Docker Compose | https://docs.docker.com/compose/ |
+
+## 3. Architecture
+
+```
+Browser (Vue SPA)
+   │  JSON over HTTP (/api/*)
+   ▼
+Go binary ── serves embedded SPA (/) + REST API (/api/*) + /healthz
+   │  database/sql (modernc.org/sqlite)
+   ▼
+SQLite file on Docker volume (/data/app.db)
+```
+
+- No authentication. The app is intended for a trusted home network only; it must not be exposed to the internet.
+- SQLite connection pragmas on every connection:
+  - `foreign_keys = ON`: off by default in SQLite (https://www.sqlite.org/foreignkeys.html §2).
+  - `journal_mode = WAL` (https://www.sqlite.org/wal.html).
+  - `busy_timeout = 5000`.
+- Unknown non-`/api` paths fall back to `index.html` so Vue Router history mode works.
+
+## 4. Data model
+
+```sql
+CREATE TABLE settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);  -- e.g. ('setup_completed', 'true')
+
+CREATE TABLE members (
+  id          INTEGER PRIMARY KEY,
+  name        TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  color       TEXT,                       -- hex, used as avatar colour
+  created_at  TEXT NOT NULL,              -- UTC, RFC 3339
+  archived_at TEXT                        -- NULL = active
+);
+
+CREATE TABLE games (
+  id          INTEGER PRIMARY KEY,
+  name        TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  type        TEXT COLLATE NOCASE,        -- free text, e.g. 'Deck building'; autocompleted
+  min_players INTEGER CHECK (min_players >= 1),
+  max_players INTEGER CHECK (max_players >= min_players),
+  est_minutes INTEGER CHECK (est_minutes > 0),
+  year        INTEGER,
+  is_coop     INTEGER NOT NULL DEFAULT 0 CHECK (is_coop IN (0, 1)),
+  portable    INTEGER NOT NULL DEFAULT 0 CHECK (portable IN (0, 1)),  -- travel-friendly
+  bgg_link    TEXT,                       -- BoardGameGeek profile URL
+  notes       TEXT,
+  created_at  TEXT NOT NULL,
+  archived_at TEXT
+);
+
+CREATE TABLE sessions (
+  id               INTEGER PRIMARY KEY,
+  game_id          INTEGER NOT NULL REFERENCES games(id) ON DELETE RESTRICT,
+  played_on        TEXT NOT NULL,         -- calendar date 'YYYY-MM-DD' (no timezone)
+  duration_minutes INTEGER NOT NULL CHECK (duration_minutes > 0),
+  notes            TEXT,
+  created_at       TEXT NOT NULL
+);
+
+CREATE TABLE session_players (
+  session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  member_id  INTEGER NOT NULL REFERENCES members(id) ON DELETE RESTRICT,
+  PRIMARY KEY (session_id, member_id)
+);
+
+CREATE TABLE ratings (
+  member_id  INTEGER NOT NULL REFERENCES members(id) ON DELETE RESTRICT,
+  game_id    INTEGER NOT NULL REFERENCES games(id)   ON DELETE RESTRICT,
+  stars      INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (member_id, game_id)
+);
+```
+
+Indexes: `sessions(game_id, played_on)`, `session_players(member_id)`, `games(type)`.
+
+## 5. Business rules
+
+| ID | Rule | Enforced in |
+|---|---|---|
+| R1 | Setup is complete when `settings.setup_completed = 'true'`. It requires ≥ 1 member. Until then every UI route redirects to `/setup` and non-setup API writes return `409 setup_required`. | API + router guard |
+| R2 | Members are never deleted, only archived. Archived members cannot be added to new sessions. Their existing sessions and ratings stay and count in stats. | API |
+| R3 | A game with sessions cannot be deleted (`409 game_has_sessions`); it can be archived. Archived games are hidden from "new session" pickers. | FK `RESTRICT` + API |
+| R4 | A session has ≥ 1 player, all active members. | API |
+| R5 | A member may rate a game only if they appear in ≥ 1 session of that game (`409 rating_requires_play`). A SQLite `CHECK` cannot contain a subquery (https://www.sqlite.org/lang_createtable.html), so this rule is checked in the API, with a `BEFORE INSERT`/`BEFORE UPDATE` trigger on `ratings` as backstop. | API + trigger |
+| R6 | One rating per (member, game); rating again overwrites (upsert). | PK |
+| R7 | If deleting a session removes a member's only play of a game, their existing rating is kept. | — |
+| R8 | `type` is optional free text, trimmed. Suggestions come from existing distinct values (case-insensitive prefix/substring match). When the input matches an existing value case-insensitively, the existing spelling is reused, so `deck building` does not create a duplicate of `Deck building`. | API |
+| R9 | `bgg_link` is optional. If present it must be an `https` URL whose host is `boardgamegeek.com` or `www.boardgamegeek.com`. | API |
+| R10 | `min_players ≤ max_players`, positive durations, stars 1–5. | CHECK + API |
+| R11 | Timestamps are stored in UTC (RFC 3339) and shown in browser local time. `played_on` is a plain date. | API + UI |
+
+## 6. REST API
+
+All JSON. Errors: `{"error": {"code": "rating_requires_play", "message": "..."}}`. The `code` is stable and the frontend translates it.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/healthz` | Liveness/readiness (DB ping) |
+| GET | `/api/setup/status` | `{ "completed": bool }` |
+| POST | `/api/setup` | Create initial members and mark setup complete |
+| GET | `/api/members?archived=` | List members |
+| POST | `/api/members` | Add member |
+| PATCH | `/api/members/{id}` | Rename / recolour / archive / unarchive |
+| GET | `/api/games?archived=&type=&portable=&coop=&q=` | List/filter games |
+| POST | `/api/games` | Create game |
+| GET | `/api/games/{id}` | Game detail (+ ratings, session summary) |
+| PATCH | `/api/games/{id}` | Edit / archive |
+| DELETE | `/api/games/{id}` | Delete if no sessions |
+| GET | `/api/game-types?q=` | Distinct types for autocomplete |
+| GET | `/api/sessions?game_id=&member_id=&from=&to=` | List sessions |
+| POST | `/api/sessions` | Log session |
+| GET / PATCH / DELETE | `/api/sessions/{id}` | Read / edit / delete session |
+| GET | `/api/games/{id}/ratings` | All ratings for a game |
+| PUT | `/api/games/{id}/ratings/{memberId}` | Upsert rating |
+| DELETE | `/api/games/{id}/ratings/{memberId}` | Remove rating |
+| GET | `/api/stats` | Aggregated stats (section 1) |
+
+## 7. Frontend
+
+### Pages
+
+- `/setup`: wizard (add members → confirm).
+- `/`: dashboard with stats overview and recent sessions.
+- `/games`, `/games/new`, `/games/:id`, `/games/:id/edit`: catalogue with filters (type, portable, co-op, archived). The detail page shows ratings and a star widget per member, enabled only for members who have played (R5).
+- `/sessions`, `/sessions/new`, `/sessions/:id/edit`.
+- `/settings`: manage members and choose the language.
+
+### Type autocomplete
+
+A combobox component on the game form debounces input and calls `/api/game-types?q=`. It shows matches and allows free text. Native `<datalist>` was considered, but its behaviour varies across browsers, mobile ones in particular, so a small custom component is preferred.
+
+### Layout and responsiveness
+
+- **Designed for desktop first** (16:9 widescreen): a sidebar navigation, and multi-column tables and grids.
+- Responsive down to phones in **portrait and landscape**: the sidebar collapses to a top or hamburger menu, tables become cards, and touch targets are at least 44 px.
+- Breakpoints follow Pico CSS defaults. Layouts are verified at 1920×1080, 1366×768, 844×390 and 390×844.
+
+### i18n
+
+- `vue-i18n` with `locales/en.json` and `locales/es.json`. The structure allows adding more languages later.
+- Initial locale comes from `localStorage`, falling back to `navigator.language` and then `en`. It can be switched in Settings.
+- Dates and numbers are formatted with `Intl` APIs for the active locale.
+- User data (game names, types, notes) is not translated. API error `code`s map to translated messages.
+
+## 8. Docker
+
+- **Multi-stage `Dockerfile`**:
+  1. `node:24` stage: `npm ci && npm run build` produces `web/dist`.
+  2. `golang:1.25` stage: `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build` with `web/dist` embedded.
+  3. Runtime: `gcr.io/distroless/static-debian12:nonroot`, containing the binary only. `/data` is pre-created and owned by the nonroot user.
+- **`compose.yaml`**:
+  - One service, `app`, with port `8080` and the named volume `bgdata:/data`.
+  - A healthcheck that calls the binary itself (`/app healthcheck`), because distroless has no shell or curl.
+  - `restart: unless-stopped`.
+- **Configuration via env vars**:
+  - `PORT` (default `8080`).
+  - `DB_PATH` (default `/data/app.db`).
+  - `LOG_LEVEL` (default `info`).
+- **Storage**: keep the volume on local disk. WAL mode does not work on network filesystems, and the `-wal`/`-shm` files must stay next to the DB (https://www.sqlite.org/wal.html).
+- **Backup**: run `docker compose exec app /app backup /data/backup-YYYYMMDD.db`, which runs `VACUUM INTO` (https://www.sqlite.org/lang_vacuum.html). Do not copy the live DB file.
+- **Migrations**: run automatically at startup.
+- **Platform**: `linux/amd64` only. Building with `docker compose build` is local; ghcr.io may come later.
+
+## 9. Repository layout
+
+```
+cmd/server/main.go          # entrypoint: serve | backup | healthcheck
+internal/config/            # env parsing
+internal/db/
+  migrations/               # goose SQL migrations (embedded)
+  queries/                  # sqlc input .sql
+  sqlc/                     # sqlc generated code
+internal/api/               # handlers, validation, error codes
+internal/web/               # embed + SPA fallback handler
+web/                        # Vite + Vue app
+  src/locales/{en,es}.json
+Dockerfile
+compose.yaml
+sqlc.yaml
+Makefile                    # dev, generate, test, build, docker
+PLAN.md
+README.md
+```
+
+### Development workflow
+
+- `make dev` runs the Go server on `:8080` and the Vite dev server on `:5173`, which proxies `/api` to `:8080`.
+- `make generate` runs `sqlc generate`.
+- `make test` runs `go test ./...` against an in-memory SQLite database.
+- `make docker` runs `docker compose build && docker compose up -d`.
+
+## 10. Testing
+
+- Go handler tests with `net/http/httptest` against a fresh in-memory DB with migrations applied.
+- Each business rule R1–R11 has at least one test.
+- No frontend automated tests in v1; layouts and responsiveness are checked manually at the resolutions listed in section 7.
+
+## 11. Milestones
+
+| # | Milestone | Done when |
+|---|---|---|
+| M0 | Scaffolding: Go module, Vite + Vue + TS, Pico, vue-i18n, Makefile, Dockerfile, compose | `make docker` serves a placeholder page; `/healthz` returns 200 |
+| M1 | Schema and migrations, sqlc setup, pragmas | Migrations apply on startup; tests run on in-memory DB |
+| M2 | Setup wizard and members | R1, R2 tested; first run redirects to `/setup` |
+| M3 | Games catalogue (type autocomplete, portable, co-op, BGG link) | R3, R8, R9, R10 tested; filters work |
+| M4 | Sessions | R4, R7 tested; create, edit and delete sessions |
+| M5 | Ratings | R5, R6 tested; star widget only for members who have played |
+| M6 | Stats dashboard | All stats in section 1 shown |
+| M7 | i18n completion, responsive polish, backup command | EN/ES complete; layouts verified at the section 7 resolutions; backup works |
+
+## 12. Deferred / future ideas
+
+- Scores, winners, and co-op win/loss results.
+- Guests.
+- Publishing images to ghcr.io via GitHub Actions; multi-arch builds.
+- BGG API import of game metadata.
+- Cover images.
+- CSV/JSON export.
+- Live session timer.
+- Rating comments.
+- Frontend tests (Vitest).
