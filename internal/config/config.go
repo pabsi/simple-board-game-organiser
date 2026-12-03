@@ -12,13 +12,18 @@ import (
 type Config struct {
 	// Port is the TCP port the HTTP server listens on (env PORT, default 8080).
 	Port string
+	// DBPath is the SQLite database file (env DB_PATH, default /data/app.db).
+	DBPath string
 	// LogLevel is the minimum log level (env LOG_LEVEL: debug, info, warn, error; default info).
 	LogLevel slog.Level
 }
 
 // Load reads the configuration from the environment and validates it.
 func Load() (Config, error) {
-	cfg := Config{Port: getenv("PORT", "8080")}
+	cfg := Config{
+		Port:   getenv("PORT", "8080"),
+		DBPath: getenv("DB_PATH", "/data/app.db"),
+	}
 
 	if p, err := strconv.Atoi(cfg.Port); err != nil || p < 1 || p > 65535 {
 		return Config{}, fmt.Errorf("invalid PORT %q: must be an integer between 1 and 65535", cfg.Port)

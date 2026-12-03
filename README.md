@@ -2,7 +2,7 @@
 
 A small self-hosted web app for a family to keep track of its board games: what we own, when we played, for how long, who played, and how each of us rates each game.
 
-> **Status:** M0 (scaffolding) done; it serves a placeholder page. See [PLAN.md](PLAN.md) for scope, design and milestones.
+> **Status:** M1 (database) done; it serves a placeholder page. See [PLAN.md](PLAN.md) for scope, design and milestones.
 
 ## What it does (v1)
 
@@ -34,16 +34,19 @@ make docker-down   # stop it (the data volume is kept)
 
 ## Development
 
-Requires Go 1.25+, Node.js 22.12+ (Vite 8) and GNU Make.
+Requires Go 1.26+, Node.js 22.12+ (Vite 8) and GNU Make.
 
 ```sh
 make web-install   # install frontend dependencies
 make dev           # Go API on :8080 + Vite dev server on :5173 (open :5173)
-make test          # go vet + go test
+make test          # go vet + go test (against in-memory SQLite)
+make generate      # regenerate Go code from internal/db/queries/*.sql (sqlc, via Docker)
 make build         # single binary in bin/server, with the frontend embedded
 make help          # list all targets
 ```
 
 The frontend is built into `internal/web/dist` and embedded in the Go binary. That directory is not committed. `make test` and `make dev` create a placeholder there if it is missing, so Go compiles without a Node build. Plain `go test ./...` on a fresh clone fails until you run `make web-stub` or `make web-build`.
 
-Configuration is read from environment variables: `PORT` (default `8080`) and `LOG_LEVEL` (`debug`, `info`, `warn` or `error`; default `info`).
+Configuration is read from environment variables: `PORT` (default `8080`), `DB_PATH` (default `/data/app.db`) and `LOG_LEVEL` (`debug`, `info`, `warn` or `error`; default `info`). `make dev` and `make run` use `data/dev.db`, which is not committed.
+
+The database schema lives in `internal/db/migrations` as [goose](https://github.com/pressly/goose) migrations. They are embedded in the binary and applied automatically at startup. After changing a migration or a query, run `make generate` and commit the generated code in `internal/db/sqlc`.

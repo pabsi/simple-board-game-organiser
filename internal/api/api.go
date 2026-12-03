@@ -2,16 +2,25 @@
 package api
 
 import (
+	"context"
+	"database/sql"
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"time"
 )
+
+// server holds the dependencies shared by the API handlers.
+type server struct {
+	db *sql.DB
+}
 
 // NewHandler returns the root HTTP handler: health endpoint, JSON API under
 // /api/, and spa for every other GET request.
-func NewHandler(spa http.Handler) http.Handler {
+func NewHandler(db *sql.DB, spa http.Handler) http.Handler {
+	s := &server{db: db}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", healthz)
+	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "endpoint not found")
 	})
@@ -28,7 +37,15 @@ func NewHandler(spa http.Handler) http.Handler {
 	return mux
 }
 
-func healthz(w http.ResponseWriter, r *http.Request) {
+// healthz reports whether the server can reach its database.
+func (s *server) healthz(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if err := s.db.PingContext(ctx); err != nil {
+		slog.Error("healthz: database ping failed", "err", err)
+		writeError(w, http.StatusServiceUnavailable, "db_unavailable", "database unavailable")
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 

@@ -7,6 +7,7 @@ import (
 
 func TestLoadDefaults(t *testing.T) {
 	t.Setenv("PORT", "")
+	t.Setenv("DB_PATH", "")
 	t.Setenv("LOG_LEVEL", "")
 
 	cfg, err := Load()
@@ -16,6 +17,9 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.Port != "8080" {
 		t.Errorf("Port = %q, want 8080", cfg.Port)
 	}
+	if cfg.DBPath != "/data/app.db" {
+		t.Errorf("DBPath = %q, want /data/app.db", cfg.DBPath)
+	}
 	if cfg.LogLevel != slog.LevelInfo {
 		t.Errorf("LogLevel = %v, want INFO", cfg.LogLevel)
 	}
@@ -23,6 +27,7 @@ func TestLoadDefaults(t *testing.T) {
 
 func TestLoadOverrides(t *testing.T) {
 	t.Setenv("PORT", "9090")
+	t.Setenv("DB_PATH", "/tmp/x.db")
 	t.Setenv("LOG_LEVEL", "debug")
 
 	cfg, err := Load()
@@ -31,6 +36,9 @@ func TestLoadOverrides(t *testing.T) {
 	}
 	if cfg.Port != "9090" {
 		t.Errorf("Port = %q, want 9090", cfg.Port)
+	}
+	if cfg.DBPath != "/tmp/x.db" {
+		t.Errorf("DBPath = %q, want /tmp/x.db", cfg.DBPath)
 	}
 	if cfg.LogLevel != slog.LevelDebug {
 		t.Errorf("LogLevel = %v, want DEBUG", cfg.LogLevel)
