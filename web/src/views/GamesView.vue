@@ -6,6 +6,7 @@ import { api, GAME_SORTS, type Game, type GameListQuery, type GameSort, type Sor
 import { useErrorMessages } from '../errors'
 import { parseDate } from '../dates'
 import { useGameFormat } from '../format'
+import StarDisplay from '../components/StarDisplay.vue'
 
 const SORT_STORAGE_KEY = 'games.sort'
 
@@ -172,6 +173,7 @@ onMounted(async () => {
         <th scope="col">{{ t('games.fields.estMinutes') }}</th>
         <th scope="col">{{ t('games.fields.year') }}</th>
         <th scope="col">{{ t('games.lastPlayed') }}</th>
+        <th scope="col">{{ t('ratings.title') }}</th>
         <th scope="col"><span class="visually-hidden">{{ t('games.tags') }}</span></th>
       </tr>
     </thead>
@@ -180,7 +182,7 @@ onMounted(async () => {
         <td>
           <RouterLink :to="`/games/${g.id}`"><strong>{{ g.name }}</strong></RouterLink>
         </td>
-        <td>{{ g.type ?? '—' }}</td>
+        <td><span class="cell-label">{{ t('games.fields.type') }}: </span>{{ g.type ?? '—' }}</td>
         <td><span class="cell-label">{{ t('games.fields.players') }}: </span>{{ fmt.players(g.min_players, g.max_players) }}</td>
         <td><span class="cell-label">{{ t('games.fields.estMinutes') }}: </span>{{ fmt.duration(g.est_minutes) }}</td>
         <td><span class="cell-label">{{ t('games.fields.year') }}: </span>{{ g.year ?? '—' }}</td>
@@ -191,6 +193,10 @@ onMounted(async () => {
             <span class="muted">({{ t('games.plays', { n: g.session_count }, g.session_count) }})</span>
           </template>
           <template v-else>{{ t('games.never') }}</template>
+        </td>
+        <td>
+          <span class="cell-label">{{ t('ratings.title') }}: </span>
+          <StarDisplay :avg="g.avg_rating" :count="g.rating_count" />
         </td>
         <td class="tags">
           <span v-if="g.is_coop" class="badge">{{ t('games.coop') }}</span>

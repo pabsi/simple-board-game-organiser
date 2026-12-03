@@ -2,9 +2,12 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { api, type Game, type Session } from '../api'
+import { api, type Game, type GameRatings, type Member, type Rater, type Session } from '../api'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
+import ColorDot from '../components/ColorDot.vue'
 import PlayerList from '../components/PlayerList.vue'
+import StarDisplay from '../components/StarDisplay.vue'
+import StarRating from '../components/StarRating.vue'
 import { parseDate } from '../dates'
 import { useErrorMessages } from '../errors'
 import { useGameFormat } from '../format'
@@ -17,6 +20,13 @@ const fmt = useGameFormat()
 
 const game = ref<Game | null>(null)
 const sessions = ref<Session[]>([])
+const ratings = ref<GameRatings | null>(null)
+const members = ref<Member[]>([])
+const ratingError = ref('')
+/** Active members who have not played this game yet, so cannot rate it (R5). */
+const notPlayed = computed(() =>
+  members.value.filter((m) => !m.archived_at && !ratings.value?.members.some((r) => r.member_id === m.id)),
+)
 const totalMinutes = computed(() => sessions.value.reduce((sum, s) => sum + s.duration_minutes, 0))
 const here = computed(() => `/games/${props.id}`)
 const loading = ref(true)
@@ -27,9 +37,11 @@ const deleting = ref(false)
 
 onMounted(async () => {
   try {
-    ;[game.value, sessions.value] = await Promise.all([
+    ;[game.value, sessions.value, ratings.value, members.value] = await Promise.all([
       api.getGame(Number(props.id)),
       api.listSessions({ game_id: Number(props.id) }),
+      api.getGameRatings(Number(props.id)),
+      api.listMembers(),
     ])
   } catch (err) {
     error.value = errorMessage(err)
@@ -37,6 +49,32 @@ onMounted(async () => {
     loading.value = false
   }
 })
+
+function applyRatings(r: GameRatings) {
+  ratings.value = r
+  if (game.value) {
+    game.value.avg_rating = r.avg_rating
+    game.value.rating_count = r.rating_count
+  }
+}
+
+async function setStars(rater: Rater, stars: number) {
+  ratingError.value = ''
+  try {
+    applyRatings(await api.rateGame(Number(props.id), rater.member_id, stars))
+  } catch (err) {
+    ratingError.value = errorMessage(err)
+  }
+}
+
+async function clearStars(rater: Rater) {
+  ratingError.value = ''
+  try {
+    applyRatings(await api.deleteRating(Number(props.id), rater.member_id))
+  } catch (err) {
+    ratingError.value = errorMessage(err)
+  }
+}
 
 async function setArchived(archived: boolean) {
   actionError.value = ''
@@ -113,6 +151,8 @@ async function remove() {
         </a>
         <template v-else>—</template>
       </dd>
+      <dt>{{ t('ratings.title') }}</dt>
+      <dd><StarDisplay :avg="game.avg_rating" :count="game.rating_count" /></dd>
       <dt>{{ t('games.lastPlayed') }}</dt>
       <dd>{{ game.last_played_on ? d(parseDate(game.last_played_on), 'short') : t('games.never') }}</dd>
       <dt>{{ t('games.addedOn') }}</dt>
@@ -163,9 +203,50 @@ async function remove() {
       </template>
     </section>
 
-    <section>
-      <h2>{{ t('games.ratings') }}</h2>
-      <p class="muted">{{ t('games.comingSoon') }}</p>
+    <section v-if="ratings">
+      <h2>{{ t('ratings.title') }}</h2>
+      <p>
+        <StarDisplay :avg="ratings.avg_rating" :count="ratings.rating_count" />
+        <span v-if="ratings.rating_count" class="muted">
+          · {{ t('ratings.count', { n: ratings.rating_count }, ratings.rating_count) }}
+        </span>
+      </p>
+      <p v-if="ratingError" role="alert" class="error">{{ ratingError }}</p>
+      <p v-if="ratings.members.length === 0" class="muted">{{ t('ratings.playFirst') }}</p>
+      <table v-else class="responsive ratings-table">
+        <thead>
+          <tr>
+            <th scope="col">{{ t('ratings.member') }}</th>
+            <th scope="col">{{ t('ratings.plays') }}</th>
+            <th scope="col">{{ t('ratings.stars') }}</th>
+            <th scope="col"><span class="visually-hidden">{{ t('common.actions') }}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="r in ratings.members" :key="r.member_id" :class="{ 'is-archived': r.archived }">
+            <td><ColorDot :color="r.color" />{{ r.name }}</td>
+            <td><span class="cell-label">{{ t('ratings.plays') }}: </span>{{ r.plays }}</td>
+            <td>
+              <StarRating
+                :id="`rating-${r.member_id}`"
+                :model-value="r.stars"
+                :label="t('ratings.ratingBy', { name: r.name })"
+                :disabled="!r.can_rate"
+                @update:model-value="setStars(r, $event)"
+              />
+              <small v-if="!r.can_rate" class="muted">{{ t('ratings.keptHint') }}</small>
+            </td>
+            <td>
+              <button v-if="r.stars !== null" type="button" class="secondary outline small" @click="clearStars(r)">
+                {{ t('ratings.clear') }}
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p v-if="notPlayed.length" class="muted">
+        <small>{{ t('ratings.notPlayedYet', { names: notPlayed.map((m) => m.name).join(', ') }) }}</small>
+      </p>
     </section>
 
     <ConfirmDialog

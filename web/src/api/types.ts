@@ -35,6 +35,9 @@ export interface Game {
   session_count: number
   /** Date of the latest session (YYYY-MM-DD), or null if never played. */
   last_played_on: string | null
+  /** Average stars (1–5), or null if not rated. */
+  avg_rating: number | null
+  rating_count: number
 }
 
 export interface GameInput {
@@ -51,7 +54,7 @@ export interface GameInput {
   archived?: boolean
 }
 
-export const GAME_SORTS = ['name', 'created', 'year', 'duration', 'players', 'plays', 'last_played'] as const
+export const GAME_SORTS = ['name', 'created', 'year', 'duration', 'players', 'plays', 'last_played', 'rating'] as const
 export type GameSort = (typeof GAME_SORTS)[number]
 export type SortOrder = 'asc' | 'desc'
 
@@ -98,4 +101,24 @@ export interface SessionListQuery {
   member_id?: number
   from?: string
   to?: string
+}
+
+/** A member's entry in a game's ratings: everyone who played it or rated it. */
+export interface Rater {
+  member_id: number
+  name: string
+  color: string | null
+  archived: boolean
+  plays: number
+  stars: number | null
+  updated_at: string | null
+  /** False until the member has played the game (R5). */
+  can_rate: boolean
+}
+
+export interface GameRatings {
+  game_id: number
+  avg_rating: number | null
+  rating_count: number
+  members: Rater[]
 }

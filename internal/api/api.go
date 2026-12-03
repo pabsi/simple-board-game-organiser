@@ -44,6 +44,10 @@ func NewHandler(db *sql.DB, spa http.Handler) http.Handler {
 	mux.Handle("DELETE /api/games/{id}", s.requireSetup(s.deleteGame))
 	mux.HandleFunc("GET /api/game-types", s.listGameTypes)
 
+	mux.HandleFunc("GET /api/games/{id}/ratings", s.listGameRatings)
+	mux.Handle("PUT /api/games/{id}/ratings/{memberId}", s.requireSetup(s.putRating))
+	mux.Handle("DELETE /api/games/{id}/ratings/{memberId}", s.requireSetup(s.deleteRating))
+
 	mux.HandleFunc("GET /api/sessions", s.listSessions)
 	mux.Handle("POST /api/sessions", s.requireSetup(s.createSession))
 	mux.HandleFunc("GET /api/sessions/{id}", s.getSession)

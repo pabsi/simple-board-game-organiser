@@ -2,6 +2,7 @@ import { request } from './client'
 import type {
   Game,
   GameInput,
+  GameRatings,
   GameListQuery,
   Member,
   MemberInput,
@@ -45,4 +46,10 @@ export const api = {
   createSession: (input: SessionInput) => request<Session>('POST', '/api/sessions', input),
   updateSession: (id: number, input: SessionInput) => request<Session>('PATCH', `/api/sessions/${id}`, input),
   deleteSession: (id: number) => request<void>('DELETE', `/api/sessions/${id}`),
+
+  getGameRatings: (gameId: number) => request<GameRatings>('GET', `/api/games/${gameId}/ratings`),
+  rateGame: (gameId: number, memberId: number, stars: number) =>
+    request<GameRatings>('PUT', `/api/games/${gameId}/ratings/${memberId}`, { stars }),
+  deleteRating: (gameId: number, memberId: number) =>
+    request<GameRatings>('DELETE', `/api/games/${gameId}/ratings/${memberId}`),
 }

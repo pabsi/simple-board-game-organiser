@@ -139,8 +139,11 @@ tr.is-archived td:not(:last-child) {
   color: var(--pico-muted-color);
 }
 
-/* Tables become stacked cards on phones in portrait. */
-@media (max-width: 576px) {
+/*
+ * Tables become stacked cards on phones (portrait and landscape) and small
+ * tablets: wide tables such as the games list overflow below ~900px.
+ */
+@media (max-width: 900px) {
   table.responsive thead {
     display: none;
   }
@@ -249,7 +252,7 @@ td.tags {
   display: none;
 }
 
-@media (max-width: 576px) {
+@media (max-width: 900px) {
   .cell-label {
     display: inline;
     color: var(--pico-muted-color);
@@ -382,4 +385,79 @@ dl.details dd {
 
 fieldset[aria-invalid='true'] legend {
   color: var(--pico-del-color);
+}
+
+/* Star rating input: radios are visually hidden, labels show the stars. */
+.star-rating {
+  position: relative;
+  display: inline-flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.star-rating label {
+  display: inline-block;
+  margin: 0;
+  padding: 0 0.1rem;
+  font-size: 1.6rem;
+  line-height: 1;
+  color: var(--pico-muted-border-color);
+  cursor: pointer;
+}
+
+.star-rating label.lit {
+  color: #f5a524;
+}
+
+.star-rating input:focus-visible + label {
+  outline: 2px solid var(--pico-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.star-rating:disabled label {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.star-display {
+  white-space: nowrap;
+  color: var(--pico-muted-border-color);
+}
+
+.star-display .lit {
+  color: #f5a524;
+}
+
+.star-display .star-number {
+  margin-left: 0.35rem;
+  color: var(--pico-color);
+}
+
+.ratings-table td {
+  vertical-align: middle;
+}
+
+/* Pico: `fieldset + small` has a negative top margin (made for form hints). */
+.ratings-table fieldset + small {
+  margin: 0.25rem 0 0;
+}
+
+/* Pico spaces radio labels with margin-inline-end (specificity 0,2,1). */
+.star-rating input[type='radio'] ~ label {
+  margin-inline-end: 0;
+}
+
+button.small {
+  padding: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+/* Bigger stars on touch screens (≈44px targets). */
+@media (pointer: coarse) {
+  .star-rating label {
+    font-size: 2rem;
+    padding: 0.2rem 0.25rem;
+  }
 }
