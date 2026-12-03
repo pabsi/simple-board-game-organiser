@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import LanguageSelect from './components/LanguageSelect.vue'
+import AppToolbar from './components/AppToolbar.vue'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -13,6 +13,7 @@ function inSection(path: string) {
 </script>
 
 <template>
+  <AppToolbar />
   <main v-if="route.meta.bare" class="container bare">
     <RouterView />
   </main>
@@ -35,9 +36,6 @@ function inSection(path: string) {
               {{ t(link.label) }}
             </RouterLink>
           </li>
-        </ul>
-        <ul class="nav-language">
-          <li><LanguageSelect /></li>
         </ul>
       </nav>
     </aside>

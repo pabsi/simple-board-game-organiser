@@ -169,7 +169,7 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 - `/`: dashboard with stats overview and recent sessions.
 - `/games`, `/games/new`, `/games/:id`, `/games/:id/edit`: catalogue with filters (type, portable, co-op, archived). The detail page shows ratings and a star widget per member, enabled only for members who have played (R5).
 - `/sessions`, `/sessions/new`, `/sessions/:id/edit`.
-- `/settings`: manage members and choose the language.
+- `/settings`: manage members.
 
 ### Type autocomplete
 
@@ -184,7 +184,7 @@ A combobox component on the game form debounces input and calls `/api/game-types
 ### i18n
 
 - `vue-i18n` with `locales/en.json` and `locales/es.json`. The structure allows adding more languages later.
-- Initial locale comes from `localStorage`, falling back to `navigator.language` and then `en`. It can be switched in Settings.
+- Initial locale comes from `localStorage`, falling back to `navigator.language` and then `en`. It is switched with the flag buttons at the top right of every page (🇬🇧 English, 🇪🇸 Spanish). Next to them, a light/dark theme toggle starts from the system preference and remembers the choice (Pico CSS `data-theme`).
 - Dates and numbers are formatted with `Intl` APIs for the active locale.
 - User data (game names, types, notes) is not translated. API error `code`s map to translated messages.
 

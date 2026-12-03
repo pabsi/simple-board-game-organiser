@@ -4,7 +4,6 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { api, ApiError } from '../api'
 import ColorDot from '../components/ColorDot.vue'
-import LanguageSelect from '../components/LanguageSelect.vue'
 import { nextColor } from '../colors'
 import { useErrorMessages } from '../errors'
 import { setupCompleted } from '../setup'
@@ -88,7 +87,6 @@ async function finish() {
       <h1>{{ t('setup.title') }}</h1>
       <p>{{ t('setup.step', { step, total: 2 }) }}</p>
     </hgroup>
-    <LanguageSelect />
   </header>
 
   <article v-if="step === 1">
