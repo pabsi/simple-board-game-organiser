@@ -1,16 +1,176 @@
-/* App-wide tweaks on top of Pico CSS. Desktop-first; see PLAN.md §7. */
-.app-header nav {
+/*
+ * App-wide styles on top of Pico CSS. Desktop-first (PLAN.md §7): sidebar
+ * navigation on wide screens, a wrapping top bar below 1024px.
+ */
+
+.app-shell {
+  min-height: 100vh;
+}
+
+.app-nav {
+  padding: var(--pico-spacing);
+  border-bottom: var(--pico-border-width) solid var(--pico-muted-border-color);
+}
+
+.app-nav nav {
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: center;
+}
+
+select.language-select {
+  width: auto;
+}
+
+.app-nav select.language-select {
+  margin-bottom: 0;
+}
+
+.app-nav a.router-link-exact-active:not(.brand) {
+  font-weight: bold;
+  text-decoration: underline;
+}
+
+.app-main {
+  padding: var(--pico-spacing);
+  max-width: 1200px;
+}
+
+.bare {
+  padding-top: calc(var(--pico-spacing) * 2);
+  max-width: 720px;
+}
+
+@media (min-width: 1024px) {
+  .app-shell {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+  }
+
+  .app-nav {
+    border-bottom: none;
+    border-right: var(--pico-border-width) solid var(--pico-muted-border-color);
+  }
+
+  .app-nav nav {
+    position: sticky;
+    top: var(--pico-spacing);
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .app-nav nav ul {
+    flex-direction: column;
+    align-items: stretch;
+    margin: 0 0 var(--pico-spacing);
+  }
+
+  .app-main {
+    padding: calc(var(--pico-spacing) * 2);
+  }
+}
+
+@media (max-width: 576px) {
+  .app-nav .brand {
+    font-size: 1rem;
+  }
+}
+
+.color-dot {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  vertical-align: middle;
+  margin-right: 0.5rem;
+  flex: none;
+}
+
+input[type='color'] {
+  display: block;
+  width: 4.5rem;
+  padding: 0.25rem;
+}
+
+/* A row of form controls that wraps on narrow screens. */
+/* .button-cell lines a button up with labelled inputs: the ::before spacer
+   takes the place of a label's text line (Pico: label margin 0.375 × spacing). */
+.button-cell::before {
+  content: '\00a0';
+  display: block;
+  margin-bottom: calc(var(--pico-spacing) * 0.375);
+}
+
+.form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--pico-spacing);
+  align-items: flex-start;
+}
+
+.form-row > .grow {
+  flex: 1 1 14rem;
+}
+
+.form-row > :not(.grow) {
+  flex: none;
+  width: auto;
+}
+
+.actions {
+  display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
 }
 
-.app-header select {
-  margin-bottom: 0;
+/* button[type=submit] beats a bare `> *` in Pico (width: 100%), hence the extra selector. */
+.actions > *,
+.actions > button[type='submit'],
+.button-cell > button[type='submit'] {
   width: auto;
+  margin-bottom: 0;
 }
 
+tr.is-archived td:not(:last-child) {
+  opacity: 0.6;
+}
+
+.muted {
+  color: var(--pico-muted-color);
+}
+
+/* Tables become stacked cards on phones in portrait. */
 @media (max-width: 576px) {
-  .app-header .brand {
-    font-size: 1rem;
+  table.responsive thead {
+    display: none;
   }
+
+  table.responsive tr {
+    display: block;
+    border-bottom: var(--pico-border-width) solid var(--pico-muted-border-color);
+    padding: 0.5rem 0;
+  }
+
+  table.responsive td {
+    display: block;
+    border: none;
+    padding: 0.25rem 0;
+  }
+}
+
+.error {
+  color: var(--pico-del-color);
+}
+
+/* Hidden visually but available to screen readers. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }

@@ -25,11 +25,18 @@ function detectLocale(): Locale {
 
 type MessageSchema = typeof en
 
+const dateFormats = {
+  short: { year: 'numeric', month: 'short', day: 'numeric' },
+  long: { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' },
+} as const
+
 export const i18n = createI18n<[MessageSchema], Locale, false>({
   legacy: false,
   locale: detectLocale(),
   fallbackLocale: 'en',
   messages: { en, es },
+  // Dates are formatted with Intl for the active locale (PLAN.md §7).
+  datetimeFormats: { en: dateFormats, es: dateFormats },
 })
 
 export function setLocale(locale: Locale): void {
