@@ -5,13 +5,13 @@ SELECT * FROM games ORDER BY name;
 SELECT * FROM games WHERE id = ?;
 
 -- name: CreateGame :one
-INSERT INTO games (name, labels, min_players, max_players, est_minutes, year, is_coop, portable, bgg_link, notes)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO games (name, labels, min_players, max_players, est_minutes, is_coop, portable, bgg_link, notes)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: UpdateGame :one
 UPDATE games
-SET name = ?, labels = ?, min_players = ?, max_players = ?, est_minutes = ?, year = ?,
+SET name = ?, labels = ?, min_players = ?, max_players = ?, est_minutes = ?,
     is_coop = ?, portable = ?, bgg_link = ?, notes = ?, archived_at = ?
 WHERE id = ?
 RETURNING *;

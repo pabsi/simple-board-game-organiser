@@ -15,7 +15,6 @@ type Game struct {
 	MinPlayers sql.NullInt64
 	MaxPlayers sql.NullInt64
 	EstMinutes sql.NullInt64
-	Year       sql.NullInt64
 	IsCoop     int64
 	Portable   int64
 	BggLink    sql.NullString

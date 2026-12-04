@@ -1,28 +1,41 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { SUPPORTED_LOCALES, setLocale } from '../i18n'
+import { type Locale, SUPPORTED_LOCALES, setLocale } from '../i18n'
 import { theme, toggleTheme } from '../theme'
 
 const { t, locale } = useI18n()
-const FLAGS = { en: '/flags/gb.svg', es: '/flags/es.svg' }
+/** Each language named in itself, so it is recognisable whatever the current language. */
+const LANGUAGES: Record<Locale, { flag: string; name: string }> = {
+  en: { flag: '🇬🇧', name: 'English' },
+  es: { flag: '🇪🇸', name: 'Español' },
+  it: { flag: '🇮🇹', name: 'Italiano' },
+  fr: { flag: '🇫🇷', name: 'Français' },
+  de: { flag: '🇩🇪', name: 'Deutsch' },
+}
+const dialog = ref<HTMLDialogElement>()
+
+function choose(code: Locale) {
+  setLocale(code)
+  dialog.value?.close()
+}
 </script>
 
 <template>
   <div class="app-toolbar">
-    <div role="group" :aria-label="t('nav.language')">
-      <button
-        v-for="code in SUPPORTED_LOCALES"
-        :key="code"
-        type="button"
-        class="flag"
-        :aria-pressed="locale === code"
-        :aria-label="t(`languages.${code}`)"
-        :title="t(`languages.${code}`)"
-        @click="setLocale(code)"
-      >
-        <img :src="FLAGS[code]" alt="" width="28" height="20" />
-      </button>
-    </div>
+    <button
+      type="button"
+      class="language-toggle"
+      aria-haspopup="dialog"
+      :aria-label="t('nav.language')"
+      :title="t('nav.language')"
+      @click="dialog?.showModal()"
+    >
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20" />
+      </svg>
+    </button>
     <button
       type="button"
       class="theme-toggle"
@@ -40,4 +53,21 @@ const FLAGS = { en: '/flags/gb.svg', es: '/flags/es.svg' }
       </svg>
     </button>
   </div>
+  <!-- Native <dialog>: focus trap and Escape for free; a click on the backdrop closes it. -->
+  <dialog ref="dialog" class="language-dialog" aria-labelledby="language-dialog-title" @click.self="dialog?.close()">
+    <article>
+      <header>
+        <button type="button" rel="prev" :aria-label="t('common.close')" @click="dialog?.close()"></button>
+        <strong id="language-dialog-title">{{ t('nav.language') }}</strong>
+      </header>
+      <ul>
+        <li v-for="code in SUPPORTED_LOCALES" :key="code">
+          <button type="button" :aria-current="locale === code ? 'true' : undefined" @click="choose(code)">
+            <span class="language-flag" aria-hidden="true">{{ LANGUAGES[code].flag }}</span>
+            <span :lang="code">{{ LANGUAGES[code].name }}</span>
+          </button>
+        </li>
+      </ul>
+    </article>
+  </dialog>
 </template>

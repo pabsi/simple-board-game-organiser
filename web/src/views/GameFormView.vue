@@ -23,14 +23,13 @@ const form = reactive({
   min_players: '' as string | number,
   max_players: '' as string | number,
   est_minutes: '' as string | number,
-  year: '' as string | number,
   is_coop: false,
   portable: false,
   bgg_link: '',
   notes: '',
 })
 
-const NUMBER_FIELDS = ['min_players', 'max_players', 'est_minutes', 'year'] as const
+const NUMBER_FIELDS = ['min_players', 'max_players', 'est_minutes'] as const
 
 onMounted(async () => {
   if (gameId.value === null) return
@@ -42,7 +41,6 @@ onMounted(async () => {
       min_players: g.min_players ?? '',
       max_players: g.max_players ?? '',
       est_minutes: g.est_minutes ?? '',
-      year: g.year ?? '',
       is_coop: g.is_coop,
       portable: g.portable,
       bgg_link: g.bgg_link ?? '',
@@ -88,7 +86,8 @@ async function save() {
   saving.value = true
   try {
     const g = gameId.value === null ? await api.createGame(input) : await api.updateGame(gameId.value, input)
-    await router.push(`/games/${g.id}`)
+    // The detail page shows the "added" banner only when it comes from creating the game.
+    await router.push({ path: `/games/${g.id}`, state: { added: gameId.value === null } })
   } catch (err) {
     if (err instanceof ApiError && err.code === 'validation_failed') {
       errors.value = err.fields
@@ -138,11 +137,6 @@ function invalid(field: string) {
         {{ t('games.fields.estMinutes') }}
         <input v-model="form.est_minutes" type="number" min="1" max="1440" step="1" :aria-invalid="invalid('est_minutes')" />
         <small v-if="errors.est_minutes">{{ fieldMessage(errors.est_minutes) }}</small>
-      </label>
-      <label>
-        {{ t('games.fields.year') }}
-        <input v-model="form.year" type="number" min="1000" step="1" :aria-invalid="invalid('year')" />
-        <small v-if="errors.year">{{ fieldMessage(errors.year) }}</small>
       </label>
     </div>
 

@@ -76,8 +76,8 @@ func TestFileDatabaseUsesWALAndReopens(t *testing.T) {
 	if err := conn.QueryRow("SELECT MAX(version_id) FROM goose_db_version").Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != 3 {
-		t.Errorf("schema version = %d, want 3", version)
+	if version != 4 {
+		t.Errorf("schema version = %d, want 4", version)
 	}
 }
 
@@ -142,7 +142,7 @@ func TestConstraints(t *testing.T) {
 		mustFail(t, conn, "CHECK", `INSERT INTO games (name, portable) VALUES ('X', 2)`)
 	})
 	t.Run("strict typing", func(t *testing.T) {
-		mustFail(t, conn, "cannot store TEXT value in INTEGER column", `INSERT INTO games (name, year) VALUES ('X', 'nineteen')`)
+		mustFail(t, conn, "cannot store TEXT value in INTEGER column", `INSERT INTO games (name, est_minutes) VALUES ('X', 'ninety')`)
 	})
 	t.Run("played_on must be a valid date", func(t *testing.T) {
 		mustFail(t, conn, "CHECK", `INSERT INTO sessions (game_id, played_on, duration_minutes) VALUES (1, '2026-13-01', 30)`)

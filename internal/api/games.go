@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"golang.org/x/text/collate"
@@ -26,7 +25,6 @@ const (
 	maxLinkLen     = 500
 	maxPlayers     = 99
 	maxEstMinutes  = 1440
-	minYear        = 1000
 )
 
 type gameJSON struct {
@@ -36,7 +34,6 @@ type gameJSON struct {
 	MinPlayers   *int64   `json:"min_players"`
 	MaxPlayers   *int64   `json:"max_players"`
 	EstMinutes   *int64   `json:"est_minutes"`
-	Year         *int64   `json:"year"`
 	IsCoop       bool     `json:"is_coop"`
 	Portable     bool     `json:"portable"`
 	BggLink      *string  `json:"bgg_link"`
@@ -67,7 +64,6 @@ func toGameJSON(g sqlc.Game, st gameStats, rs ratingStats) gameJSON {
 		MinPlayers:   int64Ptr(g.MinPlayers),
 		MaxPlayers:   int64Ptr(g.MaxPlayers),
 		EstMinutes:   int64Ptr(g.EstMinutes),
-		Year:         int64Ptr(g.Year),
 		IsCoop:       g.IsCoop == 1,
 		Portable:     g.Portable == 1,
 		BggLink:      stringPtr(g.BggLink),
@@ -90,7 +86,6 @@ type gameInput struct {
 	MinPlayers optional[int64]    `json:"min_players"`
 	MaxPlayers optional[int64]    `json:"max_players"`
 	EstMinutes optional[int64]    `json:"est_minutes"`
-	Year       optional[int64]    `json:"year"`
 	IsCoop     optional[bool]     `json:"is_coop"`
 	Portable   optional[bool]     `json:"portable"`
 	BggLink    optional[string]   `json:"bgg_link"`
@@ -109,7 +104,6 @@ func (in gameInput) apply(v *sqlc.UpdateGameParams) {
 	applyInt(&v.MinPlayers, in.MinPlayers)
 	applyInt(&v.MaxPlayers, in.MaxPlayers)
 	applyInt(&v.EstMinutes, in.EstMinutes)
-	applyInt(&v.Year, in.Year)
 	applyBool(&v.IsCoop, in.IsCoop)
 	applyBool(&v.Portable, in.Portable)
 	applyString(&v.BggLink, in.BggLink)
@@ -211,7 +205,6 @@ func validateGame(v sqlc.UpdateGameParams) map[string]string {
 		fields["max_players"] = "less_than_min"
 	}
 	inRange("est_minutes", v.EstMinutes, 1, maxEstMinutes)
-	inRange("year", v.Year, minYear, int64(time.Now().Year()+1))
 
 	if v.BggLink.Valid {
 		if utf8.RuneCountInString(v.BggLink.String) > maxLinkLen {
@@ -283,7 +276,6 @@ var gameSorts = map[string]func(a, b gameRow) int{
 	"created": func(a, b gameRow) int {
 		return cmp.Or(cmp.Compare(a.CreatedAt, b.CreatedAt), cmp.Compare(a.ID, b.ID))
 	},
-	"year":        func(a, b gameRow) int { return cmp.Compare(a.Year.Int64, b.Year.Int64) },
 	"duration":    func(a, b gameRow) int { return cmp.Compare(a.EstMinutes.Int64, b.EstMinutes.Int64) },
 	"players":     func(a, b gameRow) int { return cmp.Compare(a.MaxPlayers.Int64, b.MaxPlayers.Int64) },
 	"plays":       func(a, b gameRow) int { return cmp.Compare(a.sessions, b.sessions) },
@@ -293,7 +285,6 @@ var gameSorts = map[string]func(a, b gameRow) int{
 
 // gameSortIsNull reports, per sort key, whether a game has no value to sort by.
 var gameSortIsNull = map[string]func(g gameRow) bool{
-	"year":        func(g gameRow) bool { return !g.Year.Valid },
 	"duration":    func(g gameRow) bool { return !g.EstMinutes.Valid },
 	"players":     func(g gameRow) bool { return !g.MaxPlayers.Valid },
 	"last_played": func(g gameRow) bool { return g.lastPlayed == "" },
@@ -385,7 +376,7 @@ func (p gameListParams) match(g sqlc.Game) bool {
 
 // listGames returns games filtered by q (name contains), label (repeatable; all must match), portable,
 // coop and archived (default: active only; true: archived only; all), sorted
-// by sort (name, created, year, duration, players, plays, last_played, rating) and
+// by sort (name, created, duration, players, plays, last_played, rating) and
 // order (asc, desc).
 // Names compare with Unicode collation, so accents sort next to their base letter.
 func (s *server) listGames(w http.ResponseWriter, r *http.Request) {
@@ -516,7 +507,7 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 		var err error
 		created, err = q.CreateGame(r.Context(), sqlc.CreateGameParams{
 			Name: v.Name, Labels: v.Labels, MinPlayers: v.MinPlayers, MaxPlayers: v.MaxPlayers,
-			EstMinutes: v.EstMinutes, Year: v.Year, IsCoop: v.IsCoop, Portable: v.Portable,
+			EstMinutes: v.EstMinutes, IsCoop: v.IsCoop, Portable: v.Portable,
 			BggLink: v.BggLink, Notes: v.Notes,
 		})
 		if err != nil || !v.ArchivedAt.Valid {
@@ -564,7 +555,7 @@ func (s *server) updateGame(w http.ResponseWriter, r *http.Request) {
 		}
 		v := sqlc.UpdateGameParams{
 			ID: g.ID, Name: g.Name, Labels: g.Labels, MinPlayers: g.MinPlayers, MaxPlayers: g.MaxPlayers,
-			EstMinutes: g.EstMinutes, Year: g.Year, IsCoop: g.IsCoop, Portable: g.Portable,
+			EstMinutes: g.EstMinutes, IsCoop: g.IsCoop, Portable: g.Portable,
 			BggLink: g.BggLink, Notes: g.Notes, ArchivedAt: g.ArchivedAt,
 		}
 		in.apply(&v)

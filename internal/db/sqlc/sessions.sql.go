@@ -311,6 +311,51 @@ func (q *Queries) Scoreboard(ctx context.Context) ([]ScoreboardRow, error) {
 	return items, nil
 }
 
+const scoreboardTopGames = `-- name: ScoreboardTopGames :many
+WITH per_game AS (
+  SELECT sp.member_id, s.game_id, COUNT(*) AS wins
+  FROM session_players sp
+  JOIN sessions s ON s.id = sp.session_id
+  WHERE sp.won = 1
+  GROUP BY sp.member_id, s.game_id
+)
+SELECT pg.member_id, g.id AS game_id, g.name AS game_name
+FROM per_game pg
+JOIN games g ON g.id = pg.game_id
+WHERE pg.wins = (SELECT MAX(o.wins) FROM per_game o WHERE o.member_id = pg.member_id)
+ORDER BY pg.member_id, g.name
+`
+
+type ScoreboardTopGamesRow struct {
+	MemberID int64
+	GameID   int64
+	GameName string
+}
+
+// R12: per member, the game(s) they have won most often; ties return each game.
+func (q *Queries) ScoreboardTopGames(ctx context.Context) ([]ScoreboardTopGamesRow, error) {
+	rows, err := q.db.QueryContext(ctx, scoreboardTopGames)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ScoreboardTopGamesRow{}
+	for rows.Next() {
+		var i ScoreboardTopGamesRow
+		if err := rows.Scan(&i.MemberID, &i.GameID, &i.GameName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateSession = `-- name: UpdateSession :exec
 UPDATE sessions
 SET game_id = ?, played_on = ?, duration_minutes = ?, notes = ?
