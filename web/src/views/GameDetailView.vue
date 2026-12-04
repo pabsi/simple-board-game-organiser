@@ -19,6 +19,8 @@ const { errorMessage } = useErrorMessages()
 const fmt = useGameFormat()
 
 const game = ref<Game | null>(null)
+/** The link's website, e.g. "boardgamegeek.com" (the link is validated as https by the API). */
+const linkSite = computed(() => (game.value?.link ? new URL(game.value.link).hostname.replace(/^www\./, '') : ''))
 const sessions = ref<Session[]>([])
 const ratings = ref<GameRatings | null>(null)
 const ratingError = ref('')
@@ -112,7 +114,6 @@ async function remove() {
       <hgroup>
         <h1>{{ game.name }}</h1>
         <p>
-          <span v-if="game.is_coop" class="badge">{{ t('games.coop') }}</span>
           <span v-if="game.archived_at" class="badge muted">{{ t('games.archived') }}</span>
         </p>
       </hgroup>
@@ -132,6 +133,13 @@ async function remove() {
       <small>{{ t('games.cannotDelete', { n: game.session_count }, game.session_count) }}</small>
     </p>
 
+    <img
+      v-if="game.image"
+      class="game-cover"
+      :src="game.image"
+      :alt="t('games.coverOf', { name: game.name })"
+      referrerpolicy="no-referrer"
+    />
     <dl class="details">
       <dt>{{ t('games.fields.labels') }}</dt>
       <dd>{{ game.labels.join(', ') || '—' }}</dd>
@@ -143,10 +151,10 @@ async function remove() {
       <dd>{{ game.is_coop ? t('common.yes') : t('common.no') }}</dd>
       <dt>{{ t('games.fields.portable') }}</dt>
       <dd>{{ game.portable ? t('common.yes') : t('common.no') }}</dd>
-      <dt>{{ t('games.fields.bggLink') }}</dt>
+      <dt>{{ t('games.fields.link') }}</dt>
       <dd>
-        <a v-if="game.bgg_link" :href="game.bgg_link" target="_blank" rel="noopener noreferrer">
-          {{ t('games.viewOnBgg') }} ↗
+        <a v-if="game.link" :href="game.link" target="_blank" rel="noopener noreferrer">
+          {{ t('games.viewOn', { site: linkSite }) }} ↗
         </a>
         <template v-else>—</template>
       </dd>

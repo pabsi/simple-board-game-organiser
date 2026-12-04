@@ -30,6 +30,7 @@ type sessionJSON struct {
 	ID              int64        `json:"id"`
 	GameID          int64        `json:"game_id"`
 	GameName        string       `json:"game_name"`
+	GameImage       *string      `json:"game_image"`
 	PlayedOn        string       `json:"played_on"`
 	DurationMinutes int64        `json:"duration_minutes"`
 	Notes           *string      `json:"notes"`
@@ -45,6 +46,7 @@ func toSessionJSON(s sqlc.ListSessionsRow, players []playerJSON) sessionJSON {
 		ID:              s.ID,
 		GameID:          s.GameID,
 		GameName:        s.GameName,
+		GameImage:       stringPtr(s.GameImage),
 		PlayedOn:        s.PlayedOn,
 		DurationMinutes: s.DurationMinutes,
 		Notes:           stringPtr(s.Notes),
@@ -423,8 +425,9 @@ type scoreJSON struct {
 }
 
 type topGameJSON struct {
-	GameID int64  `json:"game_id"`
-	Name   string `json:"name"`
+	GameID int64   `json:"game_id"`
+	Name   string  `json:"name"`
+	Image  *string `json:"image"`
 }
 
 // scoreboard returns every member who played a session with a winner, ranked
@@ -442,7 +445,7 @@ func (s *server) scoreboard(w http.ResponseWriter, r *http.Request) {
 	}
 	topGames := map[int64][]topGameJSON{}
 	for _, g := range tops {
-		topGames[g.MemberID] = append(topGames[g.MemberID], topGameJSON{GameID: g.GameID, Name: g.GameName})
+		topGames[g.MemberID] = append(topGames[g.MemberID], topGameJSON{GameID: g.GameID, Name: g.GameName, Image: stringPtr(g.GameImage)})
 	}
 	out := make([]scoreJSON, len(rows))
 	for i, row := range rows {

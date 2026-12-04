@@ -1,0 +1,90 @@
+package scrape
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+const itemImage = "https://cf.geekdo-images.com/a__itemrep/img/x=/fit-in/246x300/pic1.jpg"
+
+func TestBGGImage(t *testing.T) {
+	tests := []struct {
+		name, page, want string
+		wantErr          bool
+	}{
+		{name: "item json", want: itemImage,
+			page: `<meta property="og:image" content="https://cf.geekdo-images.com/og.jpg">` +
+				`GEEK.geekitemPreload = {"item":{"imageurl":"https:\/\/cf.geekdo-images.com\/a__itemrep\/img\/x=\/fit-in\/246x300\/pic1.jpg"}}`},
+		{name: "version page", want: "https://cf.geekdo-images.com/b__small/img/y=/fit-in/200x150/pic2.jpg",
+			page: `<meta property="og:image" content="` + bggGenericImage + `">` +
+				`<link rel="image_src" href="https://cf.geekdo-images.com/b__small/img/y=/fit-in/200x150/pic2.jpg">`},
+		{name: "og fallback", want: "https://cf.geekdo-images.com/og.jpg?a=1&b=2",
+			page: `<meta property="og:image" content="https://cf.geekdo-images.com/og.jpg?a=1&amp;b=2">`},
+		{name: "only the generic logo", page: `<meta property="og:image" content="` + bggGenericImage + `">`, wantErr: true},
+		{name: "no image", page: `<html></html>`, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := bggImage(tt.page)
+			if (err != nil) != tt.wantErr || got != tt.want {
+				t.Fatalf("bggImage = %q, %v; want %q, error %v", got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestZacatrusImage(t *testing.T) {
+	// Trimmed from https://zacatrus.es/secret-number.html: the main picture is not always first.
+	page := `"data": [{"thumb":"https:\/\/zacatrus.es\/t\/other.jpg","img":"https:\/\/zacatrus.es\/i\/other.jpg","isMain":false},` +
+		`{"thumb":"https:\/\/zacatrus.es\/t\/s.jpg","img":"https:\/\/zacatrus.es\/i\/s.jpg","full":"https:\/\/zacatrus.es\/f\/s.jpg","caption":"\"Secret Number\"","position":"1","isMain":true,"type":"image"}]`
+	if got, err := zacatrusImage(page); err != nil || got != "https://zacatrus.es/i/s.jpg" {
+		t.Fatalf("zacatrusImage = %q, %v", got, err)
+	}
+	if _, err := zacatrusImage(`<html></html>`); !errors.Is(err, errNoImage) {
+		t.Fatalf("no gallery: err = %v, want errNoImage", err)
+	}
+}
+
+func TestImageURLUnsupportedSite(t *testing.T) {
+	if Supported("https://example.com/game") || !Supported("https://www.zacatrus.es/x.html") || !Supported("https://boardgamegeek.com/boardgame/1") {
+		t.Fatal("Supported() disagrees with the site list")
+	}
+	if _, err := ImageURL(context.Background(), "https://example.com/game", ""); !errors.Is(err, ErrUnsupportedSite) {
+		t.Fatalf("err = %v, want ErrUnsupportedSite", err)
+	}
+}
+
+func TestGetPage(t *testing.T) {
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/challenge" {
+			w.Header().Set("Cf-Mitigated", "challenge")
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		w.Write([]byte("direct page"))
+	}))
+	defer site.Close()
+	var solved string
+	fs := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req map[string]any
+		json.NewDecoder(r.Body).Decode(&req)
+		solved, _ = req["url"].(string)
+		json.NewEncoder(w).Encode(map[string]any{"status": "ok", "solution": map[string]any{"status": 200, "response": "solved page"}})
+	}))
+	defer fs.Close()
+	ctx := context.Background()
+
+	if page, err := getPage(ctx, site.URL+"/game", fs.URL); err != nil || page != "direct page" || solved != "" {
+		t.Fatalf("plain page = %q, %v (flaresolverr asked for %q); want it read directly", page, err, solved)
+	}
+	if _, err := getPage(ctx, site.URL+"/challenge", ""); !errors.Is(err, ErrChallenge) {
+		t.Fatalf("challenge without flaresolverr: err = %v, want ErrChallenge", err)
+	}
+	if page, err := getPage(ctx, site.URL+"/challenge", fs.URL+"/"); err != nil || page != "solved page" || solved != site.URL+"/challenge" {
+		t.Fatalf("challenge = %q, %v (flaresolverr asked for %q); want it solved by flaresolverr", page, err, solved)
+	}
+}

@@ -13,9 +13,10 @@ import (
 const statsListLen = 5
 
 type favoriteJSON struct {
-	GameID int64  `json:"game_id"`
-	Name   string `json:"name"`
-	Stars  int64  `json:"stars"`
+	GameID int64   `json:"game_id"`
+	Name   string  `json:"name"`
+	Image  *string `json:"image"`
+	Stars  int64   `json:"stars"`
 }
 
 type memberFavoritesJSON struct {
@@ -112,7 +113,7 @@ func (s *server) getStats(w http.ResponseWriter, r *http.Request) {
 	favorites := map[int64][]favoriteJSON{}
 	for _, mr := range memberRatings {
 		if len(favorites[mr.MemberID]) < 3 {
-			favorites[mr.MemberID] = append(favorites[mr.MemberID], favoriteJSON{GameID: mr.GameID, Name: mr.GameName, Stars: mr.Stars})
+			favorites[mr.MemberID] = append(favorites[mr.MemberID], favoriteJSON{GameID: mr.GameID, Name: mr.GameName, Image: stringPtr(mr.GameImage), Stars: mr.Stars})
 		}
 	}
 	for _, m := range members { // already ordered by name

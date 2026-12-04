@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { api, type Score, type Session, type Stats } from '../api'
 import ColorDot from '../components/ColorDot.vue'
 import StarDisplay from '../components/StarDisplay.vue'
+import GameIcon from '../components/GameIcon.vue'
 import { parseDate } from '../dates'
 import { useErrorMessages } from '../errors'
 import { useGameFormat } from '../format'
@@ -76,7 +77,7 @@ onMounted(async () => {
             <header><strong>{{ t('home.mostPlayed') }}</strong></header>
             <ol v-if="stats.most_played.length">
               <li v-for="g in stats.most_played" :key="g.id">
-                <RouterLink :to="`/games/${g.id}`">{{ g.name }}</RouterLink>
+                <RouterLink :to="`/games/${g.id}`"><GameIcon :src="g.image" />{{ g.name }}</RouterLink>
                 <span class="muted push-right">
                   <span aria-hidden="true">({{ g.session_count }})</span>
                   <span class="visually-hidden">{{ t('games.plays', { n: g.session_count }, g.session_count) }}</span>
@@ -90,7 +91,7 @@ onMounted(async () => {
             <header><strong>{{ t('home.topRated') }}</strong></header>
             <ol v-if="stats.top_rated.length">
               <li v-for="g in stats.top_rated" :key="g.id">
-                <RouterLink :to="`/games/${g.id}`">{{ g.name }}</RouterLink>
+                <RouterLink :to="`/games/${g.id}`"><GameIcon :src="g.image" />{{ g.name }}</RouterLink>
                 <StarDisplay class="push-right" :avg="g.avg_rating" :count="g.rating_count" />
               </li>
             </ol>
@@ -101,7 +102,7 @@ onMounted(async () => {
             <header><strong>{{ t('home.leastRecent') }}</strong></header>
             <ul>
               <li v-for="g in stats.least_recently_played" :key="g.id">
-                <RouterLink :to="`/games/${g.id}`">{{ g.name }}</RouterLink>
+                <RouterLink :to="`/games/${g.id}`"><GameIcon :src="g.image" />{{ g.name }}</RouterLink>
                 <span class="muted">
                   · {{ g.last_played_on ? d(parseDate(g.last_played_on), 'short') : t('games.never') }}
                 </span>
@@ -115,7 +116,7 @@ onMounted(async () => {
               <li v-for="m in stats.member_favorites" :key="m.member_id">
                 <ColorDot :color="m.color" /><strong>{{ m.name }}</strong>:
                 <template v-for="(g, i) in m.games" :key="g.game_id">
-                  <RouterLink :to="`/games/${g.game_id}`">{{ g.name }}</RouterLink>
+                  <RouterLink :to="`/games/${g.game_id}`"><GameIcon :src="g.image" />{{ g.name }}</RouterLink>
                   <span class="muted"> ({{ g.stars }}★)</span><template v-if="i < m.games.length - 1">, </template>
                 </template>
               </li>
@@ -163,7 +164,7 @@ onMounted(async () => {
           <tbody>
             <tr v-for="s in recent" :key="s.id">
               <td>{{ d(parseDate(s.played_on), 'short') }}</td>
-              <td><RouterLink :to="`/games/${s.game_id}`">{{ s.game_name }}</RouterLink></td>
+              <td><RouterLink :to="`/games/${s.game_id}`"><GameIcon :src="s.game_image" />{{ s.game_name }}</RouterLink></td>
               <td>
                 <!-- Pico tooltip on hover/focus; screen readers get the names as hidden text. -->
                 <span tabindex="0" :data-tooltip="playerNames(s)">

@@ -4,6 +4,7 @@ package config
 import (
 	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
 	"strconv"
 )
@@ -14,6 +15,9 @@ type Config struct {
 	Port string
 	// DBPath is the SQLite database file (env DB_PATH, default /data/app.db).
 	DBPath string
+	// FlareSolverrURL is the FlareSolverr used to read BoardGameGeek pages
+	// (env FLARESOLVERR_URL, e.g. http://192.168.1.3:8191). The admin settings can override it.
+	FlareSolverrURL string
 	// LogLevel is the minimum log level (env LOG_LEVEL: debug, info, warn, error; default info).
 	LogLevel slog.Level
 }
@@ -21,8 +25,12 @@ type Config struct {
 // Load reads the configuration from the environment and validates it.
 func Load() (Config, error) {
 	cfg := Config{
-		Port:   getenv("PORT", "8080"),
-		DBPath: getenv("DB_PATH", "/data/app.db"),
+		Port:            getenv("PORT", "8080"),
+		DBPath:          getenv("DB_PATH", "/data/app.db"),
+		FlareSolverrURL: os.Getenv("FLARESOLVERR_URL"),
+	}
+	if u, err := url.Parse(cfg.FlareSolverrURL); cfg.FlareSolverrURL != "" && (err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "") {
+		return Config{}, fmt.Errorf("invalid FLARESOLVERR_URL %q: must be an http(s) URL such as http://host:8191", cfg.FlareSolverrURL)
 	}
 
 	if p, err := strconv.Atoi(cfg.Port); err != nil || p < 1 || p > 65535 {

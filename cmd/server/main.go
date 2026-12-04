@@ -79,7 +79,7 @@ func serve(cfg config.Config) error {
 
 	srv := &http.Server{
 		Addr:              net.JoinHostPort("", cfg.Port),
-		Handler:           logRequests(api.NewHandler(conn, web.SPAHandler(dist))),
+		Handler:           logRequests(api.NewHandler(conn, web.SPAHandler(dist), cfg.FlareSolverrURL)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -142,6 +142,9 @@ type statusRecorder struct {
 	http.ResponseWriter
 	status int
 }
+
+// Unwrap lets http.ResponseController reach the underlying writer.
+func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
 func (r *statusRecorder) WriteHeader(code int) {
 	r.status = code

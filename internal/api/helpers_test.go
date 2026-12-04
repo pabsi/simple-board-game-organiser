@@ -27,7 +27,7 @@ func newTestHandler(t *testing.T) http.Handler {
 func newTestEnv(t *testing.T) (http.Handler, *sql.DB) {
 	t.Helper()
 	conn := dbtest.New(t)
-	return NewHandler(conn, stubSPA), conn
+	return NewHandler(conn, stubSPA, ""), conn
 }
 
 // do sends a request with an optional JSON body (a string is sent verbatim).

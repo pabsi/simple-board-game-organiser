@@ -11,7 +11,7 @@ import (
 )
 
 const activeMemberRatings = `-- name: ActiveMemberRatings :many
-SELECT m.id AS member_id, m.name AS member_name, m.color, g.id AS game_id, g.name AS game_name, r.stars
+SELECT m.id AS member_id, m.name AS member_name, m.color, g.id AS game_id, g.name AS game_name, g.image AS game_image, r.stars
 FROM ratings r
 JOIN members m ON m.id = r.member_id
 JOIN games g ON g.id = r.game_id
@@ -25,6 +25,7 @@ type ActiveMemberRatingsRow struct {
 	Color      sql.NullString
 	GameID     int64
 	GameName   string
+	GameImage  sql.NullString
 	Stars      int64
 }
 
@@ -44,6 +45,7 @@ func (q *Queries) ActiveMemberRatings(ctx context.Context) ([]ActiveMemberRating
 			&i.Color,
 			&i.GameID,
 			&i.GameName,
+			&i.GameImage,
 			&i.Stars,
 		); err != nil {
 			return nil, err

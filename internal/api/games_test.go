@@ -41,7 +41,7 @@ func TestCreateGame(t *testing.T) {
 	g := createGame(t, h, map[string]any{
 		"name": "  Catan ", "labels": []string{" Strategy ", "", "Trading, strategy"}, "min_players": 3, "max_players": 4,
 		"est_minutes": 90, "is_coop": false, "portable": true,
-		"bgg_link": "https://boardgamegeek.com/boardgame/13/catan", "notes": "Seafarers expansion too",
+		"link": "https://boardgamegeek.com/boardgame/13/catan", "notes": "Seafarers expansion too",
 	})
 	if g.ID == 0 || g.Name != "Catan" || fmt.Sprint(g.Labels) != "[Strategy Trading]" || *g.MinPlayers != 3 || *g.MaxPlayers != 4 ||
 		*g.EstMinutes != 90 || g.IsCoop || !g.Portable || g.SessionCount != 0 || g.ArchivedAt != nil {
@@ -80,11 +80,10 @@ func TestGameValidation(t *testing.T) {
 		{"max below min (R10)", map[string]any{"name": "X", "min_players": 4, "max_players": 2}, "max_players", "less_than_min"},
 		{"duration zero (R10)", map[string]any{"name": "X", "est_minutes": 0}, "est_minutes", "out_of_range"},
 		{"duration over a day", map[string]any{"name": "X", "est_minutes": 1441}, "est_minutes", "out_of_range"},
-		{"bgg link http (R9)", map[string]any{"name": "X", "bgg_link": "http://boardgamegeek.com/boardgame/13"}, "bgg_link", "invalid_bgg_link"},
-		{"bgg link other host (R9)", map[string]any{"name": "X", "bgg_link": "https://evil.example/boardgamegeek.com"}, "bgg_link", "invalid_bgg_link"},
-		{"bgg link lookalike host (R9)", map[string]any{"name": "X", "bgg_link": "https://boardgamegeek.com.evil.example/"}, "bgg_link", "invalid_bgg_link"},
-		{"bgg link with credentials (R9)", map[string]any{"name": "X", "bgg_link": "https://u:p@boardgamegeek.com/"}, "bgg_link", "invalid_bgg_link"},
-		{"bgg link not a URL (R9)", map[string]any{"name": "X", "bgg_link": "catan"}, "bgg_link", "invalid_bgg_link"},
+		{"link http (R9)", map[string]any{"name": "X", "link": "http://boardgamegeek.com/boardgame/13"}, "link", "invalid_https_url"},
+		{"link with credentials (R9)", map[string]any{"name": "X", "link": "https://u:p@boardgamegeek.com/"}, "link", "invalid_https_url"},
+		{"link not a URL (R9)", map[string]any{"name": "X", "link": "catan"}, "link", "invalid_https_url"},
+		{"image http", map[string]any{"name": "X", "image": "http://example.com/a.jpg"}, "image", "invalid_https_url"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -95,8 +94,8 @@ func TestGameValidation(t *testing.T) {
 		})
 	}
 
-	for _, link := range []string{"https://boardgamegeek.com/boardgame/13/catan", "https://www.BoardGameGeek.com/boardgame/13"} {
-		createGame(t, h, map[string]any{"name": link, "bgg_link": link})
+	for _, link := range []string{"https://boardgamegeek.com/boardgame/13/catan", "https://zacatrus.es/secret-number.html", "https://example.com/my-game"} {
+		createGame(t, h, map[string]any{"name": link, "link": link})
 	}
 }
 

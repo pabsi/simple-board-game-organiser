@@ -20,18 +20,24 @@ import (
 type server struct {
 	db *sql.DB
 	q  *sqlc.Queries
+	// flareSolverrURL (env FLARESOLVERR_URL) is used to fetch game pictures
+	// unless the admin settings name another one.
+	flareSolverrURL string
 }
 
 // NewHandler returns the root HTTP handler: health endpoint, JSON API under
 // /api/, and spa for every other GET request.
-func NewHandler(db *sql.DB, spa http.Handler) http.Handler {
-	s := &server{db: db, q: sqlc.New(db)}
+func NewHandler(db *sql.DB, spa http.Handler, flareSolverrURL string) http.Handler {
+	s := &server{db: db, q: sqlc.New(db), flareSolverrURL: flareSolverrURL}
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /healthz", s.healthz)
 
 	mux.HandleFunc("GET /api/setup/status", s.setupStatus)
 	mux.HandleFunc("POST /api/setup", s.completeSetup)
+
+	mux.HandleFunc("GET /api/admin/settings", s.getAdminSettings)
+	mux.Handle("PUT /api/admin/settings", s.requireSetup(s.putAdminSettings))
 
 	mux.HandleFunc("GET /api/members", s.listMembers)
 	mux.Handle("POST /api/members", s.requireSetup(s.createMember))
@@ -42,6 +48,7 @@ func NewHandler(db *sql.DB, spa http.Handler) http.Handler {
 	mux.HandleFunc("GET /api/games/{id}", s.getGame)
 	mux.Handle("PATCH /api/games/{id}", s.requireSetup(s.updateGame))
 	mux.Handle("DELETE /api/games/{id}", s.requireSetup(s.deleteGame))
+	mux.Handle("POST /api/games/{id}/fetch-image", s.requireSetup(s.fetchGameImage))
 	mux.HandleFunc("GET /api/game-labels", s.listGameLabels)
 
 	mux.HandleFunc("GET /api/games/{id}/ratings", s.listGameRatings)

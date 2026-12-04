@@ -86,7 +86,8 @@ CREATE TABLE games (
   est_minutes INTEGER CHECK (est_minutes > 0),
   is_coop     INTEGER NOT NULL DEFAULT 0 CHECK (is_coop IN (0, 1)),
   portable    INTEGER NOT NULL DEFAULT 0 CHECK (portable IN (0, 1)),  -- travel-friendly
-  bgg_link    TEXT,                       -- BoardGameGeek profile URL
+  link        TEXT,                       -- the game's page on any website (BGG, Zacatrus, …); was bgg_link
+  image       TEXT,                       -- picture URL (https, remote; usually the BGG cover)
   notes       TEXT,
   created_at  TEXT NOT NULL,
   archived_at TEXT
@@ -131,7 +132,7 @@ Indexes: `sessions(game_id, played_on)`, `session_players(member_id)`.
 | R6 | One rating per (member, game); rating again overwrites (upsert). | PK |
 | R7 | If deleting a session removes a member's only play of a game, their existing rating is kept and still counts. It is read-only until they play the game again, and it can still be removed. | API + DB |
 | R8 | `labels` is an optional list of free-text labels, at most 10 per game and 40 characters each. Labels are trimmed, a comma inside one splits it in two, and case-insensitive duplicates are dropped. Suggestions come from existing distinct labels (case-insensitive substring match). When a label matches an existing one case-insensitively, the existing spelling on another game is reused, so `deck building` does not create a duplicate of `Deck building`. A game can still change the case of a label that no other game uses. | API |
-| R9 | `bgg_link` is optional. If present it must be an `https` URL whose host is `boardgamegeek.com` or `www.boardgamegeek.com`. | API |
+| R9 | `link` and `image` are optional. If present each must be an `https` URL with a host and no credentials, at most 500 characters. | API |
 | R10 | `min_players ≤ max_players`, positive durations, stars 1–5. | CHECK + API |
 | R11 | Timestamps are stored in UTC (RFC 3339) and shown in browser local time. `played_on` is a plain date. | API + UI |
 | R12 | A session has zero or more winners, all of them players of that session (`winner_ids ⊆ member_ids`, else `winner_ids: not_player`). None means co-op, a tie or not recorded; several means a shared win. The scoreboard ranks members by wins, then win rate, then name. Plays count only sessions with at least one winner, so sessions without a result do not lower anyone's win rate. Equal wins and win rate share a rank. | API + UI |
@@ -145,6 +146,7 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 | GET | `/healthz` | Liveness/readiness (DB ping) |
 | GET | `/api/setup/status` | `{ "completed": bool }` |
 | POST | `/api/setup` | Create initial members and mark setup complete |
+| GET / PUT | `/api/admin/settings` | `{ "bgg_enabled": bool, "bgg_api_key": string, "flaresolverr_url": string }` (BoardGameGeek API, off by default). PUT replaces all; the key is trimmed, at most 200 characters, and kept when BGG is disabled. `flaresolverr_url` is empty or an http(s) URL; when set it overrides `FLARESOLVERR_URL`. |
 | GET | `/api/members?archived=` | List members by name: all by default, `true` for archived only, `false` for active only |
 | POST | `/api/members` | Add member |
 | PATCH | `/api/members/{id}` | `name`, `color` (`null` clears it) and `archived` (true/false); fields left out are unchanged |
@@ -152,6 +154,7 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 | POST | `/api/games` | Create game |
 | GET | `/api/games/{id}` | Game detail (+ ratings, session summary) |
 | PATCH | `/api/games/{id}` | Edit / archive |
+| POST | `/api/games/{id}/fetch-image` | Set the game's `image` from its `link` page. Supported sites: BoardGameGeek and Zacatrus (`422 unsupported_site` otherwise; nothing is fetched). The page is requested directly; if Cloudflare answers with a challenge (`cf-mitigated: challenge`), it is read through FlareSolverr (admin setting, else `FLARESOLVERR_URL`), or `503 image_fetch_unavailable` without either. Also `409 game_has_no_link`, `502 image_fetch_failed`. Returns `{ "image": url }`. |
 | DELETE | `/api/games/{id}` | Delete if no sessions (R3; otherwise `409 game_has_sessions`). Leftover ratings (R7) are deleted with the game. |
 | GET | `/api/game-labels?q=` | Distinct labels for autocomplete |
 | GET | `/api/sessions?game_id=&member_id=&from=&to=` | List sessions, newest first, each with `game_name` and `players`. `from` and `to` are inclusive dates. |
@@ -173,6 +176,7 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 - `/sessions`, `/sessions/new`, `/sessions/:id/edit`. The session form ticks winners from the session's players.
 - `/scoreboards`: all-time winners (R12).
 - `/players`: manage players (members). `/settings` redirects there.
+- `/admin`: administration (cog icon in the toolbar). Accordions per website: "BoardGameGeek Settings" (a switch to use the BGG API and its API key, editable only while the switch is on; the API is not used yet) and "Zacatrus Settings" (nothing to set). Outside them: the FlareSolverr URL and "Fetch games pictures", which fetches, one at a time, the picture of every active game with a link and no picture, with a progress bar pinned to the bottom of the page.
 
 ### Labels autocomplete
 
@@ -205,6 +209,7 @@ The game form has one comma-separated labels input. A combobox component debounc
   - `PORT` (default `8080`).
   - `DB_PATH` (default `/data/app.db`).
   - `LOG_LEVEL` (default `info`).
+  - `FLARESOLVERR_URL` (optional): FlareSolverr used to read pages behind a Cloudflare challenge (BGG) when fetching game pictures. The Administration page can override it.
 - **Storage**: keep the volume on local disk. WAL mode does not work on network filesystems, and the `-wal`/`-shm` files must stay next to the DB (https://www.sqlite.org/wal.html).
 - **Backup**: run `docker compose exec app /app backup /data/backup-YYYYMMDD.db`, which runs `VACUUM INTO` (https://www.sqlite.org/lang_vacuum.html). Do not copy the live DB file.
 - **Migrations**: run automatically at startup.

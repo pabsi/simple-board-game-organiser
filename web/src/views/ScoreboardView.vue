@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Score } from '../api'
 import ColorDot from '../components/ColorDot.vue'
+import GameIcon from '../components/GameIcon.vue'
 import { useErrorMessages } from '../errors'
 import { rankScores } from '../scoreboard'
 
@@ -57,7 +58,7 @@ onMounted(async () => {
             <td>{{ percent.format(s.wins / s.plays) }}</td>
             <td>
               <template v-for="(g, i) in s.top_games" :key="g.game_id">
-                <RouterLink :to="`/games/${g.game_id}`">{{ g.name }}</RouterLink><template v-if="i < s.top_games.length - 1">, </template>
+                <RouterLink :to="`/games/${g.game_id}`"><GameIcon :src="g.image" />{{ g.name }}</RouterLink><template v-if="i < s.top_games.length - 1">, </template>
               </template>
               <template v-if="s.top_games.length === 0">-</template>
             </td>

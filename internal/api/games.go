@@ -2,18 +2,22 @@ package api
 
 import (
 	"cmp"
+	"context"
 	"database/sql"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
 
 	"github.com/pabsi/simple-board-game-organiser/internal/db/sqlc"
+	"github.com/pabsi/simple-board-game-organiser/internal/scrape"
 )
 
 // Limits for game fields (PLAN.md §5 R9, R10).
@@ -36,7 +40,8 @@ type gameJSON struct {
 	EstMinutes   *int64   `json:"est_minutes"`
 	IsCoop       bool     `json:"is_coop"`
 	Portable     bool     `json:"portable"`
-	BggLink      *string  `json:"bgg_link"`
+	Link         *string  `json:"link"`
+	Image        *string  `json:"image"`
 	Notes        *string  `json:"notes"`
 	CreatedAt    string   `json:"created_at"`
 	ArchivedAt   *string  `json:"archived_at"`
@@ -66,7 +71,8 @@ func toGameJSON(g sqlc.Game, st gameStats, rs ratingStats) gameJSON {
 		EstMinutes:   int64Ptr(g.EstMinutes),
 		IsCoop:       g.IsCoop == 1,
 		Portable:     g.Portable == 1,
-		BggLink:      stringPtr(g.BggLink),
+		Link:         stringPtr(g.Link),
+		Image:        stringPtr(g.Image),
 		Notes:        stringPtr(g.Notes),
 		CreatedAt:    g.CreatedAt,
 		ArchivedAt:   stringPtr(g.ArchivedAt),
@@ -88,7 +94,8 @@ type gameInput struct {
 	EstMinutes optional[int64]    `json:"est_minutes"`
 	IsCoop     optional[bool]     `json:"is_coop"`
 	Portable   optional[bool]     `json:"portable"`
-	BggLink    optional[string]   `json:"bgg_link"`
+	Link       optional[string]   `json:"link"`
+	Image      optional[string]   `json:"image"`
 	Notes      optional[string]   `json:"notes"`
 	Archived   optional[bool]     `json:"archived"`
 }
@@ -106,7 +113,8 @@ func (in gameInput) apply(v *sqlc.UpdateGameParams) {
 	applyInt(&v.EstMinutes, in.EstMinutes)
 	applyBool(&v.IsCoop, in.IsCoop)
 	applyBool(&v.Portable, in.Portable)
-	applyString(&v.BggLink, in.BggLink)
+	applyString(&v.Link, in.Link)
+	applyString(&v.Image, in.Image)
 	applyString(&v.Notes, in.Notes)
 	if in.Archived.Set {
 		switch {
@@ -206,24 +214,22 @@ func validateGame(v sqlc.UpdateGameParams) map[string]string {
 	}
 	inRange("est_minutes", v.EstMinutes, 1, maxEstMinutes)
 
-	if v.BggLink.Valid {
-		if utf8.RuneCountInString(v.BggLink.String) > maxLinkLen {
-			fields["bgg_link"] = "too_long"
-		} else if !isBGGLink(v.BggLink.String) {
-			fields["bgg_link"] = "invalid_bgg_link"
+	httpsURL := func(field string, s sql.NullString) {
+		if s.Valid && utf8.RuneCountInString(s.String) > maxLinkLen {
+			fields[field] = "too_long"
+		} else if s.Valid && !isHTTPSURL(s.String) {
+			fields[field] = "invalid_https_url"
 		}
 	}
+	httpsURL("link", v.Link)
+	httpsURL("image", v.Image)
 	return fields
 }
 
-// isBGGLink reports whether s is an https URL on boardgamegeek.com (R9).
-func isBGGLink(s string) bool {
+// isHTTPSURL reports whether s is an absolute https URL with a host and no credentials (R9).
+func isHTTPSURL(s string) bool {
 	u, err := url.Parse(s)
-	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" {
-		return false
-	}
-	host := strings.ToLower(u.Hostname())
-	return host == "boardgamegeek.com" || host == "www.boardgamegeek.com"
+	return err == nil && u.Scheme == "https" && u.Host != "" && u.User == nil
 }
 
 // reuseLabelSpelling replaces each label with the spelling already used by
@@ -508,7 +514,7 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 		created, err = q.CreateGame(r.Context(), sqlc.CreateGameParams{
 			Name: v.Name, Labels: v.Labels, MinPlayers: v.MinPlayers, MaxPlayers: v.MaxPlayers,
 			EstMinutes: v.EstMinutes, IsCoop: v.IsCoop, Portable: v.Portable,
-			BggLink: v.BggLink, Notes: v.Notes,
+			Link: v.Link, Image: v.Image, Notes: v.Notes,
 		})
 		if err != nil || !v.ArchivedAt.Valid {
 			return err
@@ -556,7 +562,7 @@ func (s *server) updateGame(w http.ResponseWriter, r *http.Request) {
 		v := sqlc.UpdateGameParams{
 			ID: g.ID, Name: g.Name, Labels: g.Labels, MinPlayers: g.MinPlayers, MaxPlayers: g.MaxPlayers,
 			EstMinutes: g.EstMinutes, IsCoop: g.IsCoop, Portable: g.Portable,
-			BggLink: g.BggLink, Notes: g.Notes, ArchivedAt: g.ArchivedAt,
+			Link: g.Link, Image: g.Image, Notes: g.Notes, ArchivedAt: g.ArchivedAt,
 		}
 		in.apply(&v)
 		if fields = validateGame(v); len(fields) > 0 {
@@ -647,4 +653,65 @@ func (s *server) listGameLabels(w http.ResponseWriter, r *http.Request) {
 	coll := collate.New(language.Und, collate.IgnoreCase)
 	slices.SortFunc(out, coll.CompareString)
 	writeJSON(w, http.StatusOK, out)
+}
+
+// fetchImageTimeout bounds fetching one picture; it outlasts the server's WriteTimeout.
+const fetchImageTimeout = 90 * time.Second
+
+// findImage is replaced in tests, so they do not reach the real websites.
+var findImage = scrape.ImageURL
+
+// fetchGameImage sets a game's picture from its page on a supported website
+// (BoardGameGeek, Zacatrus). Pages behind a Cloudflare challenge are read through
+// FlareSolverr: the admin setting, else FLARESOLVERR_URL.
+func (s *server) fetchGameImage(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		writeError(w, http.StatusNotFound, "game_not_found", "game not found")
+		return
+	}
+	g, err := s.q.GetGame(r.Context(), id)
+	if errors.Is(err, sql.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "game_not_found", "game not found")
+		return
+	}
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+	if !g.Link.Valid {
+		writeError(w, http.StatusConflict, "game_has_no_link", "the game has no link")
+		return
+	}
+	// Checked before anything is fetched: only known sites are ever requested.
+	if !scrape.Supported(g.Link.String) {
+		writeError(w, http.StatusUnprocessableEntity, "unsupported_site", "pictures cannot be fetched from this website")
+		return
+	}
+	fsURL, err := getSetting(r.Context(), s.q, settingFlareSolverrURL)
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+
+	// shortcut: BGG pages are always scraped; use the BGG API module once it exists and an API key is set.
+	// Error ignored: without deadline support the server's WriteTimeout applies.
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(fetchImageTimeout + 5*time.Second))
+	ctx, cancel := context.WithTimeout(r.Context(), fetchImageTimeout)
+	defer cancel()
+	image, err := findImage(ctx, g.Link.String, cmp.Or(fsURL, s.flareSolverrURL))
+	switch {
+	case errors.Is(err, scrape.ErrChallenge):
+		writeError(w, http.StatusServiceUnavailable, "image_fetch_unavailable", "the website needs FlareSolverr: set its URL in the admin settings or FLARESOLVERR_URL")
+		return
+	case err != nil:
+		slog.Warn("fetch game image", "game_id", id, "link", g.Link.String, "err", err)
+		writeError(w, http.StatusBadGateway, "image_fetch_failed", "could not get the picture from the website")
+		return
+	}
+	if err := s.q.SetGameImage(r.Context(), sqlc.SetGameImageParams{Image: sql.NullString{String: image, Valid: true}, ID: id}); err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"image": image})
 }

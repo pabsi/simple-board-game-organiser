@@ -17,10 +17,11 @@ type Game struct {
 	EstMinutes sql.NullInt64
 	IsCoop     int64
 	Portable   int64
-	BggLink    sql.NullString
+	Link       sql.NullString
 	Notes      sql.NullString
 	CreatedAt  string
 	ArchivedAt sql.NullString
+	Image      sql.NullString
 }
 
 type Member struct {

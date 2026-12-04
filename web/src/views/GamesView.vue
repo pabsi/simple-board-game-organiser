@@ -7,6 +7,7 @@ import { useErrorMessages } from '../errors'
 import { parseDate } from '../dates'
 import { useGameFormat } from '../format'
 import StarDisplay from '../components/StarDisplay.vue'
+import GameIcon from '../components/GameIcon.vue'
 
 const SORT_STORAGE_KEY = 'games.sort'
 
@@ -224,7 +225,7 @@ onMounted(async () => {
       <tbody>
         <tr v-for="g in games" :key="g.id" :class="{ 'is-archived': g.archived_at }">
           <td>
-            <RouterLink :to="`/games/${g.id}`"><strong>{{ g.name }}</strong></RouterLink>
+            <RouterLink :to="`/games/${g.id}`"><GameIcon :src="g.image" /><strong>{{ g.name }}</strong></RouterLink>
           </td>
           <td><span class="cell-label">{{ t('games.fields.labels') }}: </span>{{ g.labels.join(', ') || '—' }}</td>
           <td><span class="cell-label">{{ t('games.fields.players') }}: </span>{{ fmt.players(g.min_players, g.max_players) }}</td>

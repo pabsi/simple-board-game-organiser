@@ -1,5 +1,6 @@
 import { request } from './client'
 import type {
+  AdminSettings,
   Game,
   GameInput,
   GameRatings,
@@ -33,6 +34,9 @@ export const api = {
   completeSetup: (members: MemberInput[]) =>
     request<{ completed: boolean; members: Member[] }>('POST', '/api/setup', { members }),
 
+  getAdminSettings: () => request<AdminSettings>('GET', '/api/admin/settings'),
+  saveAdminSettings: (settings: AdminSettings) => request<AdminSettings>('PUT', '/api/admin/settings', settings),
+
   listMembers: (archived?: boolean) => request<Member[]>('GET', `/api/members${queryString({ archived })}`),
   createMember: (input: MemberInput) => request<Member>('POST', '/api/members', input),
   updateMember: (id: number, patch: MemberPatch) => request<Member>('PATCH', `/api/members/${id}`, patch),
@@ -42,6 +46,7 @@ export const api = {
   createGame: (input: GameInput) => request<Game>('POST', '/api/games', input),
   updateGame: (id: number, input: GameInput) => request<Game>('PATCH', `/api/games/${id}`, input),
   deleteGame: (id: number) => request<void>('DELETE', `/api/games/${id}`),
+  fetchGameImage: (id: number) => request<{ image: string }>('POST', `/api/games/${id}/fetch-image`),
   listGameLabels: (q = '') => request<string[]>('GET', `/api/game-labels${queryString({ q })}`),
 
   listSessions: (query: SessionListQuery = {}) =>

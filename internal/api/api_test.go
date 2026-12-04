@@ -23,7 +23,7 @@ func TestHealthzReportsDatabaseFailure(t *testing.T) {
 	conn := dbtest.New(t)
 	conn.Close()
 
-	rec := do(t, NewHandler(conn, stubSPA), http.MethodGet, "/healthz", nil)
+	rec := do(t, NewHandler(conn, stubSPA, ""), http.MethodGet, "/healthz", nil)
 	expectError(t, rec, http.StatusServiceUnavailable, "db_unavailable")
 }
 

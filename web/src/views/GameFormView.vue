@@ -25,7 +25,8 @@ const form = reactive({
   est_minutes: '' as string | number,
   is_coop: false,
   portable: false,
-  bgg_link: '',
+  link: '',
+  image: '',
   notes: '',
 })
 
@@ -43,7 +44,8 @@ onMounted(async () => {
       est_minutes: g.est_minutes ?? '',
       is_coop: g.is_coop,
       portable: g.portable,
-      bgg_link: g.bgg_link ?? '',
+      link: g.link ?? '',
+      image: g.image ?? '',
       notes: g.notes ?? '',
     })
   } catch (err) {
@@ -61,7 +63,8 @@ function toInput(): GameInput | null {
     labels: form.labels,
     is_coop: form.is_coop,
     portable: form.portable,
-    bgg_link: form.bgg_link.trim() || null,
+    link: form.link.trim() || null,
+    image: form.image.trim() || null,
     notes: form.notes.trim() || null,
   }
   for (const f of NUMBER_FIELDS) {
@@ -153,15 +156,21 @@ function invalid(field: string) {
     </fieldset>
 
     <label>
-      {{ t('games.fields.bggLink') }}
+      {{ t('games.fields.link') }}
       <input
-        v-model="form.bgg_link"
+        v-model="form.link"
         type="url"
         maxlength="500"
-        placeholder="https://boardgamegeek.com/boardgame/…"
-        :aria-invalid="invalid('bgg_link')"
+        placeholder="https://boardgamegeek.com/boardgame/…, https://zacatrus.es/…"
+        :aria-invalid="invalid('link')"
       />
-      <small v-if="errors.bgg_link">{{ fieldMessage(errors.bgg_link) }}</small>
+      <small v-if="errors.link">{{ fieldMessage(errors.link) }}</small>
+    </label>
+
+    <label>
+      {{ t('games.fields.image') }}
+      <input v-model="form.image" type="url" maxlength="500" placeholder="https://…" :aria-invalid="invalid('image')" />
+      <small v-if="errors.image">{{ fieldMessage(errors.image) }}</small>
     </label>
 
     <label>
