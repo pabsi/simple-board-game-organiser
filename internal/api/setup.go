@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -11,12 +12,18 @@ import (
 
 const settingSetupCompleted = "setup_completed"
 
+// getSetting returns a setting's value, or "" if it has never been set.
+func getSetting(ctx context.Context, q *sqlc.Queries, key string) (string, error) {
+	v, err := q.GetSetting(ctx, key)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return v, err
+}
+
 // setupCompleted reports whether the setup wizard has finished (R1).
 func setupCompleted(r *http.Request, q *sqlc.Queries) (bool, error) {
-	v, err := q.GetSetting(r.Context(), settingSetupCompleted)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
+	v, err := getSetting(r.Context(), q, settingSetupCompleted)
 	return v == "true", err
 }
 

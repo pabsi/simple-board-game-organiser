@@ -4,7 +4,8 @@
   },
   "nav": {
     "language": "Language",
-    "players": "Players"
+    "players": "Players",
+    "admin": "Administration"
   },
   "common": {
     "add": "Add",
@@ -55,6 +56,21 @@
   "players": {
     "title": "Players"
   },
+  "admin": {
+    "title": "Administration",
+    "bggEnabled": "Use the BoardGameGeek API",
+    "bggApiKey": "BoardGameGeek API key",
+    "saved": "Settings saved.",
+    "fetchPictures": "Fetch games pictures",
+    "fetching": "Fetching pictures: {done} of {total}",
+    "fetchDone": "{ok} pictures fetched, {failed} failed.",
+    "fetchNothing": "Every active game with a BoardGameGeek link already has a picture.",
+    "flareSolverrUrl": "FlareSolverr URL",
+    "flareSolverrHelp": "Used to read BoardGameGeek pages when fetching pictures. Leave empty to use the server's FLARESOLVERR_URL.",
+    "bggSection": "BoardGameGeek Settings",
+    "zacatrusSection": "Zacatrus Settings",
+    "zacatrusNote": "Nothing to set up: Zacatrus has no API, so pictures are read from its product pages."
+  },
   "members": {
     "name": "Name",
     "color": "Colour",
@@ -85,7 +101,11 @@
     "game_has_sessions": "This game has been played, so it can be archived but not deleted.",
     "session_not_found": "That session no longer exists.",
     "rating_requires_play": "Players can only rate games they have played.",
-    "rating_not_found": "That rating no longer exists."
+    "rating_not_found": "That rating no longer exists.",
+    "image_fetch_unavailable": "A website asked for a Cloudflare check: set the FlareSolverr URL above (or the server's FLARESOLVERR_URL) to fetch its pictures.",
+    "image_fetch_failed": "Could not get the picture from the website.",
+    "game_has_no_link": "This game has no link.",
+    "unsupported_site": "Pictures can only be fetched from BoardGameGeek and Zacatrus links."
   },
   "fieldErrors": {
     "required": "This field is required.",
@@ -94,12 +114,13 @@
     "invalid": "This value is not valid.",
     "out_of_range": "This value is out of range.",
     "less_than_min": "Must be at least the minimum number of players.",
-    "invalid_bgg_link": "Must be an https://boardgamegeek.com/… link.",
     "in_future": "The date cannot be in the future.",
     "not_found": "It no longer exists.",
     "archived": "Archived items cannot be used here.",
     "too_many": "At most 10 labels.",
-    "not_player": "Winners must be players of this session."
+    "not_player": "Winners must be players of this session.",
+    "invalid_https_url": "Must be an https:// link.",
+    "invalid_http_url": "Must be an http:// or https:// link."
   },
   "notFound": {
     "heading": "Page not found",
@@ -141,7 +162,7 @@
     "archived": "Archived",
     "archive": "Archive",
     "restore": "Restore",
-    "viewOnBgg": "View on BoardGameGeek",
+    "viewOn": "View on {site}",
     "addedOn": "Added",
     "labelsHelp": "Type a label and press comma or Enter. Pick existing ones or type new ones.",
     "removeLabel": "Remove {label}",
@@ -158,14 +179,16 @@
       "estMinutes": "Play time",
       "isCoop": "Co-op",
       "portable": "Portable",
-      "bggLink": "BoardGameGeek link",
-      "notes": "Notes"
+      "link": "Website link",
+      "notes": "Notes",
+      "image": "Picture URL"
     },
     "lastPlayed": "Last played",
     "never": "Never",
     "plays": "once | {n} times",
     "logFirstSession": "Log your first session!",
-    "noSessions": "Not played yet."
+    "noSessions": "Not played yet.",
+    "coverOf": "Cover of {name}"
   },
   "format": {
     "playersRange": "{min}–{max}",

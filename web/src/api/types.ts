@@ -26,7 +26,10 @@ export interface Game {
   est_minutes: number | null
   is_coop: boolean
   portable: boolean
-  bgg_link: string | null
+  /** The game's page on any website (BoardGameGeek, a shop such as Zacatrus, …). */
+  link: string | null
+  /** Picture URL (https), usually from BoardGameGeek; shown from the remote site. */
+  image: string | null
   notes: string | null
   created_at: string
   archived_at: string | null
@@ -47,7 +50,8 @@ export interface GameInput {
   est_minutes?: number | null
   is_coop?: boolean
   portable?: boolean
-  bgg_link?: string | null
+  link?: string | null
+  image?: string | null
   notes?: string | null
   archived?: boolean
 }
@@ -81,6 +85,7 @@ export interface Session {
   id: number
   game_id: number
   game_name: string
+  game_image: string | null
   /** Calendar date YYYY-MM-DD (no time zone). */
   played_on: string
   duration_minutes: number
@@ -108,7 +113,7 @@ export interface Score {
   wins: number
   plays: number
   /** The game(s) this member has won most often; several on a tie, empty with no wins. */
-  top_games: { game_id: number; name: string }[]
+  top_games: { game_id: number; name: string; image: string | null }[]
 }
 
 export interface SessionListQuery {
@@ -152,6 +157,13 @@ export interface Stats {
     member_id: number
     name: string
     color: string | null
-    games: { game_id: number; name: string; stars: number }[]
+    games: { game_id: number; name: string; image: string | null; stars: number }[]
   }[]
+}
+
+export interface AdminSettings {
+  bgg_enabled: boolean
+  bgg_api_key: string
+  /** Overrides the server's FLARESOLVERR_URL when set. */
+  flaresolverr_url: string
 }

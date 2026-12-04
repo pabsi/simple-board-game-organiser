@@ -45,6 +45,17 @@ func TestLoadOverrides(t *testing.T) {
 	}
 }
 
+func TestLoadFlareSolverrURL(t *testing.T) {
+	t.Setenv("FLARESOLVERR_URL", "http://192.168.1.3:8191")
+	if cfg, err := Load(); err != nil || cfg.FlareSolverrURL != "http://192.168.1.3:8191" {
+		t.Fatalf("Load() = %q, %v", cfg.FlareSolverrURL, err)
+	}
+	t.Setenv("FLARESOLVERR_URL", "192.168.1.3:8191") // no scheme
+	if _, err := Load(); err == nil {
+		t.Fatal("Load() error = nil, want error for a URL without scheme")
+	}
+}
+
 func TestLoadInvalid(t *testing.T) {
 	tests := []struct{ name, port, level string }{
 		{"non-numeric port", "abc", "info"},

@@ -4,7 +4,7 @@ FROM sessions;
 
 -- name: ActiveMemberRatings :many
 -- Favourites are 4-5 star ratings, best first per member; ties go to the most recently rated.
-SELECT m.id AS member_id, m.name AS member_name, m.color, g.id AS game_id, g.name AS game_name, r.stars
+SELECT m.id AS member_id, m.name AS member_name, m.color, g.id AS game_id, g.name AS game_name, g.image AS game_image, r.stars
 FROM ratings r
 JOIN members m ON m.id = r.member_id
 JOIN games g ON g.id = r.game_id

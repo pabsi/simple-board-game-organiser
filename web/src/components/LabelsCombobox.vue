@@ -53,13 +53,14 @@ function commit() {
 
 function load() {
   const typed = text.value.trim().toLowerCase()
-  const chosen = model.value.map((l) => l.toLowerCase())
   clearTimeout(timer)
   timer = setTimeout(async () => {
     const mine = ++seq
     try {
       const found = await api.listGameLabels(typed)
       if (mine !== seq) return // a newer request is in flight
+      // Read now, not before the delay: the parent updates the model asynchronously after add().
+      const chosen = model.value.map((l) => l.toLowerCase())
       // Hide labels already chosen, and the exact one being typed.
       options.value = found.filter((o) => o.toLowerCase() !== typed && !chosen.includes(o.toLowerCase()))
       active.value = -1
@@ -73,6 +74,9 @@ function load() {
 function pick(option: string) {
   text.value = ''
   add([option])
+  options.value = options.value.filter((o) => o !== option) // at once, before the list reloads
+  active.value = -1
+  open.value = options.value.length > 0
   load()
 }
 

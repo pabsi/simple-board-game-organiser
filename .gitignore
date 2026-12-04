@@ -11,3 +11,6 @@ internal/web/dist/
 *.db-shm
 /data/
 /backups/
+
+# Local configuration (compose reads it)
+.env

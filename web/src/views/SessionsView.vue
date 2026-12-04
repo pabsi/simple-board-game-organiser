@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Game, type Member, type Session, type SessionListQuery } from '../api'
 import PlayerList from '../components/PlayerList.vue'
+import GameIcon from '../components/GameIcon.vue'
 import { parseDate } from '../dates'
 import { useErrorMessages } from '../errors'
 import { useGameFormat } from '../format'
@@ -114,7 +115,7 @@ onMounted(async () => {
       <tbody>
         <tr v-for="s in sessions" :key="s.id">
           <td>{{ d(parseDate(s.played_on), 'short') }}</td>
-          <td><RouterLink :to="`/games/${s.game_id}`">{{ s.game_name }}</RouterLink></td>
+          <td><RouterLink :to="`/games/${s.game_id}`"><GameIcon :src="s.game_image" />{{ s.game_name }}</RouterLink></td>
           <td><PlayerList :players="s.players" /></td>
           <td><span class="cell-label">{{ t('sessions.fields.duration') }}: </span>{{ fmt.duration(s.duration_minutes) }}</td>
           <td class="notes-cell">{{ s.notes ?? '' }}</td>

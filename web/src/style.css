@@ -798,7 +798,7 @@ button.small {
   gap: 0.5rem;
 }
 
-.app-toolbar :is(button, .players-link) {
+.app-toolbar :is(button, .toolbar-link) {
   width: auto;
   margin: 0;
   padding: 0.2rem;
@@ -810,28 +810,28 @@ button.small {
 }
 
 /* The toolbar items share one height and are square. */
-.app-toolbar :is(button, .players-link) {
+.app-toolbar :is(button, .toolbar-link) {
   height: 30px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.app-toolbar :is(.theme-toggle, .language-toggle, .players-link) {
+.app-toolbar :is(.theme-toggle, .language-toggle, .toolbar-link) {
   width: 30px;
 }
 
 /* Pico's focus ring only for keyboard focus, not after a mouse click. */
-.app-toolbar :is(button, .players-link):focus {
+.app-toolbar :is(button, .toolbar-link):focus {
   --pico-box-shadow: none;
 }
 
-.app-toolbar :is(button, .players-link):focus-visible {
+.app-toolbar :is(button, .toolbar-link):focus-visible {
   outline: 2px solid var(--pico-primary);
   outline-offset: 1px;
 }
 
-.app-toolbar .players-link[aria-current='page'] {
+.app-toolbar .toolbar-link[aria-current='page'] {
   border-color: var(--pico-primary);
 }
 
@@ -953,4 +953,75 @@ button.small {
   .games-table :is(th, td) {
     padding-inline: calc(var(--pico-spacing) / 2);
   }
+}
+
+/* Game pictures are remote (BoardGameGeek): a 16px icon before names, a cover on the game page. */
+.game-icon {
+  width: 16px;
+  height: 16px;
+  object-fit: cover;
+  vertical-align: middle;
+  margin-right: 0.35rem;
+  border-radius: 2px;
+}
+
+.game-cover {
+  display: block;
+  max-width: 256px;
+  max-height: 256px;
+  width: auto;
+  height: auto;
+  margin-bottom: var(--pico-spacing);
+  border-radius: var(--pico-border-radius);
+}
+
+/* Admin: progress of fetching game pictures, pinned to the bottom of the page. */
+.fetch-progress {
+  position: fixed;
+  inset: auto 0 0 0;
+  padding: 0.75rem 1rem 0;
+  background: var(--pico-background-color);
+  border-top: 1px solid var(--pico-muted-border-color);
+  z-index: 10;
+}
+
+@media (min-width: 768px) {
+  .half-width {
+    width: 50%;
+  }
+}
+
+/* Short-lived confirmation card (Admin page). */
+.notice {
+  margin-bottom: var(--pico-spacing);
+  padding: 0.75rem var(--pico-spacing);
+  background: color-mix(in srgb, var(--pico-primary) 15%, var(--pico-background-color));
+  border-left: 4px solid var(--pico-primary);
+  box-shadow: none;
+}
+
+.fade-leave-active {
+  transition: opacity 0.4s ease;
+}
+
+.fade-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-leave-active {
+    transition: none;
+  }
+}
+
+/* Admin: one bordered accordion per website. */
+.site-settings {
+  margin-bottom: 0.75rem;
+  padding: 0 var(--pico-spacing);
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: var(--pico-border-radius);
+}
+
+.site-settings > summary {
+  padding: 0.875rem 0;
 }

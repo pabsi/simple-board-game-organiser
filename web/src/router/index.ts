@@ -33,6 +33,7 @@ export const router = createRouter({
     },
     { path: '/scoreboards', name: 'scoreboards', component: () => import('../views/ScoreboardView.vue') },
     { path: '/players', name: 'players', component: () => import('../views/PlayersView.vue') },
+    { path: '/admin', name: 'admin', component: () => import('../views/AdminView.vue') },
     { path: '/settings', redirect: '/players' }, // old bookmarks
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFoundView.vue') },
   ],
