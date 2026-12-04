@@ -5,7 +5,7 @@
   "nav": {
     "language": "Idioma",
     "home": "Inicio",
-    "settings": "Ajustes",
+    "players": "Jugadores",
     "games": "Juegos",
     "sessions": "Partidas"
   },
@@ -37,7 +37,7 @@
     "mostPlayed": "Más jugados",
     "topRated": "Mejor valorados",
     "leastRecent": "Sin jugar desde hace tiempo",
-    "favorites": "Favoritos de la familia",
+    "favorites": "Favoritos de los jugadores",
     "noSessions": "Todavía no hay partidas registradas.",
     "noRatings": "Todavía no hay valoraciones.",
     "noRatingsYet": "todavía sin valoraciones",
@@ -47,16 +47,15 @@
   "setup": {
     "title": "¡Bienvenidos! Vamos a configurarlo",
     "step": "Paso {step} de {total}",
-    "membersHeading": "¿Quién forma la familia?",
-    "membersIntro": "Añade a todos los que juegan. Más tarde podrás añadir, renombrar o archivar miembros en Ajustes.",
-    "addMember": "Añadir otro miembro",
+    "membersHeading": "¿Quién juega?",
+    "membersIntro": "Añade a todos los que juegan. Más tarde podrás añadir, renombrar o archivar jugadores en la página Jugadores.",
+    "addMember": "Añadir otro jugador",
     "confirmHeading": "¿Todo listo?",
-    "confirmIntro": "Se crearán estos miembros:",
+    "confirmIntro": "Se crearán estos jugadores:",
     "finish": "Terminar"
   },
-  "settings": {
-    "title": "Ajustes",
-    "membersHeading": "Miembros de la familia"
+  "players": {
+    "title": "Jugadores"
   },
   "members": {
     "name": "Nombre",
@@ -67,8 +66,8 @@
     "archivedOn": "Archivado el {date}",
     "archive": "Archivar",
     "unarchive": "Restaurar",
-    "archiveHint": "Los miembros archivados conservan su historial de partidas y valoraciones, pero no pueden unirse a partidas nuevas.",
-    "addHeading": "Añadir un miembro",
+    "archiveHint": "Los jugadores archivados conservan su historial de partidas y valoraciones, pero no pueden unirse a partidas nuevas.",
+    "addHeading": "Añadir un jugador",
     "archived": "Archivado"
   },
   "errors": {
@@ -80,14 +79,14 @@
     "not_found": "No encontrado.",
     "setup_required": "Primero completa la configuración.",
     "setup_already_completed": "La configuración ya se ha completado.",
-    "member_not_found": "Ese miembro ya no existe.",
-    "member_name_taken": "Ya existe un miembro con ese nombre (puede estar archivado).",
-    "last_active_member": "Al menos un miembro debe seguir activo.",
+    "member_not_found": "Ese jugador ya no existe.",
+    "member_name_taken": "Ya existe un jugador con ese nombre (puede estar archivado).",
+    "last_active_member": "Al menos un jugador debe seguir activo.",
     "game_not_found": "Ese juego ya no existe.",
     "game_name_taken": "Ya existe un juego con ese nombre (puede estar archivado).",
     "game_has_sessions": "Este juego ya se ha jugado: se puede archivar, pero no eliminar.",
     "session_not_found": "Esa partida ya no existe.",
-    "rating_requires_play": "Los miembros solo pueden valorar juegos que han jugado.",
+    "rating_requires_play": "Los jugadores solo pueden valorar juegos que han jugado.",
     "rating_not_found": "Esa valoración ya no existe."
   },
   "fieldErrors": {
@@ -204,7 +203,7 @@
   },
   "ratings": {
     "title": "Valoración",
-    "member": "Miembro",
+    "member": "Jugador",
     "plays": "Veces jugado",
     "stars": "Estrellas",
     "clear": "Quitar",
@@ -213,7 +212,7 @@
     "average": "Media de {avg} sobre 5 con una valoración | Media de {avg} sobre 5 con {n} valoraciones",
     "count": "una valoración | {n} valoraciones",
     "ratingBy": "Valoración de {name}",
-    "playFirst": "Los miembros pueden valorar este juego después de jugarlo.",
+    "playFirst": "Los jugadores pueden valorar este juego después de jugarlo.",
     "keptHint": "Conservada de una partida eliminada; vuelve a jugar para cambiarla.",
     "notPlayedYet": "Todavía no han jugado, así que no pueden valorar: {names}."
   },

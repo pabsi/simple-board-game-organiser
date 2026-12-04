@@ -92,10 +92,9 @@ onMounted(load)
 </script>
 
 <template>
-  <h1>{{ t('settings.title') }}</h1>
+  <h1>{{ t('players.title') }}</h1>
 
   <section>
-    <h2>{{ t('settings.membersHeading') }}</h2>
     <p v-if="loading" aria-busy="true">{{ t('common.loading') }}</p>
     <p v-else-if="loadError" role="alert">{{ loadError }}</p>
     <template v-else>

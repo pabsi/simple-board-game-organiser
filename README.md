@@ -1,12 +1,12 @@
 # simple-board-game-organiser
 
-A small self-hosted web app for a family to keep track of its board games: what we own, when we played, for how long, who played, and how each of us rates each game.
+A small self-hosted web app for a group of players (family, friends, a club) to keep track of its board games: what we own, when we played, for how long, who played, and how each of us rates each game.
 
-> **Status:** v1 complete (M0–M7): setup wizard, family members, games catalogue, play sessions, ratings, stats dashboard and backups. See [PLAN.md](PLAN.md) for scope, design and milestones.
+> **Status:** v1 complete (M0–M7): setup wizard, players, games catalogue, play sessions, ratings, stats dashboard and backups. See [PLAN.md](PLAN.md) for scope, design and milestones.
 
 ## What it does (v1)
 
-- **Setup wizard** on first run to define the family members. There are no user accounts or logins.
+- **Setup wizard** on first run to add the first players. More players can be added later on the Players page. There are no user accounts or logins.
 - **Games catalogue** with player count, estimated duration, labels (for example deck building and roleplay; several per game, with autocomplete and filtering), co-op and travel-friendly flags, and a link to the game's BoardGameGeek page.
 - **Play sessions**: date, duration, who played, and notes.
 - **Ratings** of 1–5 stars, one per member per game. A member can only rate a game after playing it, and can change their rating later.

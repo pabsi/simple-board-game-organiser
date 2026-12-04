@@ -1,12 +1,12 @@
 # Simple Board Game Organiser — Plan
 
-A self-hosted web app for a family to keep a catalogue of board games, log play sessions, and rate games they have played.
+A self-hosted web app for a group of players to keep a catalogue of board games, log play sessions, and rate games they have played.
 
 ## 1. Scope
 
 ### In scope (v1)
 
-- One-time **setup wizard** to define family members.
+- One-time **setup wizard** to add the first players. The UI calls members "players"; the code and API keep the name `members`.
 - **Members**: add, rename, archive (no deletion, history is preserved).
 - **Games catalogue**: create, edit, archive; delete only if the game has no sessions.
 - **Play sessions**: date, duration, participating members, notes.
@@ -169,7 +169,7 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 - `/`: dashboard with stats overview and recent sessions.
 - `/games`, `/games/new`, `/games/:id`, `/games/:id/edit`: catalogue with filters (labels as a checkbox dropdown, portable, co-op, archived). The detail page shows ratings and a star widget per member, enabled only for members who have played (R5).
 - `/sessions`, `/sessions/new`, `/sessions/:id/edit`.
-- `/settings`: manage members.
+- `/players`: manage players (members). `/settings` redirects there.
 
 ### Labels autocomplete
 
