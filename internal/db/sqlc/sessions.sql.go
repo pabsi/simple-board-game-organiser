@@ -11,16 +11,17 @@ import (
 )
 
 const addSessionPlayer = `-- name: AddSessionPlayer :exec
-INSERT INTO session_players (session_id, member_id) VALUES (?, ?)
+INSERT INTO session_players (session_id, member_id, won) VALUES (?, ?, ?)
 `
 
 type AddSessionPlayerParams struct {
 	SessionID int64
 	MemberID  int64
+	Won       int64
 }
 
 func (q *Queries) AddSessionPlayer(ctx context.Context, arg AddSessionPlayerParams) error {
-	_, err := q.db.ExecContext(ctx, addSessionPlayer, arg.SessionID, arg.MemberID)
+	_, err := q.db.ExecContext(ctx, addSessionPlayer, arg.SessionID, arg.MemberID, arg.Won)
 	return err
 }
 
@@ -100,7 +101,7 @@ func (q *Queries) GetSession(ctx context.Context, id int64) (GetSessionRow, erro
 }
 
 const listAllSessionPlayers = `-- name: ListAllSessionPlayers :many
-SELECT sp.session_id, m.id, m.name, m.color, m.archived_at
+SELECT sp.session_id, sp.won, m.id, m.name, m.color, m.archived_at
 FROM session_players sp
 JOIN members m ON m.id = sp.member_id
 ORDER BY m.name
@@ -108,6 +109,7 @@ ORDER BY m.name
 
 type ListAllSessionPlayersRow struct {
 	SessionID  int64
+	Won        int64
 	ID         int64
 	Name       string
 	Color      sql.NullString
@@ -125,6 +127,7 @@ func (q *Queries) ListAllSessionPlayers(ctx context.Context) ([]ListAllSessionPl
 		var i ListAllSessionPlayersRow
 		if err := rows.Scan(
 			&i.SessionID,
+			&i.Won,
 			&i.ID,
 			&i.Name,
 			&i.Color,
@@ -144,7 +147,7 @@ func (q *Queries) ListAllSessionPlayers(ctx context.Context) ([]ListAllSessionPl
 }
 
 const listSessionPlayers = `-- name: ListSessionPlayers :many
-SELECT sp.session_id, m.id, m.name, m.color, m.archived_at
+SELECT sp.session_id, sp.won, m.id, m.name, m.color, m.archived_at
 FROM session_players sp
 JOIN members m ON m.id = sp.member_id
 WHERE sp.session_id = ?
@@ -153,6 +156,7 @@ ORDER BY m.name
 
 type ListSessionPlayersRow struct {
 	SessionID  int64
+	Won        int64
 	ID         int64
 	Name       string
 	Color      sql.NullString
@@ -170,6 +174,7 @@ func (q *Queries) ListSessionPlayers(ctx context.Context, sessionID int64) ([]Li
 		var i ListSessionPlayersRow
 		if err := rows.Scan(
 			&i.SessionID,
+			&i.Won,
 			&i.ID,
 			&i.Name,
 			&i.Color,
@@ -241,6 +246,57 @@ func (q *Queries) ListSessions(ctx context.Context, arg ListSessionsParams) ([]L
 			&i.Notes,
 			&i.CreatedAt,
 			&i.GameName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const scoreboard = `-- name: Scoreboard :many
+SELECT m.id, m.name, m.color, m.archived_at,
+       CAST(SUM(sp.won) AS INTEGER) AS wins, COUNT(*) AS plays
+FROM session_players sp
+JOIN members m ON m.id = sp.member_id
+WHERE EXISTS (SELECT 1 FROM session_players w WHERE w.session_id = sp.session_id AND w.won = 1)
+GROUP BY m.id
+ORDER BY wins DESC, CAST(SUM(sp.won) AS REAL) / COUNT(*) DESC, m.name
+`
+
+type ScoreboardRow struct {
+	ID         int64
+	Name       string
+	Color      sql.NullString
+	ArchivedAt sql.NullString
+	Wins       int64
+	Plays      int64
+}
+
+// R12: per member, sessions won and sessions played that have at least one
+// winner (sessions without a winner do not count). Best first.
+func (q *Queries) Scoreboard(ctx context.Context) ([]ScoreboardRow, error) {
+	rows, err := q.db.QueryContext(ctx, scoreboard)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ScoreboardRow{}
+	for rows.Next() {
+		var i ScoreboardRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Color,
+			&i.ArchivedAt,
+			&i.Wins,
+			&i.Plays,
 		); err != nil {
 			return nil, err
 		}

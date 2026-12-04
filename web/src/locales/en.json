@@ -7,7 +7,8 @@
     "home": "Home",
     "players": "Players",
     "games": "Games",
-    "sessions": "Sessions"
+    "sessions": "Sessions",
+    "scoreboards": "Scoreboards"
   },
   "languages": {
     "en": "English",
@@ -40,7 +41,7 @@
     "favorites": "Players' favourites",
     "noSessions": "No sessions logged yet.",
     "noRatings": "No ratings yet.",
-    "noRatingsYet": "no ratings yet",
+    "noFavorites": "No games rated 4 or 5 stars yet.",
     "recent": "Recent sessions",
     "playerCount": "1 player | {n} players",
     "allSessions": "All sessions"
@@ -101,7 +102,8 @@
     "in_future": "The date cannot be in the future.",
     "not_found": "It no longer exists.",
     "archived": "Archived items cannot be used here.",
-    "too_many": "At most 10 labels."
+    "too_many": "At most 10 labels.",
+    "not_player": "Winners must be players of this session."
   },
   "notFound": {
     "heading": "Page not found",
@@ -192,15 +194,29 @@
     "noGames": "There are no active games yet.",
     "deleteTitle": "Delete session?",
     "deleteMessage": "This session will be permanently deleted. Ratings are kept.",
+    "winner": "Winner",
+    "winnersHelp": "Optional. Tick several for a shared win, or none for co-op games and ties.",
+    "winnersPickPlayers": "Pick the players first.",
     "fields": {
       "game": "Game",
       "player": "Player",
       "players": "Players",
+      "winners": "Winners",
       "playedOn": "Date",
       "duration": "Duration",
       "durationMinutes": "Duration (minutes)",
       "notes": "Notes"
     }
+  },
+  "scoreboard": {
+    "title": "Scoreboards",
+    "rank": "Rank",
+    "player": "Player",
+    "wins": "Wins",
+    "plays": "Plays",
+    "winRate": "Win rate",
+    "empty": "No winners recorded yet. Tick the winners when you log a session.",
+    "hint": "Plays count only sessions with a winner."
   },
   "ratings": {
     "title": "Rating",

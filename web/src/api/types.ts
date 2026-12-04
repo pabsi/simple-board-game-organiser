@@ -75,6 +75,8 @@ export interface Player {
   name: string
   color: string | null
   archived: boolean
+  /** One of the session's winners (R12). */
+  won: boolean
 }
 
 export interface Session {
@@ -95,6 +97,18 @@ export interface SessionInput {
   duration_minutes?: number
   notes?: string | null
   member_ids?: number[]
+  /** Must be a subset of member_ids; empty for no winner (R12). */
+  winner_ids?: number[]
+}
+
+/** A scoreboard entry: plays count only sessions that have a winner (R12). */
+export interface Score {
+  id: number
+  name: string
+  color: string | null
+  archived: boolean
+  wins: number
+  plays: number
 }
 
 export interface SessionListQuery {

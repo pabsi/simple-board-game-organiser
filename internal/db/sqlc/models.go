@@ -51,6 +51,7 @@ type Session struct {
 type SessionPlayer struct {
 	SessionID int64
 	MemberID  int64
+	Won       int64
 }
 
 type Setting struct {
