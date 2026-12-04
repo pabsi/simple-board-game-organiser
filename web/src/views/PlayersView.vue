@@ -106,7 +106,7 @@ onMounted(load)
     <template v-else>
       <button type="button" @click="openAdd">{{ t('members.addHeading') }}</button>
       <p v-if="actionError" role="alert">{{ actionError }}</p>
-      <table class="responsive">
+      <table class="responsive compact">
         <thead>
           <tr>
             <th scope="col">{{ t('members.name') }}</th>
@@ -154,18 +154,18 @@ onMounted(load)
             </td>
             <td>
               <div v-if="editingId !== m.id" class="actions">
-                <button type="button" class="secondary outline" @click="startEdit(m)">{{ t('common.rename') }}</button>
+                <button type="button" class="secondary outline small" @click="startEdit(m)">{{ t('common.rename') }}</button>
                 <button
                   v-if="!m.archived_at"
                   type="button"
-                  class="secondary outline"
+                  class="secondary outline small"
                   :disabled="activeCount <= 1"
                   :title="activeCount <= 1 ? t('errors.last_active_member') : undefined"
                   @click="patch(m, { archived: true })"
                 >
                   {{ t('members.archive') }}
                 </button>
-                <button v-else type="button" class="secondary outline" @click="patch(m, { archived: false })">
+                <button v-else type="button" class="secondary outline small" @click="patch(m, { archived: false })">
                   {{ t('members.unarchive') }}
                 </button>
               </div>
