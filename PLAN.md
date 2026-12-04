@@ -162,7 +162,7 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 | PUT | `/api/games/{id}/ratings/{memberId}` | Upsert rating with `{"stars": 1–5}` (R6). Returns `409 rating_requires_play` unless the member played the game (R5); archived members who played may rate. Returns the game's ratings. |
 | DELETE | `/api/games/{id}/ratings/{memberId}` | Remove a rating (also allowed for ratings kept under R7). Returns the game's ratings. |
 | GET | `/api/scoreboard` | Members who played a session with a winner: `wins`, `plays`, ranked (R12) |
-| GET | `/api/stats` | Dashboard stats (section 1). Totals (sessions and minutes) include archived games. The game lists cover active games only, top 5 each: `most_played`, `top_rated` (average, then number of ratings), `least_recently_played` (never-played first). Also `member_favorites`: each active member's top 3 favourites (rated 4–5 stars). |
+| GET | `/api/stats` | Dashboard stats (section 1). Totals (sessions and minutes) include archived games. The game lists cover active games only, top 5 each: `most_played`, `top_rated` (average, then number of ratings), `least_recently_played` (never-played first). Also `member_favorites`: each active member's top 3 favourites (rated 4–5 stars); members without any are left out. |
 
 ## 7. Frontend
 

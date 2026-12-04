@@ -102,18 +102,16 @@ onMounted(async () => {
 
           <article>
             <header><strong>{{ t('home.favorites') }}</strong></header>
-            <ul class="favorites">
+            <ul v-if="stats.member_favorites.length" class="favorites">
               <li v-for="m in stats.member_favorites" :key="m.member_id">
                 <ColorDot :color="m.color" /><strong>{{ m.name }}</strong>:
-                <template v-if="m.games.length">
-                  <template v-for="(g, i) in m.games" :key="g.game_id">
-                    <RouterLink :to="`/games/${g.game_id}`">{{ g.name }}</RouterLink>
-                    <span class="muted"> ({{ g.stars }}★)</span><template v-if="i < m.games.length - 1">, </template>
-                  </template>
+                <template v-for="(g, i) in m.games" :key="g.game_id">
+                  <RouterLink :to="`/games/${g.game_id}`">{{ g.name }}</RouterLink>
+                  <span class="muted"> ({{ g.stars }}★)</span><template v-if="i < m.games.length - 1">, </template>
                 </template>
-                <span v-else class="muted">{{ t('home.noRatingsYet') }}</span>
               </li>
             </ul>
+            <p v-else class="muted">{{ t('home.noFavorites') }}</p>
           </article>
         </div>
       </template>

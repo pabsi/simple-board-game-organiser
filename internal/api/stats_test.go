@@ -91,9 +91,8 @@ func TestStatsLimits(t *testing.T) {
 	if len(st.MostPlayed) != 5 || len(st.TopRated) != 5 || len(st.LeastRecentlyPlayed) != 5 {
 		t.Errorf("list lengths = %d, %d, %d; want 5 each", len(st.MostPlayed), len(st.TopRated), len(st.LeastRecentlyPlayed))
 	}
-	for _, m := range st.MemberFavorites {
-		if m.Name == "Ana" && len(m.Games) != 3 {
-			t.Errorf("Ana's favourites = %d, want 3", len(m.Games))
-		}
+	// Luis has no favourites, so only Ana is listed.
+	if len(st.MemberFavorites) != 1 || st.MemberFavorites[0].Name != "Ana" || len(st.MemberFavorites[0].Games) != 3 {
+		t.Errorf("favourites = %+v, want only Ana with 3 games", st.MemberFavorites)
 	}
 }

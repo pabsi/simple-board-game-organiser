@@ -41,7 +41,7 @@
     "favorites": "Favoritos de los jugadores",
     "noSessions": "Todavía no hay partidas registradas.",
     "noRatings": "Todavía no hay valoraciones.",
-    "noRatingsYet": "todavía sin valoraciones",
+    "noFavorites": "Aún no hay juegos valorados con 4 o 5 estrellas.",
     "recent": "Partidas recientes",
     "playerCount": "1 jugador | {n} jugadores",
     "allSessions": "Todas las partidas"

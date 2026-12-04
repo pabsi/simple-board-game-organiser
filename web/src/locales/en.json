@@ -41,7 +41,7 @@
     "favorites": "Players' favourites",
     "noSessions": "No sessions logged yet.",
     "noRatings": "No ratings yet.",
-    "noRatingsYet": "no ratings yet",
+    "noFavorites": "No games rated 4 or 5 stars yet.",
     "recent": "Recent sessions",
     "playerCount": "1 player | {n} players",
     "allSessions": "All sessions"

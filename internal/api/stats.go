@@ -121,7 +121,7 @@ func (s *server) getStats(w http.ResponseWriter, r *http.Request) {
 		}
 		fav := favorites[m.ID]
 		if fav == nil {
-			fav = []favoriteJSON{}
+			continue // only members with at least one favourite are listed
 		}
 		out.MemberFavorites = append(out.MemberFavorites, memberFavoritesJSON{MemberID: m.ID, Name: m.Name, Color: stringPtr(m.Color), Games: fav})
 	}
