@@ -19,7 +19,7 @@ const errors = ref<Record<string, string>>({})
 
 const form = reactive({
   name: '',
-  labels: '',
+  labels: [] as string[],
   min_players: '' as string | number,
   max_players: '' as string | number,
   est_minutes: '' as string | number,
@@ -38,7 +38,7 @@ onMounted(async () => {
     const g = await api.getGame(gameId.value)
     Object.assign(form, {
       name: g.name,
-      labels: g.labels.join(', '),
+      labels: g.labels,
       min_players: g.min_players ?? '',
       max_players: g.max_players ?? '',
       est_minutes: g.est_minutes ?? '',
@@ -60,7 +60,7 @@ function toInput(): GameInput | null {
   const fieldErrors: Record<string, string> = {}
   const input: GameInput = {
     name: form.name.trim(),
-    labels: form.labels.split(',').map((l) => l.trim()).filter(Boolean),
+    labels: form.labels,
     is_coop: form.is_coop,
     portable: form.portable,
     bgg_link: form.bgg_link.trim() || null,
