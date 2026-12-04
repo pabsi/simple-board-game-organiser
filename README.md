@@ -61,7 +61,8 @@ Requires Go 1.26+, Node.js 22.12+ (Vite 8) and GNU Make.
 
 ```sh
 make web-install   # install frontend dependencies
-make dev           # Go API on :8080 + Vite dev server on :5173 (open :5173)
+make dev           # copy the Docker app's data, then Go API on :8081 + Vite on :5173 (open :5173)
+make dev-db        # only refresh data/dev.db from the Docker app
 make test          # go vet + go test (against in-memory SQLite)
 make generate      # regenerate Go code from internal/db/queries/*.sql (sqlc, via Docker)
 make build         # single binary in bin/server, with the frontend embedded
@@ -70,6 +71,6 @@ make help          # list all targets
 
 The frontend is built into `internal/web/dist` and embedded in the Go binary. That directory is not committed. `make test` and `make dev` create a placeholder there if it is missing, so Go compiles without a Node build. Plain `go test ./...` on a fresh clone fails until you run `make web-stub` or `make web-build`.
 
-Configuration is read from environment variables: `PORT` (default `8080`), `DB_PATH` (default `/data/app.db`) and `LOG_LEVEL` (`debug`, `info`, `warn` or `error`; default `info`). `make dev` and `make run` use `data/dev.db`, which is not committed.
+Configuration is read from environment variables: `PORT` (default `8080`), `DB_PATH` (default `/data/app.db`) and `LOG_LEVEL` (`debug`, `info`, `warn` or `error`; default `info`). `make dev` and `make run` use `data/dev.db`, which is not committed. If the Docker app is running, `make dev` first replaces `data/dev.db` with a copy of its database (made with the `backup` command), so you develop against real data without touching it. Changes made in dev are lost on the next `make dev`.
 
 The database schema lives in `internal/db/migrations` as [goose](https://github.com/pressly/goose) migrations. They are embedded in the binary and applied automatically at startup. After changing a migration or a query, run `make generate` and commit the generated code in `internal/db/sqlc`.

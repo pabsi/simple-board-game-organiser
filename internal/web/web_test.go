@@ -11,7 +11,7 @@ func TestSPAHandler(t *testing.T) {
 	fsys := fstest.MapFS{
 		"index.html":           {Data: []byte("<html>index</html>")},
 		"assets/app-abc123.js": {Data: []byte("console.log(1)")},
-		"favicon.svg":          {Data: []byte("<svg/>")},
+		"favicon.ico":          {Data: []byte("<img/>")},
 	}
 	h := SPAHandler(fsys)
 
@@ -25,7 +25,7 @@ func TestSPAHandler(t *testing.T) {
 		{"root serves index", "/", 200, "<html>index</html>", "no-cache"},
 		{"client route falls back to index", "/games/42", 200, "<html>index</html>", "no-cache"},
 		{"hashed asset is immutable", "/assets/app-abc123.js", 200, "console.log(1)", "public, max-age=31536000, immutable"},
-		{"other static file", "/favicon.svg", 200, "<svg/>", ""},
+		{"other static file", "/favicon.ico", 200, "<img/>", ""},
 		{"missing file with extension is 404", "/assets/missing.js", 404, "", ""},
 	}
 	for _, tt := range tests {

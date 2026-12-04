@@ -42,6 +42,7 @@
     "noRatings": "Todavía no hay valoraciones.",
     "noRatingsYet": "todavía sin valoraciones",
     "recent": "Partidas recientes",
+    "playerCount": "1 jugador | {n} jugadores",
     "allSessions": "Todas las partidas"
   },
   "setup": {

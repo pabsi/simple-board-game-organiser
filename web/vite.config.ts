@@ -4,7 +4,8 @@ import { defineConfig } from 'vite'
 
 // Explicit loopback IPs: "localhost" may resolve differently in Node (via
 // /etc/hosts) than in browsers, which always map it to 127.0.0.1 / ::1.
-const backend = 'http://127.0.0.1:8080'
+// 8081 is DEV_PORT in the Makefile.
+const backend = 'http://127.0.0.1:8081'
 
 export default defineConfig({
   // <search> is HTML (https://html.spec.whatwg.org/#the-search-element) but not yet in Vue's tag list.

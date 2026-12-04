@@ -230,7 +230,7 @@ README.md
 
 ### Development workflow
 
-- `make dev` runs the Go server on `:8080` and the Vite dev server on `:5173`, which proxies `/api` to `:8080`.
+- `make dev` copies the Docker app's database into `data/dev.db` (when the app is running), then runs the Go server on `:8081` and the Vite dev server on `:5173`, which proxies `/api` to `:8081`. Port 8081 lets it run next to the Docker app on `:8080`.
 - `make generate` runs `sqlc generate`.
 - `make test` runs `go test ./...` against an in-memory SQLite database.
 - `make docker` runs `docker compose build && docker compose up -d`.

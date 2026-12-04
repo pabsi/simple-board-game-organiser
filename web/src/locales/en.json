@@ -42,6 +42,7 @@
     "noRatings": "No ratings yet.",
     "noRatingsYet": "no ratings yet",
     "recent": "Recent sessions",
+    "playerCount": "1 player | {n} players",
     "allSessions": "All sessions"
   },
   "setup": {
