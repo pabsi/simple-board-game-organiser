@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { api, type Score } from '../api'
 import ColorDot from '../components/ColorDot.vue'
 import { useErrorMessages } from '../errors'
+import { rankScores } from '../scoreboard'
 
 const { t, locale } = useI18n()
 const { errorMessage } = useErrorMessages()
@@ -12,14 +13,7 @@ const scores = ref<Score[]>([])
 const loading = ref(true)
 const error = ref('')
 
-/** Ties (same wins and win rate) share a rank: 1, 2, 2, 4. The API sorts best first. */
-const ranked = computed(() =>
-  scores.value.map((s, i, all) => {
-    let rank = i + 1
-    while (rank > 1 && all[rank - 2]!.wins === s.wins && all[rank - 2]!.wins * s.plays === s.wins * all[rank - 2]!.plays) rank--
-    return { ...s, rank }
-  }),
-)
+const ranked = computed(() => rankScores(scores.value))
 const percent = computed(() => new Intl.NumberFormat(locale.value, { style: 'percent', maximumFractionDigits: 0 }))
 
 onMounted(async () => {

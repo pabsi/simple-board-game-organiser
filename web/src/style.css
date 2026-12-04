@@ -42,7 +42,7 @@
   padding: 0;
 }
 
-.app-nav .nav-links [role='button'] {
+.app-nav .nav-links :is([role='button'], button) {
   margin: 0;
 }
 
@@ -50,13 +50,6 @@
   display: block;
   width: 4rem;
   height: auto;
-}
-
-/* Pico primary buttons all look alike; the current section uses the pressed shade. */
-.app-nav [role='button'].current {
-  --pico-background-color: var(--pico-primary-hover-background);
-  --pico-border-color: var(--pico-primary-hover-border);
-  font-weight: bold;
 }
 
 .app-main {
@@ -104,7 +97,7 @@
     margin-top: calc(var(--pico-spacing) * 2);
   }
 
-  .app-nav [role='button'] {
+  .app-nav :is([role='button'], button) {
     width: 100%;
   }
 
@@ -346,9 +339,44 @@ td.tags {
   }
 }
 
-/* Pico's red 450 from its palette (pico.colors.css), which is not loaded: 75 KB for one colour. */
+/* Colours from Pico's palette (pico.colors.css), which is not loaded: 75 KB for a few colours. */
 :root {
   --pico-color-red-450: #ee402e;
+  --pico-color-green-500: #398712;
+  --pico-color-sand-200: #ccc6b4;
+}
+
+/* Home page pickers. Green takes Pico's white button text (4.5:1); sand needs dark text
+ * in both themes (Pico's light-theme text colour, 6.5:1). */
+button.random-game {
+  --pico-background-color: var(--pico-color-green-500);
+  --pico-border-color: var(--pico-color-green-500);
+}
+
+button.random-game:is(:hover, :active, :focus) {
+  --pico-background-color: color-mix(in srgb, var(--pico-color-green-500) 85%, black);
+  --pico-border-color: color-mix(in srgb, var(--pico-color-green-500) 85%, black);
+}
+
+button.dust,
+button.dust:is(:hover, :active, :focus) {
+  --pico-color: #373c44;
+  --pico-background-color: var(--pico-color-sand-200);
+  --pico-border-color: var(--pico-color-sand-200);
+}
+
+button.dust:is(:hover, :active, :focus) {
+  --pico-background-color: color-mix(in srgb, var(--pico-color-sand-200) 85%, black);
+  --pico-border-color: color-mix(in srgb, var(--pico-color-sand-200) 85%, black);
+}
+
+
+.pick-dialog article {
+  width: min(28rem, 100%);
+}
+
+.pick-dialog h2 {
+  margin-bottom: var(--pico-spacing);
 }
 
 /* Delete buttons. */
@@ -640,6 +668,24 @@ button.small {
   margin: 0;
 }
 
+/* Games and sessions tiles open their pages: plain text, a slightly tinted card on hover. */
+.stat-link,
+.stat-link:is(:hover, :focus) {
+  /* Pico colours links through --pico-color, which its <p> rules also read. */
+  --pico-color: inherit;
+  color: inherit;
+  text-decoration: none;
+}
+
+.stat-link article {
+  height: 100%;
+  transition: background-color var(--pico-transition);
+}
+
+.stat-link:hover article {
+  background-color: color-mix(in srgb, var(--pico-card-background-color) 92%, var(--pico-primary));
+}
+
 .stat-value {
   font-size: 2rem;
   font-weight: bold;
@@ -665,15 +711,20 @@ button.small {
 }
 
 /* Home: recent sessions move to a right-hand column on wide screens. */
-.home-recent table {
+.home-side :is(.home-winners, .home-recent) table {
   font-size: 0.9rem;
 }
 
-.home-recent td {
+.home-side :is(.home-winners, .home-recent) :is(th, td) {
   padding-inline: 0.5rem;
 }
 
 .home-recent td:not(:nth-child(2)) {
+  white-space: nowrap;
+}
+
+.home-winners :is(th, td):first-child {
+  width: 1%;
   white-space: nowrap;
 }
 
@@ -682,7 +733,7 @@ button.small {
     max-width: 2400px;
   }
 
-  .home:has(> .home-recent) {
+  .home:has(> .home-side) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(26rem, 40%);
     gap: calc(var(--pico-spacing) * 2);
@@ -704,11 +755,11 @@ button.small {
 }
 
 @media (max-width: 576px) {
-  .home-recent table {
+  .home-side :is(.home-winners, .home-recent) table {
     font-size: 0.8rem;
   }
 
-  .home-recent td {
+  .home-side :is(.home-winners, .home-recent) :is(th, td) {
     padding-inline: 0.3rem;
   }
 }
@@ -747,7 +798,7 @@ button.small {
   gap: 0.5rem;
 }
 
-.app-toolbar button {
+.app-toolbar :is(button, .players-link) {
   width: auto;
   margin: 0;
   padding: 0.2rem;
@@ -758,26 +809,30 @@ button.small {
   color: var(--pico-contrast);
 }
 
-/* Both buttons share one height and are square. */
-.app-toolbar button {
+/* The toolbar items share one height and are square. */
+.app-toolbar :is(button, .players-link) {
   height: 30px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.app-toolbar :is(.theme-toggle, .language-toggle) {
+.app-toolbar :is(.theme-toggle, .language-toggle, .players-link) {
   width: 30px;
 }
 
 /* Pico's focus ring only for keyboard focus, not after a mouse click. */
-.app-toolbar button:focus {
+.app-toolbar :is(button, .players-link):focus {
   --pico-box-shadow: none;
 }
 
-.app-toolbar button:focus-visible {
+.app-toolbar :is(button, .players-link):focus-visible {
   outline: 2px solid var(--pico-primary);
   outline-offset: 1px;
+}
+
+.app-toolbar .players-link[aria-current='page'] {
+  border-color: var(--pico-primary);
 }
 
 .app-toolbar svg {

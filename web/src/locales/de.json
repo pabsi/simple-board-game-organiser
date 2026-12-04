@@ -4,10 +4,7 @@
   },
   "nav": {
     "language": "Sprache",
-    "players": "Spieler",
-    "games": "Spiele",
-    "sessions": "Partien",
-    "scoreboards": "Bestenlisten"
+    "players": "Spieler"
   },
   "common": {
     "add": "Hinzufügen",
@@ -39,8 +36,11 @@
     "noRatings": "Noch keine Bewertungen.",
     "noFavorites": "Noch keine Spiele mit 4 oder 5 Sternen bewertet.",
     "recent": "Letzte Partien",
+    "topWinners": "Top 3 der Gewinner",
+    "fullScoreboard": "Vollständige Bestenliste",
     "playerCount": "1 Spieler | {n} Spieler",
-    "allSessions": "Alle Partien"
+    "randomGame": "Zufallsspiel!",
+    "cleanDust": "Staub wischen!"
   },
   "setup": {
     "title": "Willkommen! Richten wir alles ein",

@@ -2,14 +2,11 @@
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import AppToolbar from './components/AppToolbar.vue'
+import GamePicker from './components/GamePicker.vue'
 
 const { t } = useI18n()
 const route = useRoute()
 
-/** Section links stay highlighted on their sub-pages (e.g. /games/42). */
-function inSection(path: string) {
-  return route.path === path || route.path.startsWith(`${path}/`)
-}
 </script>
 
 <template>
@@ -26,16 +23,8 @@ function inSection(path: string) {
           </li>
         </ul>
         <ul class="nav-links">
-          <li v-for="link in [
-            { to: '/games', label: 'nav.games' },
-            { to: '/sessions', label: 'nav.sessions' },
-            { to: '/scoreboards', label: 'nav.scoreboards' },
-            { to: '/players', label: 'nav.players' },
-          ]" :key="link.to">
-            <RouterLink :to="link.to" role="button" :class="{ current: inSection(link.to) }" :aria-current="inSection(link.to) ? 'page' : undefined">
-              {{ t(link.label) }}
-            </RouterLink>
-          </li>
+          <!-- Games, Sessions and Scoreboards are reached from the home page; Players from the toolbar. -->
+          <GamePicker />
         </ul>
       </nav>
     </aside>

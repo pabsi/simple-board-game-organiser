@@ -4,10 +4,7 @@
   },
   "nav": {
     "language": "Langue",
-    "players": "Joueurs",
-    "games": "Jeux",
-    "sessions": "Parties",
-    "scoreboards": "Classements"
+    "players": "Joueurs"
   },
   "common": {
     "add": "Ajouter",
@@ -39,8 +36,11 @@
     "noRatings": "Aucune note pour l'instant.",
     "noFavorites": "Aucun jeu noté 4 ou 5 étoiles pour l'instant.",
     "recent": "Parties récentes",
+    "topWinners": "Top 3 des gagnants",
+    "fullScoreboard": "Classement complet",
     "playerCount": "1 joueur | {n} joueurs",
-    "allSessions": "Toutes les parties"
+    "randomGame": "Jeu au hasard !",
+    "cleanDust": "Dépoussière !"
   },
   "setup": {
     "title": "Bienvenue ! Configurons tout ça",

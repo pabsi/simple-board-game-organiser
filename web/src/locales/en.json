@@ -4,10 +4,7 @@
   },
   "nav": {
     "language": "Language",
-    "players": "Players",
-    "games": "Games",
-    "sessions": "Sessions",
-    "scoreboards": "Scoreboards"
+    "players": "Players"
   },
   "common": {
     "add": "Add",
@@ -39,8 +36,11 @@
     "noRatings": "No ratings yet.",
     "noFavorites": "No games rated 4 or 5 stars yet.",
     "recent": "Recent sessions",
+    "topWinners": "Top 3 winners",
+    "fullScoreboard": "Full scoreboard",
     "playerCount": "1 player | {n} players",
-    "allSessions": "All sessions"
+    "randomGame": "Random game!",
+    "cleanDust": "Clean the dust!"
   },
   "setup": {
     "title": "Welcome! Let's set things up",
