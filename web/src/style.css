@@ -411,10 +411,50 @@ dl.details dd {
   background: var(--pico-primary-focus);
 }
 
-.combobox + small {
+.labels-input + small {
   display: block;
   margin: 0.25rem 0 var(--pico-spacing);
   color: var(--pico-muted-color);
+}
+
+.label-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+
+.label-chips li {
+  list-style: none;
+  margin: 0;
+}
+
+/* Light grey in the light theme, dark grey in the dark one. */
+.label-chips mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.15em 0.35em 0.15em 0.6em;
+  border-radius: 1em;
+  background: var(--pico-muted-border-color);
+  color: var(--pico-color);
+}
+
+.label-chips button {
+  width: auto;
+  margin: 0;
+  padding: 0 0.3em;
+  border: 0;
+  border-radius: 1em;
+  background: none;
+  color: var(--pico-muted-color);
+  font-size: 1.1em;
+  line-height: 1;
+}
+
+.label-chips button:hover {
+  color: var(--pico-color);
 }
 
 /* Help text under a switch, indented to line up with the switch's label text. */
