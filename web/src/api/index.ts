@@ -16,10 +16,12 @@ import type {
 export { ApiError } from './client'
 export * from './types'
 
-function queryString(params: Record<string, string | number | boolean | undefined>): string {
+function queryString(params: Record<string, string | number | boolean | string[] | undefined>): string {
   const qs = new URLSearchParams()
   for (const [k, v] of Object.entries(params)) {
-    if (v !== undefined && v !== '') qs.set(k, String(v))
+    for (const item of Array.isArray(v) ? v : [v]) {
+      if (item !== undefined && item !== '') qs.append(k, String(item))
+    }
   }
   const s = qs.toString()
   return s ? `?${s}` : ''
@@ -39,7 +41,7 @@ export const api = {
   createGame: (input: GameInput) => request<Game>('POST', '/api/games', input),
   updateGame: (id: number, input: GameInput) => request<Game>('PATCH', `/api/games/${id}`, input),
   deleteGame: (id: number) => request<void>('DELETE', `/api/games/${id}`),
-  listGameTypes: (q = '') => request<string[]>('GET', `/api/game-types${queryString({ q })}`),
+  listGameLabels: (q = '') => request<string[]>('GET', `/api/game-labels${queryString({ q })}`),
 
   listSessions: (query: SessionListQuery = {}) =>
     request<Session[]>('GET', `/api/sessions${queryString({ ...query })}`),

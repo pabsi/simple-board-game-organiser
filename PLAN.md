@@ -80,7 +80,7 @@ CREATE TABLE members (
 CREATE TABLE games (
   id          INTEGER PRIMARY KEY,
   name        TEXT NOT NULL UNIQUE COLLATE NOCASE,
-  type        TEXT COLLATE NOCASE,        -- free text, e.g. 'Deck building'; autocompleted
+  labels      TEXT COLLATE NOCASE,        -- comma-separated, e.g. 'Deck building, Co-op'; autocompleted
   min_players INTEGER CHECK (min_players >= 1),
   max_players INTEGER CHECK (max_players >= min_players),
   est_minutes INTEGER CHECK (est_minutes > 0),
@@ -117,7 +117,7 @@ CREATE TABLE ratings (
 );
 ```
 
-Indexes: `sessions(game_id, played_on)`, `session_players(member_id)`, `games(type)`.
+Indexes: `sessions(game_id, played_on)`, `session_players(member_id)`.
 
 ## 5. Business rules
 
@@ -130,7 +130,7 @@ Indexes: `sessions(game_id, played_on)`, `session_players(member_id)`, `games(ty
 | R5 | A member may rate a game only if they appear in ≥ 1 session of that game (`409 rating_requires_play`). A SQLite `CHECK` cannot contain a subquery (https://www.sqlite.org/lang_createtable.html), so this rule is checked in the API, with a `BEFORE INSERT`/`BEFORE UPDATE` trigger on `ratings` as backstop. | API + trigger |
 | R6 | One rating per (member, game); rating again overwrites (upsert). | PK |
 | R7 | If deleting a session removes a member's only play of a game, their existing rating is kept and still counts. It is read-only until they play the game again, and it can still be removed. | API + DB |
-| R8 | `type` is optional free text, trimmed. Suggestions come from existing distinct values (case-insensitive prefix/substring match). When the input matches an existing value case-insensitively, the existing spelling on another game is reused, so `deck building` does not create a duplicate of `Deck building`. A game can still change the case of a type that no other game uses. | API |
+| R8 | `labels` is an optional list of free-text labels, at most 10 per game and 40 characters each. Labels are trimmed, a comma inside one splits it in two, and case-insensitive duplicates are dropped. Suggestions come from existing distinct labels (case-insensitive substring match). When a label matches an existing one case-insensitively, the existing spelling on another game is reused, so `deck building` does not create a duplicate of `Deck building`. A game can still change the case of a label that no other game uses. | API |
 | R9 | `bgg_link` is optional. If present it must be an `https` URL whose host is `boardgamegeek.com` or `www.boardgamegeek.com`. | API |
 | R10 | `min_players ≤ max_players`, positive durations, stars 1–5. | CHECK + API |
 | R11 | Timestamps are stored in UTC (RFC 3339) and shown in browser local time. `played_on` is a plain date. | API + UI |
@@ -147,12 +147,12 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 | GET | `/api/members?archived=` | List members by name: all by default, `true` for archived only, `false` for active only |
 | POST | `/api/members` | Add member |
 | PATCH | `/api/members/{id}` | `name`, `color` (`null` clears it) and `archived` (true/false); fields left out are unchanged |
-| GET | `/api/games?archived=&type=&portable=&coop=&q=&sort=&order=` | List/filter games. `archived`: active only by default, `true` for archived only, `all` for both. `sort`: `name` (default, Unicode collation), `created`, `year`, `duration`, `players` (max), `plays`, `last_played` or `rating` (average). `order`: `asc` (default) or `desc`. Unset values sort last; ties are broken by name. Each game includes `session_count`, `last_played_on`, `avg_rating` and `rating_count`. |
+| GET | `/api/games?archived=&label=&portable=&coop=&q=&sort=&order=` | List/filter games. `label` can be repeated; games must have all the given labels. `archived`: active only by default, `true` for archived only, `all` for both. `sort`: `name` (default, Unicode collation), `created`, `year`, `duration`, `players` (max), `plays`, `last_played` or `rating` (average). `order`: `asc` (default) or `desc`. Unset values sort last; ties are broken by name. Each game includes `session_count`, `last_played_on`, `avg_rating` and `rating_count`. |
 | POST | `/api/games` | Create game |
 | GET | `/api/games/{id}` | Game detail (+ ratings, session summary) |
 | PATCH | `/api/games/{id}` | Edit / archive |
 | DELETE | `/api/games/{id}` | Delete if no sessions (R3; otherwise `409 game_has_sessions`). Leftover ratings (R7) are deleted with the game. |
-| GET | `/api/game-types?q=` | Distinct types for autocomplete |
+| GET | `/api/game-labels?q=` | Distinct labels for autocomplete |
 | GET | `/api/sessions?game_id=&member_id=&from=&to=` | List sessions, newest first, each with `game_name` and `players`. `from` and `to` are inclusive dates. |
 | POST | `/api/sessions` | Log a session: `game_id`, `played_on`, `duration_minutes`, `notes`, `member_ids` (duplicates are ignored) |
 | GET / PATCH / DELETE | `/api/sessions/{id}` | Read / edit / delete a session. With PATCH, fields left out are unchanged and `member_ids` replaces the players. Deleting keeps ratings (R7). |
@@ -167,13 +167,13 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 
 - `/setup`: wizard (add members → confirm).
 - `/`: dashboard with stats overview and recent sessions.
-- `/games`, `/games/new`, `/games/:id`, `/games/:id/edit`: catalogue with filters (type, portable, co-op, archived). The detail page shows ratings and a star widget per member, enabled only for members who have played (R5).
+- `/games`, `/games/new`, `/games/:id`, `/games/:id/edit`: catalogue with filters (labels as a checkbox dropdown, portable, co-op, archived). The detail page shows ratings and a star widget per member, enabled only for members who have played (R5).
 - `/sessions`, `/sessions/new`, `/sessions/:id/edit`.
 - `/settings`: manage members.
 
-### Type autocomplete
+### Labels autocomplete
 
-A combobox component on the game form debounces input and calls `/api/game-types?q=`. It shows matches and allows free text. Native `<datalist>` was considered, but its behaviour varies across browsers, mobile ones in particular, so a small custom component is preferred.
+The game form has one comma-separated labels input. A combobox component debounces input and calls `/api/game-labels?q=` with the label being typed (after the last comma). It shows matching labels not entered yet and allows free text. Picking one appends it and a comma. Native `<datalist>` was considered, but its behaviour varies across browsers, mobile ones in particular, so a small custom component is preferred.
 
 ### Layout and responsiveness
 
@@ -186,7 +186,7 @@ A combobox component on the game form debounces input and calls `/api/game-types
 - `vue-i18n` with `locales/en.json` and `locales/es.json`. The structure allows adding more languages later.
 - Initial locale comes from `localStorage`, falling back to `navigator.language` and then `en`. It is switched with the flag buttons at the top right of every page (🇬🇧 English, 🇪🇸 Spanish). Next to them, a light/dark theme toggle starts from the system preference and remembers the choice (Pico CSS `data-theme`).
 - Dates and numbers are formatted with `Intl` APIs for the active locale.
-- User data (game names, types, notes) is not translated. API error `code`s map to translated messages.
+- User data (game names, labels, notes) is not translated. API error `code`s map to translated messages.
 
 ## 8. Docker
 

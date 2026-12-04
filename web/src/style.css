@@ -214,6 +214,17 @@ tr.is-archived td:not(:last-child) {
   white-space: nowrap;
 }
 
+.labels-filter {
+  min-width: 10rem;
+  max-width: 18rem;
+  margin-bottom: 0;
+}
+
+.labels-filter ul {
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
 .filters .sort {
   display: flex;
   gap: 0.5rem;
@@ -253,8 +264,10 @@ td.tags {
 }
 
 @media (max-width: 900px) {
-  .filters .sort {
+  .filters .sort,
+  .labels-filter {
     width: 100%;
+    max-width: none;
   }
 
   .filters .sort select {

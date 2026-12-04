@@ -20,7 +20,8 @@ import (
 // Limits for game fields (PLAN.md §5 R9, R10).
 const (
 	maxGameNameLen = 100
-	maxTypeLen     = 40
+	maxLabelLen    = 40
+	maxLabels      = 10
 	maxNotesLen    = 2000
 	maxLinkLen     = 500
 	maxPlayers     = 99
@@ -31,7 +32,7 @@ const (
 type gameJSON struct {
 	ID           int64    `json:"id"`
 	Name         string   `json:"name"`
-	Type         *string  `json:"type"`
+	Labels       []string `json:"labels"`
 	MinPlayers   *int64   `json:"min_players"`
 	MaxPlayers   *int64   `json:"max_players"`
 	EstMinutes   *int64   `json:"est_minutes"`
@@ -62,7 +63,7 @@ func toGameJSON(g sqlc.Game, st gameStats, rs ratingStats) gameJSON {
 	return gameJSON{
 		ID:           g.ID,
 		Name:         g.Name,
-		Type:         stringPtr(g.Type),
+		Labels:       splitLabels(g.Labels),
 		MinPlayers:   int64Ptr(g.MinPlayers),
 		MaxPlayers:   int64Ptr(g.MaxPlayers),
 		EstMinutes:   int64Ptr(g.EstMinutes),
@@ -84,17 +85,17 @@ func toGameJSON(g sqlc.Game, st gameStats, rs ratingStats) gameJSON {
 // POST absent fields take their defaults; for PATCH they are left unchanged.
 // null clears nullable fields; empty strings are treated as null.
 type gameInput struct {
-	Name       optional[string] `json:"name"`
-	Type       optional[string] `json:"type"`
-	MinPlayers optional[int64]  `json:"min_players"`
-	MaxPlayers optional[int64]  `json:"max_players"`
-	EstMinutes optional[int64]  `json:"est_minutes"`
-	Year       optional[int64]  `json:"year"`
-	IsCoop     optional[bool]   `json:"is_coop"`
-	Portable   optional[bool]   `json:"portable"`
-	BggLink    optional[string] `json:"bgg_link"`
-	Notes      optional[string] `json:"notes"`
-	Archived   optional[bool]   `json:"archived"`
+	Name       optional[string]   `json:"name"`
+	Labels     optional[[]string] `json:"labels"`
+	MinPlayers optional[int64]    `json:"min_players"`
+	MaxPlayers optional[int64]    `json:"max_players"`
+	EstMinutes optional[int64]    `json:"est_minutes"`
+	Year       optional[int64]    `json:"year"`
+	IsCoop     optional[bool]     `json:"is_coop"`
+	Portable   optional[bool]     `json:"portable"`
+	BggLink    optional[string]   `json:"bgg_link"`
+	Notes      optional[string]   `json:"notes"`
+	Archived   optional[bool]     `json:"archived"`
 }
 
 // apply merges the input into v, normalising strings.
@@ -102,7 +103,9 @@ func (in gameInput) apply(v *sqlc.UpdateGameParams) {
 	if in.Name.Set {
 		v.Name = strings.TrimSpace(in.Name.Value) // null → "" → required
 	}
-	applyString(&v.Type, in.Type)
+	if in.Labels.Set {
+		v.Labels = joinLabels(in.Labels.Value)
+	}
 	applyInt(&v.MinPlayers, in.MinPlayers)
 	applyInt(&v.MaxPlayers, in.MaxPlayers)
 	applyInt(&v.EstMinutes, in.EstMinutes)
@@ -127,6 +130,31 @@ func applyString(dst *sql.NullString, o optional[string]) {
 	}
 	s := strings.TrimSpace(o.Value)
 	*dst = sql.NullString{String: s, Valid: !o.Null && s != ""}
+}
+
+// shortcut: labels live comma-separated in games.labels and are filtered in Go;
+// move them to a game_labels table if they ever need to be queried in SQL.
+
+// splitLabels parses the stored labels. A comma inside a label splits it.
+func splitLabels(s sql.NullString) []string {
+	labels := []string{}
+	for l := range strings.SplitSeq(s.String, ",") {
+		if l = strings.TrimSpace(l); l != "" {
+			labels = append(labels, l)
+		}
+	}
+	return labels
+}
+
+// joinLabels trims labels and drops empty and case-insensitive duplicates.
+func joinLabels(in []string) sql.NullString {
+	var out []string
+	for _, l := range splitLabels(sql.NullString{String: strings.Join(in, ",")}) {
+		if !slices.ContainsFunc(out, func(o string) bool { return strings.EqualFold(o, l) }) {
+			out = append(out, l)
+		}
+	}
+	return sql.NullString{String: strings.Join(out, ", "), Valid: len(out) > 0}
 }
 
 func applyInt(dst *sql.NullInt64, o optional[int64]) {
@@ -166,7 +194,15 @@ func validateGame(v sqlc.UpdateGameParams) map[string]string {
 	case utf8.RuneCountInString(v.Name) > maxGameNameLen:
 		fields["name"] = "too_long"
 	}
-	tooLong("type", v.Type, maxTypeLen)
+	labels := splitLabels(v.Labels)
+	if len(labels) > maxLabels {
+		fields["labels"] = "too_many"
+	}
+	for _, l := range labels {
+		if utf8.RuneCountInString(l) > maxLabelLen {
+			fields["labels"] = "too_long"
+		}
+	}
 	tooLong("notes", v.Notes, maxNotesLen)
 
 	minOK := inRange("min_players", v.MinPlayers, 1, maxPlayers)
@@ -197,21 +233,40 @@ func isBGGLink(s string) bool {
 	return host == "boardgamegeek.com" || host == "www.boardgamegeek.com"
 }
 
-// reuseTypeSpelling replaces v.Type with the spelling already used by another
-// game when they match case-insensitively (R8).
-func reuseTypeSpelling(r *http.Request, q *sqlc.Queries, v *sqlc.UpdateGameParams) error {
-	if !v.Type.Valid {
+// reuseLabelSpelling replaces each label with the spelling already used by
+// another game when they match case-insensitively (R8).
+func reuseLabelSpelling(r *http.Request, q *sqlc.Queries, v *sqlc.UpdateGameParams) error {
+	if !v.Labels.Valid {
 		return nil
 	}
-	existing, err := q.FindGameType(r.Context(), sqlc.FindGameTypeParams{Type: v.Type, ExcludeID: v.ID})
-	switch {
-	case errors.Is(err, sql.ErrNoRows):
-		return nil
-	case err != nil:
+	spellings, err := labelSpellings(r, q, v.ID)
+	if err != nil {
 		return err
 	}
-	v.Type = existing
+	labels := splitLabels(v.Labels)
+	for i, l := range labels {
+		labels[i] = cmp.Or(spellings[strings.ToLower(l)], l)
+	}
+	v.Labels = joinLabels(labels)
 	return nil
+}
+
+// labelSpellings maps each lower-cased label of every game except excludeID
+// to its first spelling.
+func labelSpellings(r *http.Request, q *sqlc.Queries, excludeID int64) (map[string]string, error) {
+	rows, err := q.ListGameLabels(r.Context(), excludeID)
+	if err != nil {
+		return nil, err
+	}
+	spellings := map[string]string{}
+	for _, row := range rows {
+		for _, l := range splitLabels(row) {
+			if _, ok := spellings[strings.ToLower(l)]; !ok {
+				spellings[strings.ToLower(l)] = l
+			}
+		}
+	}
+	return spellings, nil
 }
 
 // gameRow is a game with its play stats, as listed and sorted by GET /api/games.
@@ -246,18 +301,23 @@ var gameSortIsNull = map[string]func(g gameRow) bool{
 }
 
 type gameListParams struct {
-	q, typ, archived, sort string
-	portable, coop         *bool
-	desc                   bool
+	q, archived, sort string
+	labels            []string // lower-cased; a game must have all of them
+	portable, coop    *bool
+	desc              bool
 }
 
 func parseGameListParams(r *http.Request) (gameListParams, map[string]string) {
 	qs := r.URL.Query()
 	p := gameListParams{
 		q:        strings.ToLower(strings.TrimSpace(qs.Get("q"))),
-		typ:      strings.TrimSpace(qs.Get("type")),
 		archived: qs.Get("archived"),
 		sort:     cmp.Or(qs.Get("sort"), "name"),
+	}
+	for _, l := range qs["label"] {
+		if l = strings.ToLower(strings.TrimSpace(l)); l != "" {
+			p.labels = append(p.labels, l)
+		}
 	}
 	fields := map[string]string{}
 
@@ -306,8 +366,13 @@ func (p gameListParams) match(g sqlc.Game) bool {
 	if p.q != "" && !strings.Contains(strings.ToLower(g.Name), p.q) {
 		return false
 	}
-	if p.typ != "" && !strings.EqualFold(g.Type.String, p.typ) {
-		return false
+	if len(p.labels) > 0 {
+		labels := strings.ToLower(", " + strings.Join(splitLabels(g.Labels), ", ") + ", ")
+		for _, l := range p.labels {
+			if !strings.Contains(labels, ", "+l+", ") {
+				return false
+			}
+		}
 	}
 	if p.portable != nil && (g.Portable == 1) != *p.portable {
 		return false
@@ -318,7 +383,7 @@ func (p gameListParams) match(g sqlc.Game) bool {
 	return true
 }
 
-// listGames returns games filtered by q (name contains), type, portable,
+// listGames returns games filtered by q (name contains), label (repeatable; all must match), portable,
 // coop and archived (default: active only; true: archived only; all), sorted
 // by sort (name, created, year, duration, players, plays, last_played, rating) and
 // order (asc, desc).
@@ -445,12 +510,12 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 
 	var created sqlc.Game
 	err := s.inTx(r.Context(), func(q *sqlc.Queries) error {
-		if err := reuseTypeSpelling(r, q, &v); err != nil {
+		if err := reuseLabelSpelling(r, q, &v); err != nil {
 			return err
 		}
 		var err error
 		created, err = q.CreateGame(r.Context(), sqlc.CreateGameParams{
-			Name: v.Name, Type: v.Type, MinPlayers: v.MinPlayers, MaxPlayers: v.MaxPlayers,
+			Name: v.Name, Labels: v.Labels, MinPlayers: v.MinPlayers, MaxPlayers: v.MaxPlayers,
 			EstMinutes: v.EstMinutes, Year: v.Year, IsCoop: v.IsCoop, Portable: v.Portable,
 			BggLink: v.BggLink, Notes: v.Notes,
 		})
@@ -458,7 +523,7 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		v.ID = created.ID
-		v.Type = created.Type
+		v.Labels = created.Labels
 		created, err = q.UpdateGame(r.Context(), v)
 		return err
 	})
@@ -498,7 +563,7 @@ func (s *server) updateGame(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		v := sqlc.UpdateGameParams{
-			ID: g.ID, Name: g.Name, Type: g.Type, MinPlayers: g.MinPlayers, MaxPlayers: g.MaxPlayers,
+			ID: g.ID, Name: g.Name, Labels: g.Labels, MinPlayers: g.MinPlayers, MaxPlayers: g.MaxPlayers,
 			EstMinutes: g.EstMinutes, Year: g.Year, IsCoop: g.IsCoop, Portable: g.Portable,
 			BggLink: g.BggLink, Notes: g.Notes, ArchivedAt: g.ArchivedAt,
 		}
@@ -506,7 +571,7 @@ func (s *server) updateGame(w http.ResponseWriter, r *http.Request) {
 		if fields = validateGame(v); len(fields) > 0 {
 			return nil
 		}
-		if err := reuseTypeSpelling(r, q, &v); err != nil {
+		if err := reuseLabelSpelling(r, q, &v); err != nil {
 			return err
 		}
 		if updated, err = q.UpdateGame(r.Context(), v); err != nil {
@@ -573,19 +638,19 @@ func (s *server) deleteGame(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// listGameTypes returns the distinct game types containing q (case-insensitive),
-// for the type autocomplete (R8).
-func (s *server) listGameTypes(w http.ResponseWriter, r *http.Request) {
+// listGameLabels returns the distinct labels containing q (case-insensitive),
+// for the labels autocomplete (R8).
+func (s *server) listGameLabels(w http.ResponseWriter, r *http.Request) {
 	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
-	rows, err := s.q.ListGameTypes(r.Context())
+	spellings, err := labelSpellings(r, s.q, 0)
 	if err != nil {
 		writeInternal(w, r, err)
 		return
 	}
-	out := make([]string, 0, len(rows))
-	for _, t := range rows {
-		if t.Valid && strings.Contains(strings.ToLower(t.String), q) {
-			out = append(out, t.String)
+	out := make([]string, 0, len(spellings))
+	for lower, l := range spellings {
+		if strings.Contains(lower, q) {
+			out = append(out, l)
 		}
 	}
 	coll := collate.New(language.Und, collate.IgnoreCase)

@@ -17,7 +17,7 @@ const { errorMessage } = useErrorMessages()
 const fmt = useGameFormat()
 
 const games = ref<Game[]>([])
-const types = ref<string[]>([])
+const labels = ref<string[]>([])
 const loading = ref(true)
 const error = ref('')
 const search = ref('')
@@ -42,7 +42,7 @@ function fromQuery(q: LocationQuery): Required<Pick<GameListQuery, 'sort' | 'ord
   const str = (v: unknown) => (typeof v === 'string' ? v : '')
   return {
     q: str(q.q),
-    type: str(q.type),
+    label: [q.label ?? []].flat().filter((l): l is string => typeof l === 'string' && l !== ''),
     portable: q.portable === 'true' || undefined,
     coop: q.coop === 'true' || undefined,
     archived: q.archived === 'all' ? 'all' : undefined,
@@ -52,21 +52,27 @@ function fromQuery(q: LocationQuery): Required<Pick<GameListQuery, 'sort' | 'ord
 }
 
 const query = computed(() => fromQuery(route.query))
-const hasFilters = computed(() => Boolean(query.value.q || query.value.type || query.value.portable || query.value.coop))
+const hasFilters = computed(() => Boolean(query.value.q || query.value.label?.length || query.value.portable || query.value.coop))
 
 function update(patch: Partial<GameListQuery>) {
   const next = { ...query.value, ...patch }
   localStorage.setItem(SORT_STORAGE_KEY, JSON.stringify({ sort: next.sort, order: next.order }))
-  const q: Record<string, string> = {}
+  const q: Record<string, string | string[]> = {}
   for (const [k, v] of Object.entries(next)) {
-    if (v !== undefined && v !== '' && v !== false) q[k] = String(v)
+    if (Array.isArray(v)) q[k] = v
+    else if (v !== undefined && v !== '' && v !== false) q[k] = String(v)
   }
   router.replace({ query: q })
 }
 
 function clearFilters() {
   search.value = ''
-  update({ q: '', type: '', portable: undefined, coop: undefined })
+  update({ q: '', label: [], portable: undefined, coop: undefined })
+}
+
+function toggleLabel(label: string, on: boolean) {
+  const current = query.value.label ?? []
+  update({ label: on ? [...current, label] : current.filter((l) => l !== label) })
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -91,7 +97,7 @@ watch(query, load, { deep: true })
 onMounted(async () => {
   search.value = query.value.q ?? ''
   load()
-  types.value = await api.listGameTypes().catch(() => [])
+  labels.value = await api.listGameLabels().catch(() => [])
 })
 </script>
 
@@ -104,14 +110,21 @@ onMounted(async () => {
   <search>
   <form class="filters" @submit.prevent>
     <input v-model="search" type="search" :placeholder="t('games.search')" :aria-label="t('games.search')" />
-    <select
-      :value="query.type"
-      :aria-label="t('games.fields.type')"
-      @change="update({ type: ($event.target as HTMLSelectElement).value })"
-    >
-      <option value="">{{ t('games.allTypes') }}</option>
-      <option v-for="type in types" :key="type" :value="type">{{ type }}</option>
-    </select>
+    <details class="dropdown labels-filter">
+      <summary :aria-label="t('games.fields.labels')">{{ query.label?.join(', ') || t('games.allLabels') }}</summary>
+      <ul>
+        <li v-for="label in labels" :key="label">
+          <label>
+            <input
+              type="checkbox"
+              :checked="query.label?.includes(label)"
+              @change="toggleLabel(label, ($event.target as HTMLInputElement).checked)"
+            />
+            {{ label }}
+          </label>
+        </li>
+      </ul>
+    </details>
     <label>
       <input type="checkbox" role="switch" :checked="query.coop" @change="update({ coop: ($event.target as HTMLInputElement).checked || undefined })" />
       {{ t('games.coopOnly') }}
@@ -170,7 +183,7 @@ onMounted(async () => {
     <thead>
       <tr>
         <th scope="col">{{ t('games.fields.name') }}</th>
-        <th scope="col">{{ t('games.fields.type') }}</th>
+        <th scope="col">{{ t('games.fields.labels') }}</th>
         <th scope="col">{{ t('games.fields.players') }}</th>
         <th scope="col">{{ t('games.fields.estMinutes') }}</th>
         <th scope="col">{{ t('games.fields.year') }}</th>
@@ -184,7 +197,7 @@ onMounted(async () => {
         <td>
           <RouterLink :to="`/games/${g.id}`"><strong>{{ g.name }}</strong></RouterLink>
         </td>
-        <td><span class="cell-label">{{ t('games.fields.type') }}: </span>{{ g.type ?? '—' }}</td>
+        <td><span class="cell-label">{{ t('games.fields.labels') }}: </span>{{ g.labels.join(', ') || '—' }}</td>
         <td><span class="cell-label">{{ t('games.fields.players') }}: </span>{{ fmt.players(g.min_players, g.max_players) }}</td>
         <td><span class="cell-label">{{ t('games.fields.estMinutes') }}: </span>{{ fmt.duration(g.est_minutes) }}</td>
         <td><span class="cell-label">{{ t('games.fields.year') }}: </span>{{ g.year ?? '—' }}</td>
