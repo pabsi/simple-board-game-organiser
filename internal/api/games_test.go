@@ -40,11 +40,11 @@ func TestCreateGame(t *testing.T) {
 
 	g := createGame(t, h, map[string]any{
 		"name": "  Catan ", "labels": []string{" Strategy ", "", "Trading, strategy"}, "min_players": 3, "max_players": 4,
-		"est_minutes": 90, "year": 1995, "is_coop": false, "portable": true,
+		"est_minutes": 90, "is_coop": false, "portable": true,
 		"bgg_link": "https://boardgamegeek.com/boardgame/13/catan", "notes": "Seafarers expansion too",
 	})
 	if g.ID == 0 || g.Name != "Catan" || fmt.Sprint(g.Labels) != "[Strategy Trading]" || *g.MinPlayers != 3 || *g.MaxPlayers != 4 ||
-		*g.EstMinutes != 90 || *g.Year != 1995 || g.IsCoop || !g.Portable || g.SessionCount != 0 || g.ArchivedAt != nil {
+		*g.EstMinutes != 90 || g.IsCoop || !g.Portable || g.SessionCount != 0 || g.ArchivedAt != nil {
 		t.Errorf("created = %+v", g)
 	}
 
@@ -55,6 +55,7 @@ func TestCreateGame(t *testing.T) {
 
 	expectError(t, do(t, h, http.MethodPost, "/api/games", map[string]any{"name": "CATAN"}), http.StatusConflict, "game_name_taken")
 	expectError(t, do(t, h, http.MethodPost, "/api/games", map[string]any{"name": "X", "min_players": 2.5}), http.StatusBadRequest, "invalid_json")
+	expectError(t, do(t, h, http.MethodPost, "/api/games", map[string]any{"name": "X", "year": 1995}), http.StatusBadRequest, "invalid_json")
 }
 
 func TestGameValidation(t *testing.T) {
@@ -79,8 +80,6 @@ func TestGameValidation(t *testing.T) {
 		{"max below min (R10)", map[string]any{"name": "X", "min_players": 4, "max_players": 2}, "max_players", "less_than_min"},
 		{"duration zero (R10)", map[string]any{"name": "X", "est_minutes": 0}, "est_minutes", "out_of_range"},
 		{"duration over a day", map[string]any{"name": "X", "est_minutes": 1441}, "est_minutes", "out_of_range"},
-		{"year too old", map[string]any{"name": "X", "year": 999}, "year", "out_of_range"},
-		{"year in the future", map[string]any{"name": "X", "year": 3000}, "year", "out_of_range"},
 		{"bgg link http (R9)", map[string]any{"name": "X", "bgg_link": "http://boardgamegeek.com/boardgame/13"}, "bgg_link", "invalid_bgg_link"},
 		{"bgg link other host (R9)", map[string]any{"name": "X", "bgg_link": "https://evil.example/boardgamegeek.com"}, "bgg_link", "invalid_bgg_link"},
 		{"bgg link lookalike host (R9)", map[string]any{"name": "X", "bgg_link": "https://boardgamegeek.com.evil.example/"}, "bgg_link", "invalid_bgg_link"},
@@ -142,9 +141,9 @@ func TestListGamesFiltersAndSorts(t *testing.T) {
 	h := newTestHandler(t)
 	completeSetup(t, h, "Ana")
 
-	createGame(t, h, map[string]any{"name": "Zombicide", "labels": []string{"Co-op", "Zombies"}, "is_coop": true, "max_players": 6, "est_minutes": 120, "year": 2012})
-	createGame(t, h, map[string]any{"name": "Árbol", "labels": []string{"Casual"}, "portable": true, "max_players": 4, "year": 2020})
-	createGame(t, h, map[string]any{"name": "azul", "labels": []string{"Abstract"}, "max_players": 4, "est_minutes": 45, "year": 2017})
+	createGame(t, h, map[string]any{"name": "Zombicide", "labels": []string{"Co-op", "Zombies"}, "is_coop": true, "max_players": 6, "est_minutes": 120})
+	createGame(t, h, map[string]any{"name": "Árbol", "labels": []string{"Casual"}, "portable": true, "max_players": 4})
+	createGame(t, h, map[string]any{"name": "azul", "labels": []string{"Abstract"}, "max_players": 4, "est_minutes": 45})
 	createGame(t, h, map[string]any{"name": "Hanabi", "labels": []string{"Casual", "Co-op"}, "is_coop": true, "portable": true, "max_players": 5, "est_minutes": 25})
 	old := createGame(t, h, map[string]any{"name": "Monopoly", "archived": true})
 	if old.ArchivedAt == nil {
@@ -167,7 +166,6 @@ func TestListGamesFiltersAndSorts(t *testing.T) {
 		// Unset values sort last in both directions; ties break by name.
 		{"?sort=duration", "[Hanabi azul Zombicide Árbol]"},
 		{"?sort=duration&order=desc", "[Zombicide azul Hanabi Árbol]"},
-		{"?sort=year", "[Zombicide azul Árbol Hanabi]"},
 		{"?sort=players&order=desc", "[Zombicide Hanabi Árbol azul]"}, // ties (4 players) stay A→Z
 		{"?sort=created", "[Zombicide Árbol azul Hanabi]"},
 	}
@@ -179,7 +177,8 @@ func TestListGamesFiltersAndSorts(t *testing.T) {
 		})
 	}
 
-	for _, q := range []string{"?sort=popularity", "?order=up", "?coop=yes", "?archived=maybe"} {
+	// year: games no longer have one (migration 00004).
+	for _, q := range []string{"?sort=popularity", "?sort=year", "?order=up", "?coop=yes", "?archived=maybe"} {
 		expectError(t, do(t, h, http.MethodGet, "/api/games"+q, nil), http.StatusBadRequest, "validation_failed")
 	}
 }

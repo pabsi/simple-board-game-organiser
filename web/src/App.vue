@@ -8,7 +8,7 @@ const route = useRoute()
 
 /** Section links stay highlighted on their sub-pages (e.g. /games/42). */
 function inSection(path: string) {
-  return path === '/' ? route.path === '/' : route.path === path || route.path.startsWith(`${path}/`)
+  return route.path === path || route.path.startsWith(`${path}/`)
 }
 </script>
 
@@ -27,7 +27,6 @@ function inSection(path: string) {
         </ul>
         <ul class="nav-links">
           <li v-for="link in [
-            { to: '/', label: 'nav.home' },
             { to: '/games', label: 'nav.games' },
             { to: '/sessions', label: 'nav.sessions' },
             { to: '/scoreboards', label: 'nav.scoreboards' },

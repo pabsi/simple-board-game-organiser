@@ -418,21 +418,40 @@ type scoreJSON struct {
 	Archived bool    `json:"archived"`
 	Wins     int64   `json:"wins"`
 	Plays    int64   `json:"plays"`
+	// The game(s) this member has won most often; several on a tie.
+	TopGames []topGameJSON `json:"top_games"`
+}
+
+type topGameJSON struct {
+	GameID int64  `json:"game_id"`
+	Name   string `json:"name"`
 }
 
 // scoreboard returns every member who played a session with a winner, ranked
-// by wins, then win rate (R12).
+// by wins, then win rate, with the games each has won most often (R12).
 func (s *server) scoreboard(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.q.Scoreboard(r.Context())
 	if err != nil {
 		writeInternal(w, r, err)
 		return
 	}
+	tops, err := s.q.ScoreboardTopGames(r.Context())
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+	topGames := map[int64][]topGameJSON{}
+	for _, g := range tops {
+		topGames[g.MemberID] = append(topGames[g.MemberID], topGameJSON{GameID: g.GameID, Name: g.GameName})
+	}
 	out := make([]scoreJSON, len(rows))
 	for i, row := range rows {
 		out[i] = scoreJSON{
 			ID: row.ID, Name: row.Name, Color: stringPtr(row.Color), Archived: row.ArchivedAt.Valid,
-			Wins: row.Wins, Plays: row.Plays,
+			Wins: row.Wins, Plays: row.Plays, TopGames: topGames[row.ID],
+		}
+		if out[i].TopGames == nil {
+			out[i].TopGames = []topGameJSON{} // [] rather than null for members with no wins
 		}
 	}
 	writeJSON(w, http.StatusOK, out)

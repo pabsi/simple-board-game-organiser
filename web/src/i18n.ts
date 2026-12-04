@@ -1,8 +1,11 @@
 import { createI18n } from 'vue-i18n'
+import de from './locales/de.json'
 import en from './locales/en.json'
 import es from './locales/es.json'
+import fr from './locales/fr.json'
+import it from './locales/it.json'
 
-export const SUPPORTED_LOCALES = ['en', 'es'] as const
+export const SUPPORTED_LOCALES = ['en', 'es', 'it', 'fr', 'de'] as const
 export type Locale = (typeof SUPPORTED_LOCALES)[number]
 
 const STORAGE_KEY = 'locale'
@@ -34,9 +37,11 @@ export const i18n = createI18n<[MessageSchema], Locale, false>({
   legacy: false,
   locale: detectLocale(),
   fallbackLocale: 'en',
-  messages: { en, es },
+  messages: { en, es, it, fr, de },
   // Dates are formatted with Intl for the active locale (PLAN.md §7).
-  datetimeFormats: { en: dateFormats, es: dateFormats },
+  datetimeFormats: { en: dateFormats, es: dateFormats, it: dateFormats, fr: dateFormats, de: dateFormats },
+  // French uses the singular for 0 ("0 partie jouée"); the default rule picks the plural.
+  pluralRules: { fr: (n, choices) => (choices === 2 ? (n <= 1 ? 0 : 1) : Math.min(n, choices - 1)) },
 })
 
 export function setLocale(locale: Locale): void {

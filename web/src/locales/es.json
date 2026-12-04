@@ -4,19 +4,15 @@
   },
   "nav": {
     "language": "Idioma",
-    "home": "Inicio",
     "players": "Jugadores",
     "games": "Juegos",
     "sessions": "Partidas",
     "scoreboards": "Clasificación"
   },
-  "languages": {
-    "en": "English",
-    "es": "Español"
-  },
   "common": {
     "add": "Añadir",
     "save": "Guardar",
+    "close": "Cerrar",
     "cancel": "Cancelar",
     "remove": "Quitar",
     "rename": "Renombrar",
@@ -37,7 +33,7 @@
     "playtime": "jugado en total",
     "mostPlayed": "Más jugados",
     "topRated": "Mejor valorados",
-    "leastRecent": "Sin jugar desde hace tiempo",
+    "leastRecent": "Cogiendo polvo",
     "favorites": "Favoritos de los jugadores",
     "noSessions": "Todavía no hay partidas registradas.",
     "noRatings": "Todavía no hay valoraciones.",
@@ -113,6 +109,8 @@
     "title": "Juegos",
     "add": "Añadir juego",
     "addFirst": "Añade tu primer juego",
+    "added": "Juego añadido.",
+    "addAnother": "Añadir otro",
     "newTitle": "Nuevo juego",
     "editTitle": "Editar juego",
     "backToList": "Todos los juegos",
@@ -127,8 +125,7 @@
     "desc": "Descendente ↓",
     "sorts": {
       "name": "Nombre",
-      "created": "Fecha de alta",
-      "year": "Año",
+      "created": "Añadido",
       "duration": "Duración",
       "players": "Máx. jugadores",
       "plays": "Veces jugado",
@@ -159,7 +156,6 @@
       "minPlayers": "Mín. jugadores",
       "maxPlayers": "Máx. jugadores",
       "estMinutes": "Duración",
-      "year": "Año",
       "isCoop": "Cooperativo",
       "portable": "Portátil",
       "bggLink": "Enlace a BoardGameGeek",
@@ -168,6 +164,7 @@
     "lastPlayed": "Última partida",
     "never": "Nunca",
     "plays": "una vez | {n} veces",
+    "logFirstSession": "¡Registra tu primera partida!",
     "noSessions": "Todavía no se ha jugado."
   },
   "format": {
@@ -216,6 +213,7 @@
     "wins": "Victorias",
     "plays": "Partidas",
     "winRate": "% de victorias",
+    "topGames": "Más victorias en",
     "empty": "Aún no hay ganadores. Marca los ganadores al registrar una partida.",
     "hint": "Solo cuentan las partidas con ganador."
   },
@@ -231,8 +229,7 @@
     "count": "una valoración | {n} valoraciones",
     "ratingBy": "Valoración de {name}",
     "playFirst": "Los jugadores pueden valorar este juego después de jugarlo.",
-    "keptHint": "Conservada de una partida eliminada; vuelve a jugar para cambiarla.",
-    "notPlayedYet": "Todavía no han jugado, así que no pueden valorar: {names}."
+    "keptHint": "Conservada de una partida eliminada; vuelve a jugar para cambiarla."
   },
   "theme": {
     "toDark": "Cambiar al tema oscuro",

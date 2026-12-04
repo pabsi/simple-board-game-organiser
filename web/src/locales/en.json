@@ -4,19 +4,15 @@
   },
   "nav": {
     "language": "Language",
-    "home": "Home",
     "players": "Players",
     "games": "Games",
     "sessions": "Sessions",
     "scoreboards": "Scoreboards"
   },
-  "languages": {
-    "en": "English",
-    "es": "Español"
-  },
   "common": {
     "add": "Add",
     "save": "Save",
+    "close": "Close",
     "cancel": "Cancel",
     "remove": "Remove",
     "rename": "Rename",
@@ -113,6 +109,8 @@
     "title": "Games",
     "add": "Add game",
     "addFirst": "Add your first game",
+    "added": "Game added.",
+    "addAnother": "Add another",
     "newTitle": "New game",
     "editTitle": "Edit game",
     "backToList": "All games",
@@ -128,7 +126,6 @@
     "sorts": {
       "name": "Name",
       "created": "Date added",
-      "year": "Year",
       "duration": "Play time",
       "players": "Max players",
       "plays": "Times played",
@@ -159,7 +156,6 @@
       "minPlayers": "Min players",
       "maxPlayers": "Max players",
       "estMinutes": "Play time",
-      "year": "Year",
       "isCoop": "Co-op",
       "portable": "Portable",
       "bggLink": "BoardGameGeek link",
@@ -168,6 +164,7 @@
     "lastPlayed": "Last played",
     "never": "Never",
     "plays": "once | {n} times",
+    "logFirstSession": "Log your first session!",
     "noSessions": "Not played yet."
   },
   "format": {
@@ -216,6 +213,7 @@
     "wins": "Wins",
     "plays": "Plays",
     "winRate": "Win rate",
+    "topGames": "Most wins at",
     "empty": "No winners recorded yet. Tick the winners when you log a session.",
     "hint": "Plays count only sessions with a winner."
   },
@@ -231,8 +229,7 @@
     "count": "one rating | {n} ratings",
     "ratingBy": "Rating by {name}",
     "playFirst": "Players can rate this game after playing it.",
-    "keptHint": "Kept from a deleted session; play again to change it.",
-    "notPlayedYet": "Not played yet, so cannot rate: {names}."
+    "keptHint": "Kept from a deleted session; play again to change it."
   },
   "theme": {
     "toDark": "Switch to dark theme",

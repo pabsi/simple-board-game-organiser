@@ -62,6 +62,7 @@
 .app-main {
   padding: var(--pico-spacing);
   max-width: 1600px;
+  min-width: 0; /* a grid item otherwise grows to its widest content (a wide table) and widens the page */
 }
 
 .bare {
@@ -261,6 +262,8 @@ tr.is-archived td:not(:last-child) {
 .filters > input[type='search'] {
   flex: 1 1 16rem;
   margin-bottom: 0;
+  /* Pico makes search fields pill-shaped (5rem); use the same corners as other fields. */
+  --pico-border-radius: inherit;
 }
 
 .filters > select,
@@ -318,7 +321,8 @@ td.tags {
 
 @media (max-width: 900px) {
   .filters .sort,
-  .labels-filter {
+  .labels-filter,
+  .filters > label {
     width: 100%;
     max-width: none;
   }
@@ -342,14 +346,21 @@ td.tags {
   }
 }
 
-button.danger {
-  --pico-background-color: var(--pico-del-color);
-  --pico-border-color: var(--pico-del-color);
+/* Pico's red 450 from its palette (pico.colors.css), which is not loaded: 75 KB for one colour. */
+:root {
+  --pico-color-red-450: #ee402e;
 }
 
-button.danger.outline {
-  --pico-color: var(--pico-del-color);
-  --pico-background-color: transparent;
+/* Delete buttons. */
+button.danger {
+  --pico-background-color: var(--pico-color-red-450);
+  --pico-border-color: var(--pico-color-red-450);
+}
+
+/* Pico switches buttons to its blue hover colour; darken the red instead. */
+button.danger:is(:hover, :active, :focus) {
+  --pico-background-color: color-mix(in srgb, var(--pico-color-red-450) 85%, black);
+  --pico-border-color: color-mix(in srgb, var(--pico-color-red-450) 85%, black);
 }
 
 .game-form {
@@ -508,8 +519,17 @@ dl.details dd {
 }
 
 .filters input[type='date'] {
-  margin-bottom: 0;
+  margin: 0; /* Pico gives an input inside a label a top margin, which lowered these fields */
   width: auto;
+  /* Chrome draws date inputs 1px taller than Pico's other fields; use their height
+   * (borders render 1px wide, not --pico-border-width's 0.0625rem). */
+  height: calc(1rem * var(--pico-line-height) + var(--pico-form-element-spacing-vertical) * 2 + 2px);
+}
+
+/* "Remove filters": Pico's button margin-bottom pushed it out of line with the fields. */
+.filters > button {
+  width: auto;
+  margin-bottom: 0;
 }
 
 fieldset[aria-invalid='true'] legend {
@@ -555,17 +575,28 @@ fieldset[aria-invalid='true'] legend {
   color: var(--pico-muted-border-color);
 }
 
+.star-display > .muted {
+  white-space: normal; /* "Not rated" may wrap; only the number and star stay together */
+}
+
 .star-display .lit {
   color: #f5a524;
 }
 
 .star-display .star-number {
-  margin-left: 0.35rem;
+  margin-right: 0.25rem;
   color: var(--pico-color);
 }
 
 .ratings-table td {
   vertical-align: middle;
+}
+
+/* Keep rated rows (with the Remove button) as tall as unrated ones: no Pico
+ * margin-bottom, and a line height that keeps the button no taller than the stars. */
+.ratings-table button {
+  margin-bottom: 0;
+  line-height: 1.25;
 }
 
 /* Pico: `fieldset + small` has a negative top margin (made for form hints). */
@@ -692,11 +723,20 @@ button.small {
   float: right;
 }
 
+/* Browsers indent lists by 40px; the card's padding is enough, so leave just room for the markers. */
+.dashboard article :is(ol, ul) {
+  padding-left: 1.5em;
+}
+
+.dashboard ul.favorites {
+  padding-left: 0;
+}
+
 .dashboard ul.favorites li {
   list-style: none;
 }
 
-/* Language flags and theme toggle, top-right on every page. */
+/* Language and theme buttons, top-right on every page. */
 .app-toolbar {
   position: absolute;
   top: 0.75rem;
@@ -705,12 +745,6 @@ button.small {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-}
-
-.app-toolbar [role='group'] {
-  display: flex;
-  gap: 0.35rem;
-  margin: 0; /* Pico gives [role=group] a bottom margin, which lifted the flags */
 }
 
 .app-toolbar button {
@@ -724,7 +758,7 @@ button.small {
   color: var(--pico-contrast);
 }
 
-/* All three buttons share one height; the toggle is square. */
+/* Both buttons share one height and are square. */
 .app-toolbar button {
   height: 30px;
   display: flex;
@@ -732,7 +766,7 @@ button.small {
   justify-content: center;
 }
 
-.app-toolbar .theme-toggle {
+.app-toolbar :is(.theme-toggle, .language-toggle) {
   width: 30px;
 }
 
@@ -746,26 +780,122 @@ button.small {
   outline-offset: 1px;
 }
 
-.app-toolbar .flag img {
+.app-toolbar svg {
   display: block;
-  border-radius: 2px;
 }
 
-.app-toolbar .flag[aria-pressed='false'] {
-  opacity: 0.5;
+/* Language picker: a list of full-width buttons, the current one highlighted. */
+.language-dialog article {
+  width: min(22rem, 100%);
 }
 
-.app-toolbar .flag[aria-pressed='true'] {
+.language-dialog ul {
+  margin: 0;
+  padding: 0;
+}
+
+.language-dialog li {
+  list-style: none;
+  margin-bottom: 0.5rem;
+}
+
+.language-dialog li button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  margin: 0;
+  text-align: left;
+  color: var(--pico-contrast); /* --pico-color is the (white) button text inside buttons */
+  background: transparent;
+  border-color: var(--pico-muted-border-color);
+}
+
+.language-dialog li button:hover {
+  background: var(--pico-secondary-background);
+  color: var(--pico-secondary-inverse);
+}
+
+.language-dialog li button[aria-current] {
   border-color: var(--pico-primary);
+  font-weight: bold;
 }
 
-.app-toolbar .theme-toggle svg {
-  display: block;
+.language-flag {
+  font-size: 1.5em;
+  line-height: 1;
 }
 
 /* Room for the toolbar above page headers on wide screens. */
 @media (min-width: 1024px) {
   .app-main {
     padding-top: 3.5rem;
+  }
+}
+
+/*
+ * "Game added" banner: first in the header, as tall as the action buttons
+ * (banner padding + inner button padding = a button's 0.75rem), with the title
+ * moved to its own row below.
+ */
+.added-banner {
+  flex: 1 1 14rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--pico-spacing);
+  margin: 0;
+  padding: 0.375rem 0.375rem 0.375rem var(--pico-spacing);
+  background: color-mix(in srgb, var(--pico-ins-color) 35%, var(--pico-background-color));
+  box-shadow: none;
+}
+
+.added-banner > [role='button'] {
+  width: auto;
+  padding-block: 0.375rem;
+}
+
+.added-banner ~ hgroup {
+  order: 1;
+  flex-basis: 100%;
+}
+
+/* Rank holds a number or two: as narrow as its content. */
+.scoreboard :is(th, td):first-child {
+  width: 1%;
+  white-space: nowrap;
+}
+
+/* Pico's sideways-scrolling box for wide tables. Positioned so absolutely positioned
+ * children (.visually-hidden headers) scroll inside it instead of widening the page. */
+.overflow-auto {
+  position: relative;
+}
+
+/* Games table: sortable headers look like plain header text. */
+.sort-header {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.sort-header:hover {
+  text-decoration: underline;
+}
+
+/* The sort dropdowns are only for narrow screens, where the header row is hidden. */
+@media (min-width: 901px) {
+  .filters .sort {
+    display: none;
+  }
+
+  /* Ten columns: Pico's cell padding (var(--pico-spacing) each side) overflowed the page in longer languages. */
+  .games-table :is(th, td) {
+    padding-inline: calc(var(--pico-spacing) / 2);
   }
 }

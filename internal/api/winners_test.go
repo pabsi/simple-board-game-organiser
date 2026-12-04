@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -61,25 +62,35 @@ func TestSessionWinners(t *testing.T) {
 func TestScoreboard(t *testing.T) {
 	f := newSessionFixture(t)
 	eva := decode[memberJSON](t, do(t, f.h, http.MethodPost, "/api/members", map[string]any{"name": "Eva"}))
-	play := func(members, winners []int64) {
+	bea := decode[memberJSON](t, do(t, f.h, http.MethodPost, "/api/members", map[string]any{"name": "Bea"}))
+	play := func(game int64, members, winners []int64) {
 		t.Helper()
 		expect(t, f.create(t, map[string]any{
-			"game_id": f.catan.ID, "played_on": "2026-11-30", "duration_minutes": 60, "member_ids": members, "winner_ids": winners,
+			"game_id": game, "played_on": "2026-11-30", "duration_minutes": 60, "member_ids": members, "winner_ids": winners,
 		}), http.StatusCreated)
 	}
-	play([]int64{f.ana.ID, f.luis.ID}, []int64{f.ana.ID})
-	play([]int64{f.ana.ID, f.luis.ID}, []int64{f.luis.ID})
-	play([]int64{f.luis.ID, eva.ID}, []int64{f.luis.ID, eva.ID}) // shared win
-	play([]int64{f.ana.ID, f.luis.ID, eva.ID}, nil)              // no winner: not counted
+	play(f.catan.ID, []int64{f.ana.ID, f.luis.ID}, []int64{f.ana.ID})
+	play(f.azul.ID, []int64{f.ana.ID, f.luis.ID, bea.ID}, []int64{f.luis.ID})
+	play(f.catan.ID, []int64{f.luis.ID, eva.ID}, []int64{f.luis.ID, eva.ID})       // shared win
+	play(f.azul.ID, []int64{f.ana.ID, f.luis.ID, eva.ID}, nil)                     // no winner: not counted
+	play(f.azul.ID, []int64{f.ana.ID, f.luis.ID, eva.ID, bea.ID}, []int64{eva.ID}) // Eva: Azul ties Catan
 
 	rec := do(t, f.h, http.MethodGet, "/api/scoreboard", nil)
 	expect(t, rec, http.StatusOK)
 	var got []string
 	for _, s := range decode[[]scoreJSON](t, rec) {
-		got = append(got, fmt.Sprintf("%s %d/%d", s.Name, s.Wins, s.Plays))
+		var tops []string
+		for _, g := range s.TopGames {
+			tops = append(tops, g.Name)
+		}
+		got = append(got, fmt.Sprintf("%s %d/%d %v", s.Name, s.Wins, s.Plays, tops))
 	}
-	// Luis 2 wins; Eva and Ana 1 win each, Eva first on win rate (1/1 vs 1/2).
-	if want := "[Luis 2/3 Eva 1/1 Ana 1/2]"; fmt.Sprint(got) != want {
+	// Eva and Luis 2 wins, Eva first on win rate (2/2 vs 2/4); Ana 1 win; Bea none.
+	// Most wins at: ties list every game, by name.
+	if want := "[Eva 2/2 [Azul Catan] Luis 2/4 [Azul Catan] Ana 1/3 [Catan] Bea 0/2 []]"; fmt.Sprint(got) != want {
 		t.Errorf("scoreboard = %v, want %s", got, want)
+	}
+	if body := do(t, f.h, http.MethodGet, "/api/scoreboard", nil).Body.String(); !strings.Contains(body, `"name":"Bea","color":null,"archived":false,"wins":0,"plays":2,"top_games":[]`) {
+		t.Errorf("a member with no wins should have top_games [], got %s", body)
 	}
 }

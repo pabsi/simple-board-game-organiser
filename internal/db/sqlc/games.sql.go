@@ -22,9 +22,9 @@ func (q *Queries) CountGameSessions(ctx context.Context, gameID int64) (int64, e
 }
 
 const createGame = `-- name: CreateGame :one
-INSERT INTO games (name, labels, min_players, max_players, est_minutes, year, is_coop, portable, bgg_link, notes)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, name, labels, min_players, max_players, est_minutes, year, is_coop, portable, bgg_link, notes, created_at, archived_at
+INSERT INTO games (name, labels, min_players, max_players, est_minutes, is_coop, portable, bgg_link, notes)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, name, labels, min_players, max_players, est_minutes, is_coop, portable, bgg_link, notes, created_at, archived_at
 `
 
 type CreateGameParams struct {
@@ -33,7 +33,6 @@ type CreateGameParams struct {
 	MinPlayers sql.NullInt64
 	MaxPlayers sql.NullInt64
 	EstMinutes sql.NullInt64
-	Year       sql.NullInt64
 	IsCoop     int64
 	Portable   int64
 	BggLink    sql.NullString
@@ -47,7 +46,6 @@ func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (Game, e
 		arg.MinPlayers,
 		arg.MaxPlayers,
 		arg.EstMinutes,
-		arg.Year,
 		arg.IsCoop,
 		arg.Portable,
 		arg.BggLink,
@@ -61,7 +59,6 @@ func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (Game, e
 		&i.MinPlayers,
 		&i.MaxPlayers,
 		&i.EstMinutes,
-		&i.Year,
 		&i.IsCoop,
 		&i.Portable,
 		&i.BggLink,
@@ -126,7 +123,7 @@ func (q *Queries) GameSessionStats(ctx context.Context) ([]GameSessionStatsRow, 
 }
 
 const getGame = `-- name: GetGame :one
-SELECT id, name, labels, min_players, max_players, est_minutes, year, is_coop, portable, bgg_link, notes, created_at, archived_at FROM games WHERE id = ?
+SELECT id, name, labels, min_players, max_players, est_minutes, is_coop, portable, bgg_link, notes, created_at, archived_at FROM games WHERE id = ?
 `
 
 func (q *Queries) GetGame(ctx context.Context, id int64) (Game, error) {
@@ -139,7 +136,6 @@ func (q *Queries) GetGame(ctx context.Context, id int64) (Game, error) {
 		&i.MinPlayers,
 		&i.MaxPlayers,
 		&i.EstMinutes,
-		&i.Year,
 		&i.IsCoop,
 		&i.Portable,
 		&i.BggLink,
@@ -197,7 +193,7 @@ func (q *Queries) ListGameLabels(ctx context.Context, excludeID int64) ([]sql.Nu
 }
 
 const listGames = `-- name: ListGames :many
-SELECT id, name, labels, min_players, max_players, est_minutes, year, is_coop, portable, bgg_link, notes, created_at, archived_at FROM games ORDER BY name
+SELECT id, name, labels, min_players, max_players, est_minutes, is_coop, portable, bgg_link, notes, created_at, archived_at FROM games ORDER BY name
 `
 
 func (q *Queries) ListGames(ctx context.Context) ([]Game, error) {
@@ -216,7 +212,6 @@ func (q *Queries) ListGames(ctx context.Context) ([]Game, error) {
 			&i.MinPlayers,
 			&i.MaxPlayers,
 			&i.EstMinutes,
-			&i.Year,
 			&i.IsCoop,
 			&i.Portable,
 			&i.BggLink,
@@ -239,10 +234,10 @@ func (q *Queries) ListGames(ctx context.Context) ([]Game, error) {
 
 const updateGame = `-- name: UpdateGame :one
 UPDATE games
-SET name = ?, labels = ?, min_players = ?, max_players = ?, est_minutes = ?, year = ?,
+SET name = ?, labels = ?, min_players = ?, max_players = ?, est_minutes = ?,
     is_coop = ?, portable = ?, bgg_link = ?, notes = ?, archived_at = ?
 WHERE id = ?
-RETURNING id, name, labels, min_players, max_players, est_minutes, year, is_coop, portable, bgg_link, notes, created_at, archived_at
+RETURNING id, name, labels, min_players, max_players, est_minutes, is_coop, portable, bgg_link, notes, created_at, archived_at
 `
 
 type UpdateGameParams struct {
@@ -251,7 +246,6 @@ type UpdateGameParams struct {
 	MinPlayers sql.NullInt64
 	MaxPlayers sql.NullInt64
 	EstMinutes sql.NullInt64
-	Year       sql.NullInt64
 	IsCoop     int64
 	Portable   int64
 	BggLink    sql.NullString
@@ -267,7 +261,6 @@ func (q *Queries) UpdateGame(ctx context.Context, arg UpdateGameParams) (Game, e
 		arg.MinPlayers,
 		arg.MaxPlayers,
 		arg.EstMinutes,
-		arg.Year,
 		arg.IsCoop,
 		arg.Portable,
 		arg.BggLink,
@@ -283,7 +276,6 @@ func (q *Queries) UpdateGame(ctx context.Context, arg UpdateGameParams) (Game, e
 		&i.MinPlayers,
 		&i.MaxPlayers,
 		&i.EstMinutes,
-		&i.Year,
 		&i.IsCoop,
 		&i.Portable,
 		&i.BggLink,

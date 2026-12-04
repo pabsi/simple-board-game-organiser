@@ -71,7 +71,10 @@ onMounted(async () => {
             <ol v-if="stats.most_played.length">
               <li v-for="g in stats.most_played" :key="g.id">
                 <RouterLink :to="`/games/${g.id}`">{{ g.name }}</RouterLink>
-                <span class="muted"> · {{ t('games.plays', { n: g.session_count }, g.session_count) }}</span>
+                <span class="muted push-right">
+                  <span aria-hidden="true">({{ g.session_count }})</span>
+                  <span class="visually-hidden">{{ t('games.plays', { n: g.session_count }, g.session_count) }}</span>
+                </span>
               </li>
             </ol>
             <p v-else class="muted">{{ t('home.noSessions') }}</p>

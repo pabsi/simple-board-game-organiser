@@ -24,7 +24,6 @@ export interface Game {
   min_players: number | null
   max_players: number | null
   est_minutes: number | null
-  year: number | null
   is_coop: boolean
   portable: boolean
   bgg_link: string | null
@@ -46,7 +45,6 @@ export interface GameInput {
   min_players?: number | null
   max_players?: number | null
   est_minutes?: number | null
-  year?: number | null
   is_coop?: boolean
   portable?: boolean
   bgg_link?: string | null
@@ -54,7 +52,7 @@ export interface GameInput {
   archived?: boolean
 }
 
-export const GAME_SORTS = ['name', 'created', 'year', 'duration', 'players', 'plays', 'last_played', 'rating'] as const
+export const GAME_SORTS = ['name', 'created', 'duration', 'players', 'plays', 'last_played', 'rating'] as const
 export type GameSort = (typeof GAME_SORTS)[number]
 export type SortOrder = 'asc' | 'desc'
 
@@ -109,6 +107,8 @@ export interface Score {
   archived: boolean
   wins: number
   plays: number
+  /** The game(s) this member has won most often; several on a tie, empty with no wins. */
+  top_games: { game_id: number; name: string }[]
 }
 
 export interface SessionListQuery {

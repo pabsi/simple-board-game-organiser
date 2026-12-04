@@ -226,7 +226,7 @@ function invalid(field: string) {
     <div class="actions">
       <button type="submit" :aria-busy="saving" :disabled="saving">{{ t('common.save') }}</button>
       <RouterLink :to="returnTo" role="button" class="secondary outline">{{ t('common.cancel') }}</RouterLink>
-      <button v-if="sessionId !== null" type="button" class="danger outline push-right" @click="confirmDelete = true">
+      <button v-if="sessionId !== null" type="button" class="danger push-right" @click="confirmDelete = true">
         {{ t('common.delete') }}
       </button>
     </div>

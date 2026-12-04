@@ -84,7 +84,6 @@ CREATE TABLE games (
   min_players INTEGER CHECK (min_players >= 1),
   max_players INTEGER CHECK (max_players >= min_players),
   est_minutes INTEGER CHECK (est_minutes > 0),
-  year        INTEGER,
   is_coop     INTEGER NOT NULL DEFAULT 0 CHECK (is_coop IN (0, 1)),
   portable    INTEGER NOT NULL DEFAULT 0 CHECK (portable IN (0, 1)),  -- travel-friendly
   bgg_link    TEXT,                       -- BoardGameGeek profile URL
@@ -149,7 +148,7 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 | GET | `/api/members?archived=` | List members by name: all by default, `true` for archived only, `false` for active only |
 | POST | `/api/members` | Add member |
 | PATCH | `/api/members/{id}` | `name`, `color` (`null` clears it) and `archived` (true/false); fields left out are unchanged |
-| GET | `/api/games?archived=&label=&portable=&coop=&q=&sort=&order=` | List/filter games. `label` can be repeated; games must have all the given labels. `archived`: active only by default, `true` for archived only, `all` for both. `sort`: `name` (default, Unicode collation), `created`, `year`, `duration`, `players` (max), `plays`, `last_played` or `rating` (average). `order`: `asc` (default) or `desc`. Unset values sort last; ties are broken by name. Each game includes `session_count`, `last_played_on`, `avg_rating` and `rating_count`. |
+| GET | `/api/games?archived=&label=&portable=&coop=&q=&sort=&order=` | List/filter games. `label` can be repeated; games must have all the given labels. `archived`: active only by default, `true` for archived only, `all` for both. `sort`: `name` (default, Unicode collation), `created`, `duration`, `players` (max), `plays`, `last_played` or `rating` (average). `order`: `asc` (default) or `desc`. Unset values sort last; ties are broken by name. Each game includes `session_count`, `last_played_on`, `avg_rating` and `rating_count`. |
 | POST | `/api/games` | Create game |
 | GET | `/api/games/{id}` | Game detail (+ ratings, session summary) |
 | PATCH | `/api/games/{id}` | Edit / archive |

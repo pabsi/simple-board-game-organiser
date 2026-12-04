@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { api, type Game, type GameRatings, type Member, type Rater, type Session } from '../api'
+import { api, type Game, type GameRatings, type Rater, type Session } from '../api'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import ColorDot from '../components/ColorDot.vue'
 import PlayerList from '../components/PlayerList.vue'
@@ -21,27 +21,25 @@ const fmt = useGameFormat()
 const game = ref<Game | null>(null)
 const sessions = ref<Session[]>([])
 const ratings = ref<GameRatings | null>(null)
-const members = ref<Member[]>([])
 const ratingError = ref('')
-/** Active members who have not played this game yet, so cannot rate it (R5). */
-const notPlayed = computed(() =>
-  members.value.filter((m) => !m.archived_at && !ratings.value?.members.some((r) => r.member_id === m.id)),
-)
 const totalMinutes = computed(() => sessions.value.reduce((sum, s) => sum + s.duration_minutes, 0))
 const here = computed(() => `/games/${props.id}`)
+const logSession = computed(() => ({ path: '/sessions/new', query: { game_id: props.id, return: here.value } }))
 const loading = ref(true)
 const error = ref('')
 const actionError = ref('')
 const confirmDelete = ref(false)
 const deleting = ref(false)
+/** Set by the game form after creating this game; cleared so reload or Back don't show it again. */
+const added = ref(history.state?.added === true)
+if (added.value) history.replaceState({ ...history.state, added: false }, '')
 
 onMounted(async () => {
   try {
-    ;[game.value, sessions.value, ratings.value, members.value] = await Promise.all([
+    ;[game.value, sessions.value, ratings.value] = await Promise.all([
       api.getGame(Number(props.id)),
       api.listSessions({ game_id: Number(props.id) }),
       api.getGameRatings(Number(props.id)),
-      api.listMembers(),
     ])
   } catch (err) {
     error.value = errorMessage(err)
@@ -107,11 +105,14 @@ async function remove() {
   <p v-else-if="error" role="alert" class="error">{{ error }}</p>
   <template v-else-if="game">
     <header class="page-header">
+      <article v-if="added" class="added-banner" role="status">
+        <span>{{ t('games.added') }}</span>
+        <RouterLink to="/games/new" role="button">{{ t('games.addAnother') }}</RouterLink>
+      </article>
       <hgroup>
         <h1>{{ game.name }}</h1>
         <p>
           <span v-if="game.is_coop" class="badge">{{ t('games.coop') }}</span>
-          <span v-if="game.portable" class="badge">{{ t('games.portable') }}</span>
           <span v-if="game.archived_at" class="badge muted">{{ t('games.archived') }}</span>
         </p>
       </hgroup>
@@ -121,7 +122,7 @@ async function remove() {
           {{ t('games.archive') }}
         </button>
         <button v-else type="button" class="secondary outline" @click="setArchived(false)">{{ t('games.restore') }}</button>
-        <button v-if="game.session_count === 0" type="button" class="danger outline" @click="confirmDelete = true">
+        <button v-if="game.session_count === 0" type="button" class="danger" @click="confirmDelete = true">
           {{ t('common.delete') }}
         </button>
       </div>
@@ -138,8 +139,6 @@ async function remove() {
       <dd>{{ fmt.players(game.min_players, game.max_players) }}</dd>
       <dt>{{ t('games.fields.estMinutes') }}</dt>
       <dd>{{ fmt.duration(game.est_minutes) }}</dd>
-      <dt>{{ t('games.fields.year') }}</dt>
-      <dd>{{ game.year ?? '—' }}</dd>
       <dt>{{ t('games.fields.isCoop') }}</dt>
       <dd>{{ game.is_coop ? t('common.yes') : t('common.no') }}</dd>
       <dt>{{ t('games.fields.portable') }}</dt>
@@ -167,15 +166,14 @@ async function remove() {
     <section>
       <header class="page-header">
         <h2>{{ t('sessions.title') }}</h2>
-        <RouterLink
-          v-if="!game.archived_at"
-          :to="{ path: '/sessions/new', query: { game_id: game.id, return: here } }"
-          role="button"
-        >
+        <RouterLink v-if="!game.archived_at && sessions.length > 0" :to="logSession" role="button">
           {{ t('sessions.add') }}
         </RouterLink>
       </header>
-      <p v-if="sessions.length === 0" class="muted">{{ t('games.noSessions') }}</p>
+      <p v-if="sessions.length === 0" class="muted">
+        {{ t('games.noSessions') }}
+        <RouterLink v-if="!game.archived_at" :to="logSession">{{ t('games.logFirstSession') }}</RouterLink>
+      </p>
       <template v-else>
         <p class="muted">{{ t('sessions.summary', { n: sessions.length, time: fmt.duration(totalMinutes) }, sessions.length) }}</p>
         <table class="responsive striped">
@@ -244,9 +242,6 @@ async function remove() {
           </tr>
         </tbody>
       </table>
-      <p v-if="notPlayed.length" class="muted">
-        <small>{{ t('ratings.notPlayedYet', { names: notPlayed.map((m) => m.name).join(', ') }) }}</small>
-      </p>
     </section>
 
     <ConfirmDialog

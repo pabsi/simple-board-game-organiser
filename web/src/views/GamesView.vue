@@ -30,7 +30,9 @@ function isSort(v: unknown): v is GameSort {
 function savedSort(): { sort: GameSort; order: SortOrder } {
   try {
     const s = JSON.parse(localStorage.getItem(SORT_STORAGE_KEY) ?? '{}')
-    return { sort: isSort(s.sort) ? s.sort : 'name', order: s.order === 'desc' ? 'desc' : 'asc' }
+    // A sort that no longer exists (e.g. year) falls back to the default, name A→Z.
+    if (!isSort(s.sort)) return { sort: 'name', order: 'asc' }
+    return { sort: s.sort, order: s.order === 'desc' ? 'desc' : 'asc' }
   } catch {
     return { sort: 'name', order: 'asc' }
   }
@@ -52,6 +54,31 @@ function fromQuery(q: LocationQuery): Required<Pick<GameListQuery, 'sort' | 'ord
 }
 
 const query = computed(() => fromQuery(route.query))
+
+/** Table columns; those with a sort have a clickable header. */
+const COLUMNS: { label: string; sort?: GameSort }[] = [
+  { label: 'games.fields.name', sort: 'name' },
+  { label: 'games.fields.labels' },
+  { label: 'games.fields.players', sort: 'players' },
+  { label: 'games.fields.estMinutes', sort: 'duration' },
+  { label: 'games.sorts.plays', sort: 'plays' },
+  { label: 'games.lastPlayed', sort: 'last_played' },
+  { label: 'ratings.title', sort: 'rating' },
+  { label: 'games.sorts.created', sort: 'created' },
+]
+
+/** Header click: descending, then ascending, then back to the default (name A→Z). */
+function sortBy(col: GameSort) {
+  const { sort, order } = query.value
+  // Name ascending is the default, so a click on Name there starts at descending.
+  if (sort !== col || (col === 'name' && order === 'asc')) return update({ sort: col, order: 'desc' })
+  update(order === 'desc' ? { order: 'asc' } : { sort: 'name', order: 'asc' })
+}
+
+function ariaSort(col?: GameSort) {
+  if (!col || query.value.sort !== col) return undefined
+  return query.value.order === 'asc' ? 'ascending' : 'descending'
+}
 const hasFilters = computed(() => Boolean(query.value.q || query.value.label?.length || query.value.portable || query.value.coop))
 
 function update(patch: Partial<GameListQuery>) {
@@ -147,6 +174,7 @@ onMounted(async () => {
       />
       {{ t('games.showArchived') }}
     </label>
+    <!-- Only below 900px, where the table hides its clickable headers. -->
     <div class="sort">
       <select
         :value="query.sort"
@@ -179,46 +207,45 @@ onMounted(async () => {
       <RouterLink to="/games/new" role="button">{{ t('games.addFirst') }}</RouterLink>
     </article>
   </template>
-  <table v-else class="responsive striped">
-    <thead>
-      <tr>
-        <th scope="col">{{ t('games.fields.name') }}</th>
-        <th scope="col">{{ t('games.fields.labels') }}</th>
-        <th scope="col">{{ t('games.fields.players') }}</th>
-        <th scope="col">{{ t('games.fields.estMinutes') }}</th>
-        <th scope="col">{{ t('games.fields.year') }}</th>
-        <th scope="col">{{ t('games.lastPlayed') }}</th>
-        <th scope="col">{{ t('ratings.title') }}</th>
-        <th scope="col"><span class="visually-hidden">{{ t('games.tags') }}</span></th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr v-for="g in games" :key="g.id" :class="{ 'is-archived': g.archived_at }">
-        <td>
-          <RouterLink :to="`/games/${g.id}`"><strong>{{ g.name }}</strong></RouterLink>
-        </td>
-        <td><span class="cell-label">{{ t('games.fields.labels') }}: </span>{{ g.labels.join(', ') || '—' }}</td>
-        <td><span class="cell-label">{{ t('games.fields.players') }}: </span>{{ fmt.players(g.min_players, g.max_players) }}</td>
-        <td><span class="cell-label">{{ t('games.fields.estMinutes') }}: </span>{{ fmt.duration(g.est_minutes) }}</td>
-        <td><span class="cell-label">{{ t('games.fields.year') }}: </span>{{ g.year ?? '—' }}</td>
-        <td>
-          <span class="cell-label">{{ t('games.lastPlayed') }}: </span>
-          <template v-if="g.last_played_on">
-            {{ d(parseDate(g.last_played_on), 'short') }}
-            <span class="muted">({{ t('games.plays', { n: g.session_count }, g.session_count) }})</span>
-          </template>
-          <template v-else>{{ t('games.never') }}</template>
-        </td>
-        <td>
-          <span class="cell-label">{{ t('ratings.title') }}: </span>
-          <StarDisplay :avg="g.avg_rating" :count="g.rating_count" />
-        </td>
-        <td class="tags">
-          <span v-if="g.is_coop" class="badge">{{ t('games.coop') }}</span>
-          <span v-if="g.portable" class="badge">{{ t('games.portable') }}</span>
-          <span v-if="g.archived_at" class="badge muted">{{ t('games.archived') }}</span>
-        </td>
-      </tr>
-    </tbody>
-  </table>
+  <!-- Scrolls sideways on its own when ten columns do not fit, instead of widening the page. -->
+  <div v-else class="overflow-auto">
+    <table class="responsive striped games-table">
+      <thead>
+        <tr>
+          <th v-for="c in COLUMNS" :key="c.label" scope="col" :aria-sort="ariaSort(c.sort)">
+            <button v-if="c.sort" type="button" class="sort-header" @click="sortBy(c.sort)">
+              {{ t(c.label) }}<span v-if="ariaSort(c.sort)" aria-hidden="true">{{ query.order === 'asc' ? '\u00a0↑' : '\u00a0↓' }}</span>
+            </button>
+            <template v-else>{{ t(c.label) }}</template>
+          </th>
+          <th scope="col"><span class="visually-hidden">{{ t('games.tags') }}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="g in games" :key="g.id" :class="{ 'is-archived': g.archived_at }">
+          <td>
+            <RouterLink :to="`/games/${g.id}`"><strong>{{ g.name }}</strong></RouterLink>
+          </td>
+          <td><span class="cell-label">{{ t('games.fields.labels') }}: </span>{{ g.labels.join(', ') || '—' }}</td>
+          <td><span class="cell-label">{{ t('games.fields.players') }}: </span>{{ fmt.players(g.min_players, g.max_players) }}</td>
+          <td><span class="cell-label">{{ t('games.fields.estMinutes') }}: </span>{{ fmt.duration(g.est_minutes) }}</td>
+          <td><span class="cell-label">{{ t('games.sorts.plays') }}: </span>{{ g.session_count }}</td>
+          <td>
+            <span class="cell-label">{{ t('games.lastPlayed') }}: </span>
+            {{ g.last_played_on ? d(parseDate(g.last_played_on), 'short') : t('games.never') }}
+          </td>
+          <td>
+            <span class="cell-label">{{ t('ratings.title') }}: </span>
+            <StarDisplay :avg="g.avg_rating" :count="g.rating_count" />
+          </td>
+          <td><span class="cell-label">{{ t('games.sorts.created') }}: </span>{{ d(new Date(g.created_at), 'short') }}</td>
+          <td class="tags">
+            <span v-if="g.is_coop" class="badge">{{ t('games.coop') }}</span>
+            <span v-if="g.portable" class="badge">{{ t('games.portable') }}</span>
+            <span v-if="g.archived_at" class="badge muted">{{ t('games.archived') }}</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
 </template>
