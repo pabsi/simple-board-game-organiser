@@ -22,7 +22,7 @@ function inSection(path: string) {
       <nav>
         <ul>
           <li>
-            <RouterLink to="/" class="brand"><strong>{{ t('app.title') }}</strong></RouterLink>
+            <RouterLink to="/" class="brand"><img src="/logo.png" :alt="t('app.title')" width="256" height="256" /></RouterLink>
           </li>
         </ul>
         <ul class="nav-links">
@@ -32,7 +32,7 @@ function inSection(path: string) {
             { to: '/sessions', label: 'nav.sessions' },
             { to: '/players', label: 'nav.players' },
           ]" :key="link.to">
-            <RouterLink :to="link.to" :class="{ current: inSection(link.to) }" :aria-current="inSection(link.to) ? 'page' : undefined">
+            <RouterLink :to="link.to" role="button" :class="{ current: inSection(link.to) }" :aria-current="inSection(link.to) ? 'page' : undefined">
               {{ t(link.label) }}
             </RouterLink>
           </li>

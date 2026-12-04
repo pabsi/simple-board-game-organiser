@@ -10,6 +10,12 @@
 .app-nav {
   padding: var(--pico-spacing);
   border-bottom: var(--pico-border-width) solid var(--pico-muted-border-color);
+  /* A shade darker than the page; dark backgrounds need a bigger step to show. */
+  background-color: color-mix(in srgb, var(--pico-background-color) 96%, black);
+}
+
+[data-theme='dark'] .app-nav {
+  background-color: color-mix(in srgb, var(--pico-background-color) 75%, black);
 }
 
 .app-nav nav {
@@ -19,9 +25,38 @@
 }
 
 
-.app-nav a.current {
+.app-nav .nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: var(--pico-spacing) 0 0;
+  padding: 0;
+}
+
+/* Pico pads nav items and pulls nav lists out with negative margins. */
+.app-nav nav ul {
+  margin-inline: 0;
+}
+
+.app-nav nav li {
+  padding: 0;
+}
+
+.app-nav .nav-links [role='button'] {
+  margin: 0;
+}
+
+.app-nav .brand img {
+  display: block;
+  width: 4rem;
+  height: auto;
+}
+
+/* Pico primary buttons all look alike; the current section uses the pressed shade. */
+.app-nav [role='button'].current {
+  --pico-background-color: var(--pico-primary-hover-background);
+  --pico-border-color: var(--pico-primary-hover-border);
   font-weight: bold;
-  text-decoration: underline;
 }
 
 .app-main {
@@ -58,16 +93,25 @@
     margin: 0 0 var(--pico-spacing);
   }
 
+  .app-nav .brand img {
+    width: 100%;
+  }
+
+  .app-nav .nav-links {
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: calc(var(--pico-spacing) * 2);
+  }
+
+  .app-nav [role='button'] {
+    width: 100%;
+  }
+
   .app-main {
     padding: calc(var(--pico-spacing) * 2);
   }
 }
 
-@media (max-width: 576px) {
-  .app-nav .brand {
-    font-size: 1rem;
-  }
-}
 
 .color-dot {
   display: inline-block;
@@ -254,13 +298,6 @@ td.tags {
 /* Field names shown inside table cells only in the phone card layout. */
 .cell-label {
   display: none;
-}
-
-@media (max-width: 1023px) {
-  /* Keep the top-right toolbar clear of the app title. */
-  .app-nav {
-    padding-right: 8.5rem;
-  }
 }
 
 @media (max-width: 900px) {
@@ -523,6 +560,61 @@ button.small {
 
   .stat-tiles .muted {
     font-size: 0.8rem;
+  }
+}
+
+/* Home: recent sessions move to a right-hand column on wide screens. */
+.home-recent table {
+  font-size: 0.9rem;
+}
+
+.home-recent td {
+  padding-inline: 0.5rem;
+}
+
+.home-recent td:not(:nth-child(2)) {
+  white-space: nowrap;
+}
+
+@media (min-width: 1800px) {
+  .app-main:has(> .home) {
+    max-width: 2400px;
+  }
+
+  .home:has(> .home-recent) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(26rem, 40%);
+    gap: calc(var(--pico-spacing) * 2);
+    align-items: start;
+  }
+
+  /* 2×2 cards in the narrower left column; 4 in a row only when there is room. */
+  .home .dashboard {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .home .stat-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .home .stat-value {
+    font-size: 1.75rem;
+  }
+}
+
+@media (max-width: 576px) {
+  .home-recent table {
+    font-size: 0.8rem;
+  }
+
+  .home-recent td {
+    padding-inline: 0.3rem;
+  }
+}
+
+@media (min-width: 2400px) {
+  .home .dashboard {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 

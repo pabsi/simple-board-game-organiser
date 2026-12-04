@@ -22,6 +22,7 @@ const newName = ref('')
 const newColor = ref('')
 const newError = ref('')
 const adding = ref(false)
+const addDialog = ref<HTMLDialogElement>()
 
 const activeCount = computed(() => members.value.filter((m) => !m.archived_at).length)
 
@@ -30,7 +31,6 @@ async function load() {
   loadError.value = ''
   try {
     members.value = await api.listMembers()
-    newColor.value = nextColor(members.value.map((m) => m.color))
   } catch (err) {
     loadError.value = errorMessage(err)
   } finally {
@@ -72,14 +72,20 @@ async function saveEdit(member: Member) {
   }
 }
 
+function openAdd() {
+  newName.value = ''
+  newError.value = ''
+  newColor.value = nextColor(members.value.map((m) => m.color))
+  addDialog.value?.showModal()
+}
+
 async function addMember() {
   newError.value = ''
   adding.value = true
   try {
     const created = await api.createMember({ name: newName.value.trim(), color: newColor.value })
     members.value = [...members.value, created].sort((a, b) => a.name.localeCompare(b.name))
-    newName.value = ''
-    newColor.value = nextColor(members.value.map((m) => m.color))
+    addDialog.value?.close()
   } catch (err) {
     newError.value =
       err instanceof ApiError && err.code === 'validation_failed' ? fieldMessage(err.fields.name) : errorMessage(err)
@@ -98,6 +104,7 @@ onMounted(load)
     <p v-if="loading" aria-busy="true">{{ t('common.loading') }}</p>
     <p v-else-if="loadError" role="alert">{{ loadError }}</p>
     <template v-else>
+      <button type="button" @click="openAdd">{{ t('members.addHeading') }}</button>
       <p v-if="actionError" role="alert">{{ actionError }}</p>
       <table class="responsive">
         <thead>
@@ -168,22 +175,38 @@ onMounted(load)
       </table>
       <p class="muted"><small>{{ t('members.archiveHint') }}</small></p>
 
-      <h3>{{ t('members.addHeading') }}</h3>
-      <form class="form-row" novalidate @submit.prevent="addMember">
-        <label class="grow">
-          {{ t('members.name') }}
-          <input v-model="newName" type="text" maxlength="50" autocomplete="off" :aria-invalid="newError ? 'true' : undefined" />
-          <small v-if="newError">{{ newError }}</small>
-        </label>
-        <label>
-          {{ t('members.color') }}
-          <input v-model="newColor" type="color" />
-        </label>
-        <div class="button-cell">
-          <button type="submit" :aria-busy="adding" :disabled="adding">{{ t('common.add') }}</button>
-        </div>
-      </form>
     </template>
+
+    <!-- Native <dialog>: focus trap and Escape to close come for free. -->
+    <dialog ref="addDialog" aria-labelledby="add-player-title">
+      <article>
+        <header>
+          <strong id="add-player-title">{{ t('members.addHeading') }}</strong>
+        </header>
+        <form id="add-player" class="form-row" novalidate @submit.prevent="addMember">
+          <label class="grow">
+            {{ t('members.name') }}
+            <input
+              v-model="newName"
+              type="text"
+              maxlength="50"
+              autocomplete="off"
+              autofocus
+              :aria-invalid="newError ? 'true' : undefined"
+            />
+            <small v-if="newError">{{ newError }}</small>
+          </label>
+          <label>
+            {{ t('members.color') }}
+            <input v-model="newColor" type="color" />
+          </label>
+        </form>
+        <footer class="actions">
+          <button type="button" class="secondary" :disabled="adding" @click="addDialog?.close()">{{ t('common.cancel') }}</button>
+          <button type="submit" form="add-player" :aria-busy="adding" :disabled="adding">{{ t('common.add') }}</button>
+        </footer>
+      </article>
+    </dialog>
   </section>
 
 </template>
