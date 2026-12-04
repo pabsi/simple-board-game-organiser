@@ -193,26 +193,29 @@ function invalid(field: string) {
       </label>
     </div>
 
-    <fieldset :aria-invalid="invalid('member_ids')">
-      <legend>{{ t('sessions.fields.players') }} *</legend>
-      <label v-for="m in memberOptions" :key="m.id">
-        <input v-model="form.member_ids" type="checkbox" :value="m.id" />
-        <ColorDot :color="m.color" />{{ m.name }}
-        <span v-if="m.archived_at" class="badge muted">{{ t('members.archived') }}</span>
-      </label>
-      <small v-if="errors.member_ids" class="error">{{ fieldMessage(errors.member_ids) }}</small>
-    </fieldset>
+    <!-- Pico .grid: side by side from 768px, stacked on phones. -->
+    <div class="grid">
+      <fieldset :aria-invalid="invalid('member_ids')">
+        <legend>{{ t('sessions.fields.players') }} *</legend>
+        <label v-for="m in memberOptions" :key="m.id">
+          <input v-model="form.member_ids" type="checkbox" :value="m.id" />
+          <ColorDot :color="m.color" />{{ m.name }}
+          <span v-if="m.archived_at" class="badge muted">{{ t('members.archived') }}</span>
+        </label>
+        <small v-if="errors.member_ids" class="error">{{ fieldMessage(errors.member_ids) }}</small>
+      </fieldset>
 
-    <fieldset :aria-invalid="invalid('winner_ids')" aria-describedby="winners-help">
-      <legend>{{ t('sessions.fields.winners') }}</legend>
-      <label v-for="m in winnerOptions" :key="m.id">
-        <input v-model="form.winner_ids" type="checkbox" :value="m.id" />
-        <ColorDot :color="m.color" />{{ m.name }}
-      </label>
-      <small id="winners-help" :class="{ error: errors.winner_ids }">
-        {{ errors.winner_ids ? fieldMessage(errors.winner_ids) : winnerOptions.length ? t('sessions.winnersHelp') : t('sessions.winnersPickPlayers') }}
-      </small>
-    </fieldset>
+      <fieldset :aria-invalid="invalid('winner_ids')" aria-describedby="winners-help">
+        <legend>{{ t('sessions.fields.winners') }}</legend>
+        <label v-for="m in winnerOptions" :key="m.id">
+          <input v-model="form.winner_ids" type="checkbox" :value="m.id" />
+          <ColorDot :color="m.color" />{{ m.name }}
+        </label>
+        <small id="winners-help" :class="{ error: errors.winner_ids }">
+          {{ errors.winner_ids ? fieldMessage(errors.winner_ids) : winnerOptions.length ? t('sessions.winnersHelp') : t('sessions.winnersPickPlayers') }}
+        </small>
+      </fieldset>
+    </div>
 
     <label>
       {{ t('sessions.fields.notes') }}
