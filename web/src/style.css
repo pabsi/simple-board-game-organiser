@@ -422,6 +422,20 @@ dl.details dd {
   white-space: nowrap;
 }
 
+/* Same footprint as .color-dot, so names stay aligned. */
+.winner-icon {
+  display: inline-block;
+  width: 1rem;
+  margin-right: 0.5rem;
+  font-size: 0.9em;
+  text-align: center;
+}
+
+.player-list mark {
+  padding: 0.1em 0.45em;
+  border-radius: 0.4em;
+}
+
 .notes-cell {
   max-width: 24rem;
   white-space: pre-wrap;
