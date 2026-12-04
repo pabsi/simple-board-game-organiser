@@ -18,7 +18,7 @@ A self-hosted web app for a group of players to keep a catalogue of board games,
 ### Out of scope (v1, may come later)
 
 - Authentication / user management.
-- Scores, winners, teams.
+- Scores and teams. (Winners were added later: R12.)
 - Guests (non-member players).
 - Live session timer.
 - Cover images, BGG API import.
@@ -105,6 +105,7 @@ CREATE TABLE sessions (
 CREATE TABLE session_players (
   session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
   member_id  INTEGER NOT NULL REFERENCES members(id) ON DELETE RESTRICT,
+  won        INTEGER NOT NULL DEFAULT 0 CHECK (won IN (0, 1)),  -- R12, migration 00003
   PRIMARY KEY (session_id, member_id)
 );
 
@@ -134,6 +135,7 @@ Indexes: `sessions(game_id, played_on)`, `session_players(member_id)`.
 | R9 | `bgg_link` is optional. If present it must be an `https` URL whose host is `boardgamegeek.com` or `www.boardgamegeek.com`. | API |
 | R10 | `min_players ≤ max_players`, positive durations, stars 1–5. | CHECK + API |
 | R11 | Timestamps are stored in UTC (RFC 3339) and shown in browser local time. `played_on` is a plain date. | API + UI |
+| R12 | A session has zero or more winners, all of them players of that session (`winner_ids ⊆ member_ids`, else `winner_ids: not_player`). None means co-op, a tie or not recorded; several means a shared win. The scoreboard ranks members by wins, then win rate, then name. Plays count only sessions with at least one winner, so sessions without a result do not lower anyone's win rate. Equal wins and win rate share a rank. | API + UI |
 
 ## 6. REST API
 
@@ -154,11 +156,12 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 | DELETE | `/api/games/{id}` | Delete if no sessions (R3; otherwise `409 game_has_sessions`). Leftover ratings (R7) are deleted with the game. |
 | GET | `/api/game-labels?q=` | Distinct labels for autocomplete |
 | GET | `/api/sessions?game_id=&member_id=&from=&to=` | List sessions, newest first, each with `game_name` and `players`. `from` and `to` are inclusive dates. |
-| POST | `/api/sessions` | Log a session: `game_id`, `played_on`, `duration_minutes`, `notes`, `member_ids` (duplicates are ignored) |
+| POST | `/api/sessions` | Log a session: `game_id`, `played_on`, `duration_minutes`, `notes`, `member_ids` (duplicates are ignored), `winner_ids` (optional, subset of `member_ids`; R12). On PATCH, removing a player also removes them as a winner. |
 | GET / PATCH / DELETE | `/api/sessions/{id}` | Read / edit / delete a session. With PATCH, fields left out are unchanged and `member_ids` replaces the players. Deleting keeps ratings (R7). |
 | GET | `/api/games/{id}/ratings` | `avg_rating`, `rating_count`, and `members`: everyone who played or rated the game, with `plays`, `stars` and `can_rate` (R5) |
 | PUT | `/api/games/{id}/ratings/{memberId}` | Upsert rating with `{"stars": 1–5}` (R6). Returns `409 rating_requires_play` unless the member played the game (R5); archived members who played may rate. Returns the game's ratings. |
 | DELETE | `/api/games/{id}/ratings/{memberId}` | Remove a rating (also allowed for ratings kept under R7). Returns the game's ratings. |
+| GET | `/api/scoreboard` | Members who played a session with a winner: `wins`, `plays`, ranked (R12) |
 | GET | `/api/stats` | Dashboard stats (section 1). Totals (sessions and minutes) include archived games. The game lists cover active games only, top 5 each: `most_played`, `top_rated` (average, then number of ratings), `least_recently_played` (never-played first). Also `member_favorites`: each active member's top 3 favourites (rated 4–5 stars). |
 
 ## 7. Frontend
@@ -168,7 +171,8 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 - `/setup`: wizard (add members → confirm).
 - `/`: dashboard with stats overview and recent sessions.
 - `/games`, `/games/new`, `/games/:id`, `/games/:id/edit`: catalogue with filters (labels as a checkbox dropdown, portable, co-op, archived). The detail page shows ratings and a star widget per member, enabled only for members who have played (R5).
-- `/sessions`, `/sessions/new`, `/sessions/:id/edit`.
+- `/sessions`, `/sessions/new`, `/sessions/:id/edit`. The session form ticks winners from the session's players.
+- `/scoreboards`: all-time winners (R12).
 - `/players`: manage players (members). `/settings` redirects there.
 
 ### Labels autocomplete
@@ -256,7 +260,7 @@ README.md
 
 ## 12. Deferred / future ideas
 
-- Scores, winners, and co-op win/loss results.
+- Scores and co-op win/loss results.
 - Guests.
 - Publishing images to ghcr.io via GitHub Actions; multi-arch builds.
 - BGG API import of game metadata.

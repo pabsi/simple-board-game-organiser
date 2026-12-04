@@ -7,7 +7,8 @@
     "home": "Inicio",
     "players": "Jugadores",
     "games": "Juegos",
-    "sessions": "Partidas"
+    "sessions": "Partidas",
+    "scoreboards": "Clasificación"
   },
   "languages": {
     "en": "English",
@@ -101,7 +102,8 @@
     "in_future": "La fecha no puede estar en el futuro.",
     "not_found": "Ya no existe.",
     "archived": "Aquí no se pueden usar elementos archivados.",
-    "too_many": "Como máximo 10 etiquetas."
+    "too_many": "Como máximo 10 etiquetas.",
+    "not_player": "Los ganadores deben ser jugadores de esta partida."
   },
   "notFound": {
     "heading": "Página no encontrada",
@@ -192,15 +194,29 @@
     "noGames": "Todavía no hay juegos activos.",
     "deleteTitle": "¿Eliminar partida?",
     "deleteMessage": "Esta partida se eliminará para siempre. Las valoraciones se conservan.",
+    "winner": "Ganador",
+    "winnersHelp": "Opcional. Marca varios si comparten la victoria, o ninguno en juegos cooperativos y empates.",
+    "winnersPickPlayers": "Elige primero los jugadores.",
     "fields": {
       "game": "Juego",
       "player": "Jugador",
       "players": "Jugadores",
+      "winners": "Ganadores",
       "playedOn": "Fecha",
       "duration": "Duración",
       "durationMinutes": "Duración (minutos)",
       "notes": "Notas"
     }
+  },
+  "scoreboard": {
+    "title": "Clasificación",
+    "rank": "Puesto",
+    "player": "Jugador",
+    "wins": "Victorias",
+    "plays": "Partidas",
+    "winRate": "% de victorias",
+    "empty": "Aún no hay ganadores. Marca los ganadores al registrar una partida.",
+    "hint": "Solo cuentan las partidas con ganador."
   },
   "ratings": {
     "title": "Valoración",

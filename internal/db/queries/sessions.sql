@@ -31,20 +31,31 @@ WHERE id = ?;
 DELETE FROM sessions WHERE id = ?;
 
 -- name: ListAllSessionPlayers :many
-SELECT sp.session_id, m.id, m.name, m.color, m.archived_at
+SELECT sp.session_id, sp.won, m.id, m.name, m.color, m.archived_at
 FROM session_players sp
 JOIN members m ON m.id = sp.member_id
 ORDER BY m.name;
 
 -- name: ListSessionPlayers :many
-SELECT sp.session_id, m.id, m.name, m.color, m.archived_at
+SELECT sp.session_id, sp.won, m.id, m.name, m.color, m.archived_at
 FROM session_players sp
 JOIN members m ON m.id = sp.member_id
 WHERE sp.session_id = ?
 ORDER BY m.name;
 
 -- name: AddSessionPlayer :exec
-INSERT INTO session_players (session_id, member_id) VALUES (?, ?);
+INSERT INTO session_players (session_id, member_id, won) VALUES (?, ?, ?);
 
 -- name: DeleteSessionPlayers :exec
 DELETE FROM session_players WHERE session_id = ?;
+
+-- name: Scoreboard :many
+-- R12: per member, sessions won and sessions played that have at least one
+-- winner (sessions without a winner do not count). Best first.
+SELECT m.id, m.name, m.color, m.archived_at,
+       CAST(SUM(sp.won) AS INTEGER) AS wins, COUNT(*) AS plays
+FROM session_players sp
+JOIN members m ON m.id = sp.member_id
+WHERE EXISTS (SELECT 1 FROM session_players w WHERE w.session_id = sp.session_id AND w.won = 1)
+GROUP BY m.id
+ORDER BY wins DESC, CAST(SUM(sp.won) AS REAL) / COUNT(*) DESC, m.name;

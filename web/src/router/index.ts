@@ -31,6 +31,7 @@ export const router = createRouter({
       component: () => import('../views/SessionFormView.vue'),
       props: true,
     },
+    { path: '/scoreboards', name: 'scoreboards', component: () => import('../views/ScoreboardView.vue') },
     { path: '/players', name: 'players', component: () => import('../views/PlayersView.vue') },
     { path: '/settings', redirect: '/players' }, // old bookmarks
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFoundView.vue') },

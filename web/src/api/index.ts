@@ -5,6 +5,7 @@ import type {
   GameRatings,
   GameListQuery,
   Member,
+  Score,
   MemberInput,
   MemberPatch,
   Session,
@@ -51,6 +52,7 @@ export const api = {
   deleteSession: (id: number) => request<void>('DELETE', `/api/sessions/${id}`),
 
   getStats: () => request<Stats>('GET', '/api/stats'),
+  getScoreboard: () => request<Score[]>('GET', '/api/scoreboard'),
 
   getGameRatings: (gameId: number) => request<GameRatings>('GET', `/api/games/${gameId}/ratings`),
   rateGame: (gameId: number, memberId: number, stars: number) =>

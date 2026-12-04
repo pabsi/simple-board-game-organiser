@@ -8,7 +8,8 @@ A small self-hosted web app for a group of players (family, friends, a club) to 
 
 - **Setup wizard** on first run to add the first players. More players can be added later on the Players page. There are no user accounts or logins.
 - **Games catalogue** with player count, estimated duration, labels (for example deck building and roleplay; several per game, with autocomplete and filtering), co-op and travel-friendly flags, and a link to the game's BoardGameGeek page.
-- **Play sessions**: date, duration, who played, and notes.
+- **Play sessions**: date, duration, who played, who won (optional, several for a shared win), and notes.
+- **Scoreboards**: all-time winners, with wins, plays and win rate.
 - **Ratings** of 1–5 stars, one per member per game. A member can only rate a game after playing it, and can change their rating later.
 - **Stats**: most played games, total playtime, average ratings, each member's favourites, and games not played in a while.
 - **English and Spanish** UI.

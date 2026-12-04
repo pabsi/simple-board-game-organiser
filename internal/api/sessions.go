@@ -23,6 +23,7 @@ type playerJSON struct {
 	Name     string  `json:"name"`
 	Color    *string `json:"color"`
 	Archived bool    `json:"archived"`
+	Won      bool    `json:"won"`
 }
 
 type sessionJSON struct {
@@ -52,18 +53,20 @@ func toSessionJSON(s sqlc.ListSessionsRow, players []playerJSON) sessionJSON {
 	}
 }
 
-func toPlayerJSON(id int64, name string, color, archivedAt sql.NullString) playerJSON {
-	return playerJSON{ID: id, Name: name, Color: stringPtr(color), Archived: archivedAt.Valid}
+func toPlayerJSON(id int64, name string, color, archivedAt sql.NullString, won int64) playerJSON {
+	return playerJSON{ID: id, Name: name, Color: stringPtr(color), Archived: archivedAt.Valid, Won: won == 1}
 }
 
 // sessionInput is the body of POST /api/sessions and PATCH /api/sessions/{id}.
-// For PATCH absent fields are unchanged and member_ids replaces the players.
+// For PATCH absent fields are unchanged, member_ids replaces the players and
+// winner_ids replaces the winners. Winners who are no longer players are dropped.
 type sessionInput struct {
 	GameID          optional[int64]   `json:"game_id"`
 	PlayedOn        optional[string]  `json:"played_on"`
 	DurationMinutes optional[int64]   `json:"duration_minutes"`
 	Notes           optional[string]  `json:"notes"`
 	MemberIDs       optional[[]int64] `json:"member_ids"`
+	WinnerIDs       optional[[]int64] `json:"winner_ids"`
 }
 
 // sessionValues are the merged values validated and stored for a session.
@@ -73,6 +76,7 @@ type sessionValues struct {
 	minutes   int64
 	notes     sql.NullString
 	memberIDs []int64
+	winnerIDs []int64
 }
 
 func (in sessionInput) apply(v *sessionValues) {
@@ -90,6 +94,14 @@ func (in sessionInput) apply(v *sessionValues) {
 		ids := slices.Clone(in.MemberIDs.Value)
 		slices.Sort(ids)
 		v.memberIDs = slices.Compact(ids) // duplicates are ignored
+		if !in.WinnerIDs.Set {
+			v.winnerIDs = slices.DeleteFunc(slices.Clone(v.winnerIDs), func(id int64) bool { return !slices.Contains(v.memberIDs, id) })
+		}
+	}
+	if in.WinnerIDs.Set {
+		ids := slices.Clone(in.WinnerIDs.Value)
+		slices.Sort(ids)
+		v.winnerIDs = slices.Compact(ids)
 	}
 }
 
@@ -118,6 +130,11 @@ func validateSessionFields(v sessionValues, today time.Time) map[string]string {
 	}
 	if len(v.memberIDs) == 0 {
 		fields["member_ids"] = "required" // R4
+	}
+	for _, id := range v.winnerIDs {
+		if !slices.Contains(v.memberIDs, id) {
+			fields["winner_ids"] = "not_player" // R12
+		}
 	}
 	return fields
 }
@@ -153,12 +170,16 @@ func validateSessionRefs(r *http.Request, q *sqlc.Queries, v sessionValues, curr
 	return nil
 }
 
-func setPlayers(r *http.Request, q *sqlc.Queries, sessionID int64, memberIDs []int64) error {
+func setPlayers(r *http.Request, q *sqlc.Queries, sessionID int64, v sessionValues) error {
 	if err := q.DeleteSessionPlayers(r.Context(), sessionID); err != nil {
 		return err
 	}
-	for _, id := range memberIDs {
-		if err := q.AddSessionPlayer(r.Context(), sqlc.AddSessionPlayerParams{SessionID: sessionID, MemberID: id}); err != nil {
+	for _, id := range v.memberIDs {
+		var won int64
+		if slices.Contains(v.winnerIDs, id) {
+			won = 1
+		}
+		if err := q.AddSessionPlayer(r.Context(), sqlc.AddSessionPlayerParams{SessionID: sessionID, MemberID: id, Won: won}); err != nil {
 			return err
 		}
 	}
@@ -179,7 +200,7 @@ func loadSession(r *http.Request, q *sqlc.Queries, id int64) (sessionJSON, error
 	}
 	players := make([]playerJSON, len(rows))
 	for i, p := range rows {
-		players[i] = toPlayerJSON(p.ID, p.Name, p.Color, p.ArchivedAt)
+		players[i] = toPlayerJSON(p.ID, p.Name, p.Color, p.ArchivedAt, p.Won)
 	}
 	return toSessionJSON(sqlc.ListSessionsRow(row), players), nil
 }
@@ -233,7 +254,7 @@ func (s *server) listSessions(w http.ResponseWriter, r *http.Request) {
 	}
 	players := map[int64][]playerJSON{}
 	for _, p := range playerRows {
-		players[p.SessionID] = append(players[p.SessionID], toPlayerJSON(p.ID, p.Name, p.Color, p.ArchivedAt))
+		players[p.SessionID] = append(players[p.SessionID], toPlayerJSON(p.ID, p.Name, p.Color, p.ArchivedAt, p.Won))
 	}
 
 	out := make([]sessionJSON, len(sessions))
@@ -280,7 +301,7 @@ func (s *server) createSession(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		if err := setPlayers(r, q, id, v.memberIDs); err != nil {
+		if err := setPlayers(r, q, id, v); err != nil {
 			return err
 		}
 		out, err = loadSession(r, q, id)
@@ -317,8 +338,12 @@ func (s *server) updateSession(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		currentPlayers := make([]int64, len(current.Players))
+		var currentWinners []int64
 		for i, p := range current.Players {
 			currentPlayers[i] = p.ID
+			if p.Won {
+				currentWinners = append(currentWinners, p.ID)
+			}
 		}
 
 		v := sessionValues{
@@ -327,6 +352,7 @@ func (s *server) updateSession(w http.ResponseWriter, r *http.Request) {
 			minutes:   current.DurationMinutes,
 			notes:     nullString(current.Notes),
 			memberIDs: currentPlayers,
+			winnerIDs: currentWinners,
 		}
 		in.apply(&v)
 		fields = validateSessionFields(v, time.Now().UTC())
@@ -339,8 +365,8 @@ func (s *server) updateSession(w http.ResponseWriter, r *http.Request) {
 		}); err != nil {
 			return err
 		}
-		if in.MemberIDs.Set {
-			if err := setPlayers(r, q, id, v.memberIDs); err != nil {
+		if in.MemberIDs.Set || in.WinnerIDs.Set {
+			if err := setPlayers(r, q, id, v); err != nil {
 				return err
 			}
 		}
@@ -383,4 +409,31 @@ func (s *server) deleteSession(w http.ResponseWriter, r *http.Request) {
 	default:
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+type scoreJSON struct {
+	ID       int64   `json:"id"`
+	Name     string  `json:"name"`
+	Color    *string `json:"color"`
+	Archived bool    `json:"archived"`
+	Wins     int64   `json:"wins"`
+	Plays    int64   `json:"plays"`
+}
+
+// scoreboard returns every member who played a session with a winner, ranked
+// by wins, then win rate (R12).
+func (s *server) scoreboard(w http.ResponseWriter, r *http.Request) {
+	rows, err := s.q.Scoreboard(r.Context())
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+	out := make([]scoreJSON, len(rows))
+	for i, row := range rows {
+		out[i] = scoreJSON{
+			ID: row.ID, Name: row.Name, Color: stringPtr(row.Color), Archived: row.ArchivedAt.Valid,
+			Wins: row.Wins, Plays: row.Plays,
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
 }

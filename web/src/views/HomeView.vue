@@ -18,7 +18,7 @@ const error = ref('')
 const isEmpty = computed(() => stats.value?.active_games === 0 && stats.value.sessions === 0)
 
 function playerNames(s: Session) {
-  return s.players.map((p) => p.name).join(', ')
+  return s.players.map((p) => (p.won ? `${p.name} 🏆` : p.name)).join(', ')
 }
 
 onMounted(async () => {

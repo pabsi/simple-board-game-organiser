@@ -37,6 +37,7 @@ const form = reactive({
   duration_minutes: '' as number | '',
   notes: '',
   member_ids: [] as number[],
+  winner_ids: [] as number[],
 })
 /** Whether the user typed a duration, so picking a game does not overwrite it. */
 let durationTouched = false
@@ -48,6 +49,13 @@ const gameOptions = computed(() =>
 /** Active members, plus archived members who already played in this session (R2). */
 const memberOptions = computed(() =>
   members.value.filter((m) => !m.archived_at || existing.value?.players.some((p) => p.id === m.id)),
+)
+
+/** Winners are picked from the session's players (R12). */
+const winnerOptions = computed(() => memberOptions.value.filter((m) => form.member_ids.includes(m.id)))
+watch(
+  () => form.member_ids,
+  (ids) => (form.winner_ids = form.winner_ids.filter((id) => ids.includes(id))),
 )
 
 watch(
@@ -76,6 +84,7 @@ onMounted(async () => {
         duration_minutes: s.duration_minutes,
         notes: s.notes ?? '',
         member_ids: s.players.map((p) => p.id),
+        winner_ids: s.players.filter((p) => p.won).map((p) => p.id),
       })
     } else {
       const preset = Number(route.query.game_id)
@@ -111,6 +120,7 @@ async function save() {
     duration_minutes: Number(form.duration_minutes),
     notes: form.notes.trim() || null,
     member_ids: form.member_ids,
+    winner_ids: form.winner_ids,
   }
   try {
     if (sessionId.value === null) await api.createSession(input)
@@ -191,6 +201,17 @@ function invalid(field: string) {
         <span v-if="m.archived_at" class="badge muted">{{ t('members.archived') }}</span>
       </label>
       <small v-if="errors.member_ids" class="error">{{ fieldMessage(errors.member_ids) }}</small>
+    </fieldset>
+
+    <fieldset :aria-invalid="invalid('winner_ids')" aria-describedby="winners-help">
+      <legend>{{ t('sessions.fields.winners') }}</legend>
+      <label v-for="m in winnerOptions" :key="m.id">
+        <input v-model="form.winner_ids" type="checkbox" :value="m.id" />
+        <ColorDot :color="m.color" />{{ m.name }}
+      </label>
+      <small id="winners-help" :class="{ error: errors.winner_ids }">
+        {{ errors.winner_ids ? fieldMessage(errors.winner_ids) : winnerOptions.length ? t('sessions.winnersHelp') : t('sessions.winnersPickPlayers') }}
+      </small>
     </fieldset>
 
     <label>

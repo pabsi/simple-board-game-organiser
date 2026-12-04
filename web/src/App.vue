@@ -30,6 +30,7 @@ function inSection(path: string) {
             { to: '/', label: 'nav.home' },
             { to: '/games', label: 'nav.games' },
             { to: '/sessions', label: 'nav.sessions' },
+            { to: '/scoreboards', label: 'nav.scoreboards' },
             { to: '/players', label: 'nav.players' },
           ]" :key="link.to">
             <RouterLink :to="link.to" role="button" :class="{ current: inSection(link.to) }" :aria-current="inSection(link.to) ? 'page' : undefined">
