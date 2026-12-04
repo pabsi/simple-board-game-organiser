@@ -132,8 +132,8 @@ async function remove() {
     </p>
 
     <dl class="details">
-      <dt>{{ t('games.fields.type') }}</dt>
-      <dd>{{ game.type ?? '—' }}</dd>
+      <dt>{{ t('games.fields.labels') }}</dt>
+      <dd>{{ game.labels.join(', ') || '—' }}</dd>
       <dt>{{ t('games.fields.players') }}</dt>
       <dd>{{ fmt.players(game.min_players, game.max_players) }}</dd>
       <dt>{{ t('games.fields.estMinutes') }}</dt>

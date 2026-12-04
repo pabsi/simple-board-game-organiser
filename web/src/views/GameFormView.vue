@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { api, ApiError, type GameInput } from '../api'
-import TypeCombobox from '../components/TypeCombobox.vue'
+import LabelsCombobox from '../components/LabelsCombobox.vue'
 import { useErrorMessages } from '../errors'
 
 const props = defineProps<{ id?: string }>()
@@ -19,7 +19,7 @@ const errors = ref<Record<string, string>>({})
 
 const form = reactive({
   name: '',
-  type: '',
+  labels: '',
   min_players: '' as string | number,
   max_players: '' as string | number,
   est_minutes: '' as string | number,
@@ -38,7 +38,7 @@ onMounted(async () => {
     const g = await api.getGame(gameId.value)
     Object.assign(form, {
       name: g.name,
-      type: g.type ?? '',
+      labels: g.labels.join(', '),
       min_players: g.min_players ?? '',
       max_players: g.max_players ?? '',
       est_minutes: g.est_minutes ?? '',
@@ -60,7 +60,7 @@ function toInput(): GameInput | null {
   const fieldErrors: Record<string, string> = {}
   const input: GameInput = {
     name: form.name.trim(),
-    type: form.type.trim() || null,
+    labels: form.labels.split(',').map((l) => l.trim()).filter(Boolean),
     is_coop: form.is_coop,
     portable: form.portable,
     bgg_link: form.bgg_link.trim() || null,
@@ -119,9 +119,9 @@ function invalid(field: string) {
       <small v-if="errors.name" id="name-error">{{ errors.name === 'taken' ? t('errors.game_name_taken') : fieldMessage(errors.name) }}</small>
     </label>
 
-    <label for="game-type">{{ t('games.fields.type') }}</label>
-    <TypeCombobox id="game-type" v-model="form.type" :invalid="!!errors.type" describedby="type-help" />
-    <small id="type-help">{{ errors.type ? fieldMessage(errors.type) : t('games.typeHelp') }}</small>
+    <label for="game-labels">{{ t('games.fields.labels') }}</label>
+    <LabelsCombobox id="game-labels" v-model="form.labels" :invalid="!!errors.labels" describedby="labels-help" />
+    <small id="labels-help">{{ errors.labels ? fieldMessage(errors.labels) : t('games.labelsHelp') }}</small>
 
     <div class="grid">
       <label>

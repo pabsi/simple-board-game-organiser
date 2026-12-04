@@ -22,14 +22,14 @@ func (q *Queries) CountGameSessions(ctx context.Context, gameID int64) (int64, e
 }
 
 const createGame = `-- name: CreateGame :one
-INSERT INTO games (name, type, min_players, max_players, est_minutes, year, is_coop, portable, bgg_link, notes)
+INSERT INTO games (name, labels, min_players, max_players, est_minutes, year, is_coop, portable, bgg_link, notes)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, name, type, min_players, max_players, est_minutes, year, is_coop, portable, bgg_link, notes, created_at, archived_at
+RETURNING id, name, labels, min_players, max_players, est_minutes, year, is_coop, portable, bgg_link, notes, created_at, archived_at
 `
 
 type CreateGameParams struct {
 	Name       string
-	Type       sql.NullString
+	Labels     sql.NullString
 	MinPlayers sql.NullInt64
 	MaxPlayers sql.NullInt64
 	EstMinutes sql.NullInt64
@@ -43,7 +43,7 @@ type CreateGameParams struct {
 func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (Game, error) {
 	row := q.db.QueryRowContext(ctx, createGame,
 		arg.Name,
-		arg.Type,
+		arg.Labels,
 		arg.MinPlayers,
 		arg.MaxPlayers,
 		arg.EstMinutes,
@@ -57,7 +57,7 @@ func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (Game, e
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.Type,
+		&i.Labels,
 		&i.MinPlayers,
 		&i.MaxPlayers,
 		&i.EstMinutes,
@@ -88,23 +88,6 @@ DELETE FROM ratings WHERE game_id = ?
 func (q *Queries) DeleteGameRatings(ctx context.Context, gameID int64) error {
 	_, err := q.db.ExecContext(ctx, deleteGameRatings, gameID)
 	return err
-}
-
-const findGameType = `-- name: FindGameType :one
-SELECT type FROM games WHERE type = ?1 AND id != ?2 LIMIT 1
-`
-
-type FindGameTypeParams struct {
-	Type      sql.NullString
-	ExcludeID int64
-}
-
-// R8: the existing spelling of a type on another game, matched case-insensitively.
-func (q *Queries) FindGameType(ctx context.Context, arg FindGameTypeParams) (sql.NullString, error) {
-	row := q.db.QueryRowContext(ctx, findGameType, arg.Type, arg.ExcludeID)
-	var type_ sql.NullString
-	err := row.Scan(&type_)
-	return type_, err
 }
 
 const gameSessionStats = `-- name: GameSessionStats :many
@@ -143,7 +126,7 @@ func (q *Queries) GameSessionStats(ctx context.Context) ([]GameSessionStatsRow, 
 }
 
 const getGame = `-- name: GetGame :one
-SELECT id, name, type, min_players, max_players, est_minutes, year, is_coop, portable, bgg_link, notes, created_at, archived_at FROM games WHERE id = ?
+SELECT id, name, labels, min_players, max_players, est_minutes, year, is_coop, portable, bgg_link, notes, created_at, archived_at FROM games WHERE id = ?
 `
 
 func (q *Queries) GetGame(ctx context.Context, id int64) (Game, error) {
@@ -152,7 +135,7 @@ func (q *Queries) GetGame(ctx context.Context, id int64) (Game, error) {
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.Type,
+		&i.Labels,
 		&i.MinPlayers,
 		&i.MaxPlayers,
 		&i.EstMinutes,
@@ -185,24 +168,24 @@ func (q *Queries) GetGameSessionStats(ctx context.Context, gameID int64) (GetGam
 	return i, err
 }
 
-const listGameTypes = `-- name: ListGameTypes :many
-SELECT DISTINCT type FROM games WHERE type IS NOT NULL ORDER BY type
+const listGameLabels = `-- name: ListGameLabels :many
+SELECT labels FROM games WHERE labels IS NOT NULL AND id != ?1
 `
 
-// DISTINCT uses the column's NOCASE collation, so case variants collapse.
-func (q *Queries) ListGameTypes(ctx context.Context) ([]sql.NullString, error) {
-	rows, err := q.db.QueryContext(ctx, listGameTypes)
+// The labels of every game except exclude_id (R8), comma-separated.
+func (q *Queries) ListGameLabels(ctx context.Context, excludeID int64) ([]sql.NullString, error) {
+	rows, err := q.db.QueryContext(ctx, listGameLabels, excludeID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	items := []sql.NullString{}
 	for rows.Next() {
-		var type_ sql.NullString
-		if err := rows.Scan(&type_); err != nil {
+		var labels sql.NullString
+		if err := rows.Scan(&labels); err != nil {
 			return nil, err
 		}
-		items = append(items, type_)
+		items = append(items, labels)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -214,7 +197,7 @@ func (q *Queries) ListGameTypes(ctx context.Context) ([]sql.NullString, error) {
 }
 
 const listGames = `-- name: ListGames :many
-SELECT id, name, type, min_players, max_players, est_minutes, year, is_coop, portable, bgg_link, notes, created_at, archived_at FROM games ORDER BY name
+SELECT id, name, labels, min_players, max_players, est_minutes, year, is_coop, portable, bgg_link, notes, created_at, archived_at FROM games ORDER BY name
 `
 
 func (q *Queries) ListGames(ctx context.Context) ([]Game, error) {
@@ -229,7 +212,7 @@ func (q *Queries) ListGames(ctx context.Context) ([]Game, error) {
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
-			&i.Type,
+			&i.Labels,
 			&i.MinPlayers,
 			&i.MaxPlayers,
 			&i.EstMinutes,
@@ -256,15 +239,15 @@ func (q *Queries) ListGames(ctx context.Context) ([]Game, error) {
 
 const updateGame = `-- name: UpdateGame :one
 UPDATE games
-SET name = ?, type = ?, min_players = ?, max_players = ?, est_minutes = ?, year = ?,
+SET name = ?, labels = ?, min_players = ?, max_players = ?, est_minutes = ?, year = ?,
     is_coop = ?, portable = ?, bgg_link = ?, notes = ?, archived_at = ?
 WHERE id = ?
-RETURNING id, name, type, min_players, max_players, est_minutes, year, is_coop, portable, bgg_link, notes, created_at, archived_at
+RETURNING id, name, labels, min_players, max_players, est_minutes, year, is_coop, portable, bgg_link, notes, created_at, archived_at
 `
 
 type UpdateGameParams struct {
 	Name       string
-	Type       sql.NullString
+	Labels     sql.NullString
 	MinPlayers sql.NullInt64
 	MaxPlayers sql.NullInt64
 	EstMinutes sql.NullInt64
@@ -280,7 +263,7 @@ type UpdateGameParams struct {
 func (q *Queries) UpdateGame(ctx context.Context, arg UpdateGameParams) (Game, error) {
 	row := q.db.QueryRowContext(ctx, updateGame,
 		arg.Name,
-		arg.Type,
+		arg.Labels,
 		arg.MinPlayers,
 		arg.MaxPlayers,
 		arg.EstMinutes,
@@ -296,7 +279,7 @@ func (q *Queries) UpdateGame(ctx context.Context, arg UpdateGameParams) (Game, e
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
-		&i.Type,
+		&i.Labels,
 		&i.MinPlayers,
 		&i.MaxPlayers,
 		&i.EstMinutes,

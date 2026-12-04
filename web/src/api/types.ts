@@ -20,7 +20,7 @@ export interface MemberPatch {
 export interface Game {
   id: number
   name: string
-  type: string | null
+  labels: string[]
   min_players: number | null
   max_players: number | null
   est_minutes: number | null
@@ -42,7 +42,7 @@ export interface Game {
 
 export interface GameInput {
   name?: string
-  type?: string | null
+  labels?: string[]
   min_players?: number | null
   max_players?: number | null
   est_minutes?: number | null
@@ -60,7 +60,8 @@ export type SortOrder = 'asc' | 'desc'
 
 export interface GameListQuery {
   q?: string
-  type?: string
+  /** Games must have all of these labels. */
+  label?: string[]
   portable?: boolean
   coop?: boolean
   /** Default: active only. */

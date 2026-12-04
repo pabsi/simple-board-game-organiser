@@ -100,7 +100,8 @@
     "invalid_bgg_link": "Debe ser un enlace https://boardgamegeek.com/…",
     "in_future": "La fecha no puede estar en el futuro.",
     "not_found": "Ya no existe.",
-    "archived": "Aquí no se pueden usar elementos archivados."
+    "archived": "Aquí no se pueden usar elementos archivados.",
+    "too_many": "Como máximo 10 etiquetas."
   },
   "notFound": {
     "heading": "Página no encontrada",
@@ -114,7 +115,7 @@
     "editTitle": "Editar juego",
     "backToList": "Todos los juegos",
     "search": "Buscar por nombre",
-    "allTypes": "Todos los tipos",
+    "allLabels": "Todas las etiquetas",
     "coopOnly": "Solo cooperativos",
     "portableOnly": "Solo portátiles",
     "showArchived": "Mostrar archivados",
@@ -143,14 +144,14 @@
     "restore": "Restaurar",
     "viewOnBgg": "Ver en BoardGameGeek",
     "addedOn": "Añadido",
-    "typeHelp": "Elige un tipo existente o escribe uno nuevo.",
+    "labelsHelp": "Separa las etiquetas con comas. Elige existentes o escribe nuevas.",
     "portableHelp": "Ideal para viajar: ocupa poco espacio.",
     "cannotDelete": "Jugado una vez: este juego se puede archivar, pero no eliminar. | Jugado {n} veces: este juego se puede archivar, pero no eliminar.",
     "deleteTitle": "¿Eliminar juego?",
     "deleteMessage": "«{name}» se eliminará para siempre. No se puede deshacer.",
     "fields": {
       "name": "Nombre",
-      "type": "Tipo",
+      "labels": "Etiquetas",
       "players": "Jugadores",
       "minPlayers": "Mín. jugadores",
       "maxPlayers": "Máx. jugadores",

@@ -100,7 +100,8 @@
     "invalid_bgg_link": "Must be an https://boardgamegeek.com/… link.",
     "in_future": "The date cannot be in the future.",
     "not_found": "It no longer exists.",
-    "archived": "Archived items cannot be used here."
+    "archived": "Archived items cannot be used here.",
+    "too_many": "At most 10 labels."
   },
   "notFound": {
     "heading": "Page not found",
@@ -114,7 +115,7 @@
     "editTitle": "Edit game",
     "backToList": "All games",
     "search": "Search by name",
-    "allTypes": "All types",
+    "allLabels": "All labels",
     "coopOnly": "Co-op only",
     "portableOnly": "Portable only",
     "showArchived": "Show archived",
@@ -143,14 +144,14 @@
     "restore": "Restore",
     "viewOnBgg": "View on BoardGameGeek",
     "addedOn": "Added",
-    "typeHelp": "Pick an existing type or type a new one.",
+    "labelsHelp": "Separate labels with commas. Pick existing ones or type new ones.",
     "portableHelp": "Travel-friendly: takes up little space.",
     "cannotDelete": "Played once: this game can be archived but not deleted. | Played {n} times: this game can be archived but not deleted.",
     "deleteTitle": "Delete game?",
     "deleteMessage": "“{name}” will be permanently deleted. This cannot be undone.",
     "fields": {
       "name": "Name",
-      "type": "Type",
+      "labels": "Labels",
       "players": "Players",
       "minPlayers": "Min players",
       "maxPlayers": "Max players",

@@ -39,17 +39,17 @@ func TestCreateGame(t *testing.T) {
 	completeSetup(t, h, "Ana")
 
 	g := createGame(t, h, map[string]any{
-		"name": "  Catan ", "type": " Strategy ", "min_players": 3, "max_players": 4,
+		"name": "  Catan ", "labels": []string{" Strategy ", "", "Trading, strategy"}, "min_players": 3, "max_players": 4,
 		"est_minutes": 90, "year": 1995, "is_coop": false, "portable": true,
 		"bgg_link": "https://boardgamegeek.com/boardgame/13/catan", "notes": "Seafarers expansion too",
 	})
-	if g.ID == 0 || g.Name != "Catan" || *g.Type != "Strategy" || *g.MinPlayers != 3 || *g.MaxPlayers != 4 ||
+	if g.ID == 0 || g.Name != "Catan" || fmt.Sprint(g.Labels) != "[Strategy Trading]" || *g.MinPlayers != 3 || *g.MaxPlayers != 4 ||
 		*g.EstMinutes != 90 || *g.Year != 1995 || g.IsCoop || !g.Portable || g.SessionCount != 0 || g.ArchivedAt != nil {
 		t.Errorf("created = %+v", g)
 	}
 
-	minimal := createGame(t, h, map[string]any{"name": "Azul", "type": "", "notes": "  "})
-	if minimal.Type != nil || minimal.Notes != nil || minimal.MinPlayers != nil || minimal.IsCoop || minimal.Portable {
+	minimal := createGame(t, h, map[string]any{"name": "Azul", "labels": []string{" "}, "notes": "  "})
+	if len(minimal.Labels) != 0 || minimal.Notes != nil || minimal.MinPlayers != nil || minimal.IsCoop || minimal.Portable {
 		t.Errorf("minimal = %+v, want empty strings stored as null and defaults", minimal)
 	}
 
@@ -69,9 +69,10 @@ func TestGameValidation(t *testing.T) {
 		code  string
 	}{
 		{"name required", map[string]any{"name": " "}, "name", "required"},
-		{"name missing", map[string]any{"type": "x"}, "name", "required"},
+		{"name missing", map[string]any{"notes": "x"}, "name", "required"},
 		{"name too long", map[string]any{"name": long(101)}, "name", "too_long"},
-		{"type too long", map[string]any{"name": "X", "type": long(41)}, "type", "too_long"},
+		{"label too long", map[string]any{"name": "X", "labels": []string{"ok", long(41)}}, "labels", "too_long"},
+		{"too many labels", map[string]any{"name": "X", "labels": strings.Split("a,b,c,d,e,f,g,h,i,j,k", ",")}, "labels", "too_many"},
 		{"notes too long", map[string]any{"name": "X", "notes": long(2001)}, "notes", "too_long"},
 		{"min players zero (R10)", map[string]any{"name": "X", "min_players": 0}, "min_players", "out_of_range"},
 		{"max players too high", map[string]any{"name": "X", "max_players": 100}, "max_players", "out_of_range"},
@@ -100,40 +101,40 @@ func TestGameValidation(t *testing.T) {
 	}
 }
 
-func TestGameTypes(t *testing.T) {
+func TestGameLabels(t *testing.T) {
 	h := newTestHandler(t)
 	completeSetup(t, h, "Ana")
 
-	createGame(t, h, map[string]any{"name": "Dominion", "type": "Deck building"})
-	// R8: same type in a different case reuses the existing spelling.
-	g := createGame(t, h, map[string]any{"name": "Clank!", "type": "deck BUILDING"})
-	if *g.Type != "Deck building" {
-		t.Errorf("type = %q, want existing spelling %q", *g.Type, "Deck building")
+	createGame(t, h, map[string]any{"name": "Dominion", "labels": []string{"Deck building", "Card game"}})
+	// R8: a label in a different case reuses the existing spelling.
+	g := createGame(t, h, map[string]any{"name": "Clank!", "labels": []string{"deck BUILDING", "Adventure"}})
+	if fmt.Sprint(g.Labels) != "[Deck building Adventure]" {
+		t.Errorf("labels = %v, want existing spelling of Deck building", g.Labels)
 	}
-	createGame(t, h, map[string]any{"name": "Gloomhaven", "type": "Dungeon crawler"})
-	createGame(t, h, map[string]any{"name": "Uno", "type": "Casual"})
+	createGame(t, h, map[string]any{"name": "Gloomhaven", "labels": []string{"Dungeon crawler"}})
+	createGame(t, h, map[string]any{"name": "Uno", "labels": []string{"Casual", "Card game"}})
 
 	got := func(q string) string {
-		rec := do(t, h, http.MethodGet, "/api/game-types"+q, nil)
+		rec := do(t, h, http.MethodGet, "/api/game-labels"+q, nil)
 		expect(t, rec, http.StatusOK)
 		return fmt.Sprint(decode[[]string](t, rec))
 	}
-	if g := got(""); g != "[Casual Deck building Dungeon crawler]" {
-		t.Errorf("all types = %s", g)
+	if g := got(""); g != "[Adventure Card game Casual Deck building Dungeon crawler]" {
+		t.Errorf("all labels = %s", g)
 	}
-	if g := got("?q=D"); g != "[Deck building Dungeon crawler]" {
-		t.Errorf("types matching D = %s", g)
+	if g := got("?q=D"); g != "[Adventure Card game Deck building Dungeon crawler]" {
+		t.Errorf("labels matching D = %s", g)
 	}
 	if g := got("?q=build"); g != "[Deck building]" {
-		t.Errorf("types matching build = %s", g)
+		t.Errorf("labels matching build = %s", g)
 	}
 
-	// Changing the case of a game's own type is allowed when no other game uses it.
+	// Changing the case of a game's own label is allowed when no other game uses it.
 	uno := fmt.Sprintf("/api/games/%d", 4)
-	rec := do(t, h, http.MethodPatch, uno, map[string]any{"type": "CASUAL"})
+	rec := do(t, h, http.MethodPatch, uno, map[string]any{"labels": []string{"CASUAL", "card game"}})
 	expect(t, rec, http.StatusOK)
-	if g := decode[gameJSON](t, rec); *g.Type != "CASUAL" {
-		t.Errorf("type = %q, want CASUAL", *g.Type)
+	if g := decode[gameJSON](t, rec); fmt.Sprint(g.Labels) != "[CASUAL Card game]" {
+		t.Errorf("labels = %v, want [CASUAL Card game]", g.Labels)
 	}
 }
 
@@ -141,10 +142,10 @@ func TestListGamesFiltersAndSorts(t *testing.T) {
 	h := newTestHandler(t)
 	completeSetup(t, h, "Ana")
 
-	createGame(t, h, map[string]any{"name": "Zombicide", "type": "Co-op", "is_coop": true, "max_players": 6, "est_minutes": 120, "year": 2012})
-	createGame(t, h, map[string]any{"name": "Árbol", "type": "Casual", "portable": true, "max_players": 4, "year": 2020})
-	createGame(t, h, map[string]any{"name": "azul", "type": "Abstract", "max_players": 4, "est_minutes": 45, "year": 2017})
-	createGame(t, h, map[string]any{"name": "Hanabi", "type": "Casual", "is_coop": true, "portable": true, "max_players": 5, "est_minutes": 25})
+	createGame(t, h, map[string]any{"name": "Zombicide", "labels": []string{"Co-op", "Zombies"}, "is_coop": true, "max_players": 6, "est_minutes": 120, "year": 2012})
+	createGame(t, h, map[string]any{"name": "Árbol", "labels": []string{"Casual"}, "portable": true, "max_players": 4, "year": 2020})
+	createGame(t, h, map[string]any{"name": "azul", "labels": []string{"Abstract"}, "max_players": 4, "est_minutes": 45, "year": 2017})
+	createGame(t, h, map[string]any{"name": "Hanabi", "labels": []string{"Casual", "Co-op"}, "is_coop": true, "portable": true, "max_players": 5, "est_minutes": 25})
 	old := createGame(t, h, map[string]any{"name": "Monopoly", "archived": true})
 	if old.ArchivedAt == nil {
 		t.Fatal("game created with archived: true is not archived")
@@ -157,7 +158,9 @@ func TestListGamesFiltersAndSorts(t *testing.T) {
 		{"?archived=true", "[Monopoly]"},
 		{"?archived=all", "[Árbol azul Hanabi Monopoly Zombicide]"},
 		{"?q=AN", "[Hanabi]"},
-		{"?type=casual", "[Árbol Hanabi]"},
+		{"?label=casual", "[Árbol Hanabi]"},
+		{"?label=co-op&label=CASUAL", "[Hanabi]"}, // all labels must match
+		{"?label=co", "[]"},                       // whole labels only
 		{"?portable=true", "[Árbol Hanabi]"},
 		{"?coop=true", "[Hanabi Zombicide]"},
 		{"?coop=false&portable=true", "[Árbol]"},
@@ -184,19 +187,19 @@ func TestListGamesFiltersAndSorts(t *testing.T) {
 func TestUpdateGame(t *testing.T) {
 	h := newTestHandler(t)
 	completeSetup(t, h, "Ana")
-	g := createGame(t, h, map[string]any{"name": "Catan", "type": "Strategy", "min_players": 3, "max_players": 4, "notes": "n"})
+	g := createGame(t, h, map[string]any{"name": "Catan", "labels": []string{"Strategy"}, "min_players": 3, "max_players": 4, "notes": "n"})
 	path := fmt.Sprintf("/api/games/%d", g.ID)
 
 	rec := do(t, h, http.MethodPatch, path, map[string]any{"name": "Catan (5th ed.)", "portable": true})
 	expect(t, rec, http.StatusOK)
 	u := decode[gameJSON](t, rec)
-	if u.Name != "Catan (5th ed.)" || !u.Portable || *u.Type != "Strategy" || *u.MinPlayers != 3 || *u.Notes != "n" {
+	if u.Name != "Catan (5th ed.)" || !u.Portable || fmt.Sprint(u.Labels) != "[Strategy]" || *u.MinPlayers != 3 || *u.Notes != "n" {
 		t.Errorf("updated = %+v, want absent fields unchanged", u)
 	}
 
-	u = decode[gameJSON](t, do(t, h, http.MethodPatch, path, `{"type": null, "notes": "", "max_players": null}`))
-	if u.Type != nil || u.Notes != nil || u.MaxPlayers != nil || *u.MinPlayers != 3 {
-		t.Errorf("updated = %+v, want type, notes and max_players cleared", u)
+	u = decode[gameJSON](t, do(t, h, http.MethodPatch, path, `{"labels": null, "notes": "", "max_players": null}`))
+	if len(u.Labels) != 0 || u.Notes != nil || u.MaxPlayers != nil || *u.MinPlayers != 3 {
+		t.Errorf("updated = %+v, want labels, notes and max_players cleared", u)
 	}
 
 	// R10 is checked against the merged values.

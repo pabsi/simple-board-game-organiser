@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * Free-text input with suggestions from existing game types (R8), following
- * the WAI-ARIA combobox pattern: arrows move, Enter picks, Escape closes.
+ * Comma-separated labels input. Suggests existing labels (R8) for the label
+ * being typed, following the WAI-ARIA combobox pattern: arrows move, Enter
+ * picks, Escape closes.
  */
 import { computed, ref } from 'vue'
 import { api } from '../api'
@@ -17,15 +18,17 @@ const listId = computed(() => `${props.id}-listbox`)
 let timer: ReturnType<typeof setTimeout> | undefined
 let seq = 0
 
-function load(q: string) {
+function load(value = model.value) {
+  const parts = value.split(',').map((p) => p.trim().toLowerCase())
+  const typed = parts.pop()!
   clearTimeout(timer)
   timer = setTimeout(async () => {
     const mine = ++seq
     try {
-      const found = await api.listGameTypes(q.trim())
+      const found = await api.listGameLabels(typed)
       if (mine !== seq) return // a newer request is in flight
-      // Hide the suggestion that is exactly what was typed.
-      options.value = found.filter((o) => o !== q.trim())
+      // Hide labels already entered, including the one being typed.
+      options.value = found.filter((o) => o.toLowerCase() !== typed && !parts.includes(o.toLowerCase()))
       active.value = -1
       open.value = options.value.length > 0
     } catch {
@@ -35,14 +38,16 @@ function load(q: string) {
 }
 
 function pick(option: string) {
-  model.value = option
-  open.value = false
+  const parts = model.value.split(',').slice(0, -1).map((p) => p.trim()).filter(Boolean)
+  const next = [...parts, option].join(', ') + ', '
+  model.value = next
+  load(next) // model.value updates only after the parent re-renders
 }
 
 function onKeydown(e: KeyboardEvent) {
   if (e.key === 'ArrowDown') {
     e.preventDefault()
-    if (!open.value) return load(model.value)
+    if (!open.value) return load()
     active.value = (active.value + 1) % options.value.length
   } else if (e.key === 'ArrowUp' && open.value) {
     e.preventDefault()
@@ -65,15 +70,15 @@ function onKeydown(e: KeyboardEvent) {
       type="text"
       role="combobox"
       autocomplete="off"
-      maxlength="40"
+      maxlength="500"
       aria-autocomplete="list"
       :aria-expanded="open"
       :aria-controls="listId"
       :aria-activedescendant="open && active >= 0 ? `${listId}-${active}` : undefined"
       :aria-invalid="invalid ? 'true' : undefined"
       :aria-describedby="describedby"
-      @input="load(model)"
-      @focus="load(model)"
+      @input="load()"
+      @focus="load()"
       @blur="open = false"
       @keydown="onKeydown"
     />

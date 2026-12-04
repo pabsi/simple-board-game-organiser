@@ -11,7 +11,7 @@ import (
 type Game struct {
 	ID         int64
 	Name       string
-	Type       sql.NullString
+	Labels     sql.NullString
 	MinPlayers sql.NullInt64
 	MaxPlayers sql.NullInt64
 	EstMinutes sql.NullInt64

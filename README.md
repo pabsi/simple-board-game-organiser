@@ -7,7 +7,7 @@ A small self-hosted web app for a family to keep track of its board games: what 
 ## What it does (v1)
 
 - **Setup wizard** on first run to define the family members. There are no user accounts or logins.
-- **Games catalogue** with player count, estimated duration, type (for example deck building or roleplay, with autocomplete), co-op and travel-friendly flags, and a link to the game's BoardGameGeek page.
+- **Games catalogue** with player count, estimated duration, labels (for example deck building and roleplay; several per game, with autocomplete and filtering), co-op and travel-friendly flags, and a link to the game's BoardGameGeek page.
 - **Play sessions**: date, duration, who played, and notes.
 - **Ratings** of 1–5 stars, one per member per game. A member can only rate a game after playing it, and can change their rating later.
 - **Stats**: most played games, total playtime, average ratings, each member's favourites, and games not played in a while.
