@@ -10,3 +10,4 @@ internal/web/dist/
 *.db-wal
 *.db-shm
 /data/
+/backups/

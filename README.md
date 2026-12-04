@@ -35,7 +35,24 @@ make docker-down   # stop it (the data volume is kept)
 
 ### Backup and restore
 
-The database lives in the Docker volume `simple-board-game-organiser_bgdata`. Make backups with the built-in command, which uses SQLite's [`VACUUM INTO`](https://www.sqlite.org/lang_vacuum.html). It is safe while the app is running. Don't copy `app.db` directly: changes still in its `-wal` file would be missing from the copy.
+The database lives in the Docker volume `simple-board-game-organiser_bgdata`.
+
+The quickest way is with Make, which writes SQL dumps to `backups/` (not committed). It needs `sqlite3` on the host and the Docker app running:
+
+```sh
+make backup            # backups/<date>-{games,members,sessions,settings}.sql
+make backup-games      # only backups/<date>-games.sql (also -members, -sessions)
+make restore-db 2026-12-04
+```
+
+- **What each file holds:** `sessions` includes each session's players, its winners and the ratings.
+- **What a restore does:** each file *replaces* the rows of its tables. `restore-db` applies that date's files to a copy of the database, then checks that no row points at a missing game, member or session. Only then does it stop the app, swap the copy in, and start the app again.
+- **If something goes wrong:** the database from just before the restore is kept as `backups/pre-restore-<time>.db`.
+- **Limits:**
+  - A second backup on the same day overwrites that day's files.
+  - Dumps only restore into the same schema version they were made from.
+
+Alternatively, make backups with the built-in command, which uses SQLite's [`VACUUM INTO`](https://www.sqlite.org/lang_vacuum.html). It is safe while the app is running. Don't copy `app.db` directly: changes still in its `-wal` file would be missing from the copy.
 
 ```sh
 # Back up and copy the file out of the container
