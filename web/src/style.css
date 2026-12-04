@@ -132,6 +132,22 @@ input[type='color'] {
 /* A row of form controls that wraps on narrow screens. */
 /* .button-cell lines a button up with labelled inputs: the ::before spacer
    takes the place of a label's text line (Pico: label margin 0.375 × spacing). */
+/* Denser rows for long lists (Players page). */
+table.compact td {
+  padding-block: 0.3rem;
+}
+
+table.compact input[type='color'] {
+  width: 3rem;
+  height: 2rem;
+  padding: 0.15rem;
+  margin: 0;
+}
+
+table.compact .actions {
+  margin: 0;
+}
+
 .button-cell::before {
   content: '\00a0';
   display: block;
@@ -420,6 +436,20 @@ dl.details dd {
   list-style: none;
   margin: 0;
   white-space: nowrap;
+}
+
+/* Same footprint as .color-dot, so names stay aligned. */
+.winner-icon {
+  display: inline-block;
+  width: 1rem;
+  margin-right: 0.5rem;
+  font-size: 0.9em;
+  text-align: center;
+}
+
+.player-list mark {
+  padding: 0.1em 0.45em;
+  border-radius: 0.4em;
 }
 
 .notes-cell {
