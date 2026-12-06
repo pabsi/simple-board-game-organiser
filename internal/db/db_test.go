@@ -76,8 +76,8 @@ func TestFileDatabaseUsesWALAndReopens(t *testing.T) {
 	if err := conn.QueryRow("SELECT MAX(version_id) FROM goose_db_version").Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != 6 {
-		t.Errorf("schema version = %d, want 6", version)
+	if version != 7 {
+		t.Errorf("schema version = %d, want 7", version)
 	}
 }
 

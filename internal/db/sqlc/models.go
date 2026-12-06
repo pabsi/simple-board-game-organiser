@@ -19,7 +19,6 @@ type Game struct {
 	Portable   int64
 	Link       sql.NullString
 	Notes      sql.NullString
-	CreatedAt  string
 	ArchivedAt sql.NullString
 	Image      sql.NullString
 }

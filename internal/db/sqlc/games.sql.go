@@ -24,7 +24,7 @@ func (q *Queries) CountGameSessions(ctx context.Context, gameID int64) (int64, e
 const createGame = `-- name: CreateGame :one
 INSERT INTO games (name, labels, min_players, max_players, est_minutes, is_coop, portable, link, image, notes)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, name, labels, min_players, max_players, est_minutes, is_coop, portable, link, notes, created_at, archived_at, image
+RETURNING id, name, labels, min_players, max_players, est_minutes, is_coop, portable, link, notes, archived_at, image
 `
 
 type CreateGameParams struct {
@@ -65,7 +65,6 @@ func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (Game, e
 		&i.Portable,
 		&i.Link,
 		&i.Notes,
-		&i.CreatedAt,
 		&i.ArchivedAt,
 		&i.Image,
 	)
@@ -126,7 +125,7 @@ func (q *Queries) GameSessionStats(ctx context.Context) ([]GameSessionStatsRow, 
 }
 
 const getGame = `-- name: GetGame :one
-SELECT id, name, labels, min_players, max_players, est_minutes, is_coop, portable, link, notes, created_at, archived_at, image FROM games WHERE id = ?
+SELECT id, name, labels, min_players, max_players, est_minutes, is_coop, portable, link, notes, archived_at, image FROM games WHERE id = ?
 `
 
 func (q *Queries) GetGame(ctx context.Context, id int64) (Game, error) {
@@ -143,7 +142,6 @@ func (q *Queries) GetGame(ctx context.Context, id int64) (Game, error) {
 		&i.Portable,
 		&i.Link,
 		&i.Notes,
-		&i.CreatedAt,
 		&i.ArchivedAt,
 		&i.Image,
 	)
@@ -197,7 +195,7 @@ func (q *Queries) ListGameLabels(ctx context.Context, excludeID int64) ([]sql.Nu
 }
 
 const listGames = `-- name: ListGames :many
-SELECT id, name, labels, min_players, max_players, est_minutes, is_coop, portable, link, notes, created_at, archived_at, image FROM games ORDER BY name
+SELECT id, name, labels, min_players, max_players, est_minutes, is_coop, portable, link, notes, archived_at, image FROM games ORDER BY name
 `
 
 func (q *Queries) ListGames(ctx context.Context) ([]Game, error) {
@@ -220,7 +218,6 @@ func (q *Queries) ListGames(ctx context.Context) ([]Game, error) {
 			&i.Portable,
 			&i.Link,
 			&i.Notes,
-			&i.CreatedAt,
 			&i.ArchivedAt,
 			&i.Image,
 		); err != nil {
@@ -256,7 +253,7 @@ UPDATE games
 SET name = ?, labels = ?, min_players = ?, max_players = ?, est_minutes = ?,
     is_coop = ?, portable = ?, link = ?, image = ?, notes = ?, archived_at = ?
 WHERE id = ?
-RETURNING id, name, labels, min_players, max_players, est_minutes, is_coop, portable, link, notes, created_at, archived_at, image
+RETURNING id, name, labels, min_players, max_players, est_minutes, is_coop, portable, link, notes, archived_at, image
 `
 
 type UpdateGameParams struct {
@@ -301,7 +298,6 @@ func (q *Queries) UpdateGame(ctx context.Context, arg UpdateGameParams) (Game, e
 		&i.Portable,
 		&i.Link,
 		&i.Notes,
-		&i.CreatedAt,
 		&i.ArchivedAt,
 		&i.Image,
 	)

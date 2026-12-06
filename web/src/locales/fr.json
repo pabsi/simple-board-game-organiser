@@ -146,7 +146,6 @@
     "desc": "Décroissant ↓",
     "sorts": {
       "name": "Nom",
-      "created": "Date d'ajout",
       "duration": "Durée",
       "players": "Joueurs max",
       "plays": "Nombre de parties",
@@ -163,7 +162,6 @@
     "archive": "Archiver",
     "restore": "Restaurer",
     "viewOn": "Voir sur {site}",
-    "addedOn": "Ajouté",
     "labelsHelp": "Tape une étiquette et appuie sur virgule ou Entrée. Choisis-en d'existantes ou crée-en de nouvelles.",
     "removeLabel": "Retirer {label}",
     "portableHelp": "Idéal en voyage : prend peu de place.",

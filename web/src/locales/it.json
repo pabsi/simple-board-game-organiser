@@ -146,7 +146,6 @@
     "desc": "Decrescente ↓",
     "sorts": {
       "name": "Nome",
-      "created": "Data di aggiunta",
       "duration": "Durata",
       "players": "Giocatori max",
       "plays": "Volte giocato",
@@ -163,7 +162,6 @@
     "archive": "Archivia",
     "restore": "Ripristina",
     "viewOn": "Vedi su {site}",
-    "addedOn": "Aggiunto",
     "labelsHelp": "Scrivi un'etichetta e premi virgola o Invio. Scegli quelle esistenti o scrivine di nuove.",
     "removeLabel": "Rimuovi {label}",
     "portableHelp": "Da viaggio: occupa poco spazio.",

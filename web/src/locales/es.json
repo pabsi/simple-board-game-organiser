@@ -146,7 +146,6 @@
     "desc": "Descendente ↓",
     "sorts": {
       "name": "Nombre",
-      "created": "Añadido",
       "duration": "Duración",
       "players": "Máx. jugadores",
       "plays": "Veces jugado",
@@ -163,7 +162,6 @@
     "archive": "Archivar",
     "restore": "Restaurar",
     "viewOn": "Ver en {site}",
-    "addedOn": "Añadido",
     "labelsHelp": "Escribe una etiqueta y pulsa coma o Intro. Elige existentes o escribe nuevas.",
     "removeLabel": "Quitar {label}",
     "portableHelp": "Ideal para viajar: ocupa poco espacio.",
@@ -173,7 +171,7 @@
     "fields": {
       "name": "Nombre",
       "labels": "Etiquetas",
-      "players": "Jug.",
+      "players": "Jugadores",
       "minPlayers": "Mín. jugadores",
       "maxPlayers": "Máx. jugadores",
       "estMinutes": "Duración",
