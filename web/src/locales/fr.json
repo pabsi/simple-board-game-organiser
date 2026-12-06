@@ -183,6 +183,7 @@
       "image": "URL de l'image"
     },
     "lastPlayed": "Dernière partie",
+    "avgDuration": "Durée moyenne",
     "never": "Jamais",
     "plays": "une fois | {n} fois",
     "logFirstSession": "Enregistre ta première partie !",

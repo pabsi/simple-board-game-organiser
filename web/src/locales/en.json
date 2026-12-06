@@ -183,6 +183,7 @@
       "image": "Picture URL"
     },
     "lastPlayed": "Last played",
+    "avgDuration": "Avg. duration",
     "never": "Never",
     "plays": "once | {n} times",
     "logFirstSession": "Log your first session!",

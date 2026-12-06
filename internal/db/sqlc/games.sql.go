@@ -90,7 +90,8 @@ func (q *Queries) DeleteGameRatings(ctx context.Context, gameID int64) error {
 }
 
 const gameSessionStats = `-- name: GameSessionStats :many
-SELECT game_id, COUNT(*) AS session_count, CAST(COALESCE(MAX(played_on), '') AS TEXT) AS last_played_on
+SELECT game_id, COUNT(*) AS session_count, CAST(COALESCE(MAX(played_on), '') AS TEXT) AS last_played_on,
+       CAST(COALESCE(ROUND(AVG(duration_minutes)), 0) AS INTEGER) AS avg_minutes
 FROM sessions
 GROUP BY game_id
 `
@@ -99,6 +100,7 @@ type GameSessionStatsRow struct {
 	GameID       int64
 	SessionCount int64
 	LastPlayedOn string
+	AvgMinutes   int64
 }
 
 func (q *Queries) GameSessionStats(ctx context.Context) ([]GameSessionStatsRow, error) {
@@ -110,7 +112,12 @@ func (q *Queries) GameSessionStats(ctx context.Context) ([]GameSessionStatsRow, 
 	items := []GameSessionStatsRow{}
 	for rows.Next() {
 		var i GameSessionStatsRow
-		if err := rows.Scan(&i.GameID, &i.SessionCount, &i.LastPlayedOn); err != nil {
+		if err := rows.Scan(
+			&i.GameID,
+			&i.SessionCount,
+			&i.LastPlayedOn,
+			&i.AvgMinutes,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -149,7 +156,8 @@ func (q *Queries) GetGame(ctx context.Context, id int64) (Game, error) {
 }
 
 const getGameSessionStats = `-- name: GetGameSessionStats :one
-SELECT COUNT(*) AS session_count, CAST(COALESCE(MAX(played_on), '') AS TEXT) AS last_played_on
+SELECT COUNT(*) AS session_count, CAST(COALESCE(MAX(played_on), '') AS TEXT) AS last_played_on,
+       CAST(COALESCE(ROUND(AVG(duration_minutes)), 0) AS INTEGER) AS avg_minutes
 FROM sessions
 WHERE game_id = ?
 `
@@ -157,12 +165,13 @@ WHERE game_id = ?
 type GetGameSessionStatsRow struct {
 	SessionCount int64
 	LastPlayedOn string
+	AvgMinutes   int64
 }
 
 func (q *Queries) GetGameSessionStats(ctx context.Context, gameID int64) (GetGameSessionStatsRow, error) {
 	row := q.db.QueryRowContext(ctx, getGameSessionStats, gameID)
 	var i GetGameSessionStatsRow
-	err := row.Scan(&i.SessionCount, &i.LastPlayedOn)
+	err := row.Scan(&i.SessionCount, &i.LastPlayedOn, &i.AvgMinutes)
 	return i, err
 }
 
