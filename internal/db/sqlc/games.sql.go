@@ -234,18 +234,23 @@ func (q *Queries) ListGames(ctx context.Context) ([]Game, error) {
 	return items, nil
 }
 
-const setGameImage = `-- name: SetGameImage :exec
-UPDATE games SET image = ? WHERE id = ?
+const setGameImage = `-- name: SetGameImage :execrows
+UPDATE games SET image = ? WHERE id = ? AND link IS ?
 `
 
 type SetGameImageParams struct {
 	Image sql.NullString
 	ID    int64
+	Link  sql.NullString
 }
 
-func (q *Queries) SetGameImage(ctx context.Context, arg SetGameImageParams) error {
-	_, err := q.db.ExecContext(ctx, setGameImage, arg.Image, arg.ID)
-	return err
+// Only while the link is the one the picture was fetched from.
+func (q *Queries) SetGameImage(ctx context.Context, arg SetGameImageParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setGameImage, arg.Image, arg.ID, arg.Link)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const updateGame = `-- name: UpdateGame :one

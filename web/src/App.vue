@@ -12,7 +12,7 @@ const route = useRoute()
 <template>
   <AppToolbar />
   <main v-if="route.meta.bare" class="container bare">
-    <RouterView />
+    <RouterView :key="route.path" />
   </main>
   <div v-else class="app-shell">
     <aside class="app-nav">
@@ -29,7 +29,8 @@ const route = useRoute()
       </nav>
     </aside>
     <main class="app-main">
-      <RouterView />
+      <!-- Keyed by path: a page opened for another id (e.g. /games/3 → /games/7) loads afresh; query changes keep it. -->
+      <RouterView :key="route.path" />
     </main>
   </div>
 </template>

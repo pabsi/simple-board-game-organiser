@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, ApiError, type Member, type MemberPatch } from '../api'
 import ColorDot from '../components/ColorDot.vue'
@@ -55,17 +55,28 @@ async function patch(member: Member, p: MemberPatch): Promise<boolean> {
   }
 }
 
+/** Rename swaps the row's button and form, so focus moves along or keyboard users lose their place. */
+function focusAfterRender(id: string) {
+  nextTick(() => document.getElementById(id)?.focus())
+}
+
 function startEdit(member: Member) {
   editingId.value = member.id
   editName.value = member.name
   editError.value = ''
+  focusAfterRender(`member-name-${member.id}`)
+}
+
+function stopEdit(member: Member) {
+  editingId.value = null
+  focusAfterRender(`rename-${member.id}`)
 }
 
 async function saveEdit(member: Member) {
   editError.value = ''
   try {
     replace(await api.updateMember(member.id, { name: editName.value.trim() }))
-    editingId.value = null
+    stopEdit(member)
   } catch (err) {
     editError.value =
       err instanceof ApiError && err.code === 'validation_failed' ? fieldMessage(err.fields.name) : errorMessage(err)
@@ -121,6 +132,7 @@ onMounted(load)
               <form v-if="editingId === m.id" class="form-row" @submit.prevent="saveEdit(m)">
                 <label class="grow">
                   <input
+                    :id="`member-name-${m.id}`"
                     v-model="editName"
                     type="text"
                     maxlength="50"
@@ -131,7 +143,7 @@ onMounted(load)
                 </label>
                 <div class="actions">
                   <button type="submit">{{ t('common.save') }}</button>
-                  <button type="button" class="secondary outline" @click="editingId = null">
+                  <button type="button" class="secondary outline" @click="stopEdit(m)">
                     {{ t('common.cancel') }}
                   </button>
                 </div>
@@ -154,7 +166,7 @@ onMounted(load)
             </td>
             <td>
               <div v-if="editingId !== m.id" class="actions">
-                <button type="button" class="secondary outline small" @click="startEdit(m)">{{ t('common.rename') }}</button>
+                <button :id="`rename-${m.id}`" type="button" class="secondary outline small" @click="startEdit(m)">{{ t('common.rename') }}</button>
                 <button
                   v-if="!m.archived_at"
                   type="button"

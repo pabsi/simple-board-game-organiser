@@ -376,7 +376,7 @@ func (p gameListParams) match(g sqlc.Game) bool {
 
 // listGames returns games filtered by q (name contains), label (repeatable; all must match), portable,
 // coop and archived (default: active only; true: archived only; all), sorted
-// by sort (name, created, duration, players, plays, last_played, rating) and
+// by sort (name, duration, players, plays, last_played, rating) and
 // order (asc, desc).
 // Names compare with Unicode collation, so accents sort next to their base letter.
 func (s *server) listGames(w http.ResponseWriter, r *http.Request) {
@@ -653,11 +653,13 @@ func (s *server) listGameLabels(w http.ResponseWriter, r *http.Request) {
 const fetchImageTimeout = 90 * time.Second
 
 // findImage is replaced in tests, so they do not reach the real websites.
+// shortcut: a package-level test hook, so tests that swap it must not call t.Parallel(); move it onto server if they ever do.
 var findImage = scrape.ImageURL
 
 // fetchGameImage sets a game's picture from its page on a supported website
 // (BoardGameGeek, Zacatrus). Pages behind a Cloudflare challenge are read through
-// FlareSolverr: the admin setting, else FLARESOLVERR_URL.
+// FlareSolverr: the admin setting, else FLARESOLVERR_URL. With the BGG API
+// enabled and a key set in the admin settings, BGG pictures come from its API.
 func (s *server) fetchGameImage(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(r)
 	if !ok {
@@ -687,13 +689,24 @@ func (s *server) fetchGameImage(w http.ResponseWriter, r *http.Request) {
 		writeInternal(w, r, err)
 		return
 	}
+	bggEnabled, err := getSetting(r.Context(), s.q, settingBGGEnabled)
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+	var bggKey string // the key is kept while the API is disabled, so only pass it when enabled
+	if bggEnabled == "true" {
+		if bggKey, err = getSetting(r.Context(), s.q, settingBGGAPIKey); err != nil {
+			writeInternal(w, r, err)
+			return
+		}
+	}
 
-	// shortcut: BGG pages are always scraped; use the BGG API module once it exists and an API key is set.
 	// Error ignored: without deadline support the server's WriteTimeout applies.
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(fetchImageTimeout + 5*time.Second))
 	ctx, cancel := context.WithTimeout(r.Context(), fetchImageTimeout)
 	defer cancel()
-	image, err := findImage(ctx, g.Link.String, cmp.Or(fsURL, s.flareSolverrURL))
+	image, err := findImage(ctx, g.Link.String, cmp.Or(fsURL, s.flareSolverrURL), bggKey)
 	switch {
 	case errors.Is(err, scrape.ErrChallenge):
 		writeError(w, http.StatusServiceUnavailable, "image_fetch_unavailable", "the website needs FlareSolverr: set its URL in the admin settings or FLARESOLVERR_URL")
@@ -703,8 +716,19 @@ func (s *server) fetchGameImage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, "image_fetch_failed", "could not get the picture from the website")
 		return
 	}
-	if err := s.q.SetGameImage(r.Context(), sqlc.SetGameImageParams{Image: sql.NullString{String: image, Valid: true}, ID: id}); err != nil {
+	// The same checks as a typed-in picture (R9), or the game could no longer be saved.
+	if utf8.RuneCountInString(image) > maxLinkLen || !isHTTPSURL(image) {
+		slog.Warn("fetch game image: invalid picture URL", "game_id", id, "link", g.Link.String, "image", image)
+		writeError(w, http.StatusBadGateway, "image_fetch_failed", "could not get the picture from the website")
+		return
+	}
+	n, err := s.q.SetGameImage(r.Context(), sqlc.SetGameImageParams{Image: sql.NullString{String: image, Valid: true}, ID: id, Link: g.Link})
+	if err != nil {
 		writeInternal(w, r, err)
+		return
+	}
+	if n == 0 { // edited or deleted while fetching: keep what the user did
+		writeError(w, http.StatusConflict, "game_changed", "the game changed while its picture was being fetched")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"image": image})

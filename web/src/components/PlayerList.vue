@@ -14,7 +14,7 @@ const { t } = useI18n()
       <!-- Winners: a trophy instead of the dot, and the name highlighted in their colour. -->
       <template v-if="p.won">
         <span class="winner-icon" aria-hidden="true">🏆</span>
-        <mark class="winner" :title="t('sessions.winner')" :style="p.color ? { background: p.color, color: textOn(p.color) } : undefined">
+        <mark :title="t('sessions.winner')" :style="p.color ? { background: p.color, color: textOn(p.color) } : undefined">
           {{ p.name }}
         </mark>
         <span class="visually-hidden"> ({{ t('sessions.winner') }})</span>

@@ -153,7 +153,7 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 | POST | `/api/games` | Create game |
 | GET | `/api/games/{id}` | Game detail (+ ratings, session summary) |
 | PATCH | `/api/games/{id}` | Edit / archive |
-| POST | `/api/games/{id}/fetch-image` | Set the game's `image` from its `link` page. Supported sites: BoardGameGeek and Zacatrus (`422 unsupported_site` otherwise; nothing is fetched). The page is requested directly; if Cloudflare answers with a challenge (`cf-mitigated: challenge`), it is read through FlareSolverr (admin setting, else `FLARESOLVERR_URL`), or `503 image_fetch_unavailable` without either. Also `409 game_has_no_link`, `502 image_fetch_failed`. Returns `{ "image": url }`. |
+| POST | `/api/games/{id}/fetch-image` | Set the game's `image` from its `link` page. Supported sites: BoardGameGeek and Zacatrus (`422 unsupported_site` otherwise; nothing is fetched). The page is requested directly; if Cloudflare answers with a challenge (`cf-mitigated: challenge`), it is read through FlareSolverr (admin setting, else `FLARESOLVERR_URL`), or `503 image_fetch_unavailable` without either. With the BGG API enabled and a key set (admin settings), pictures of BGG game, expansion and accessory pages come instead from the XML API2 (`GET https://boardgamegeek.com/xmlapi2/thing?id=…`, `Authorization: Bearer <key>`, its `<image>`); other BGG pages (e.g. versions) are still scraped. The picture URL must pass the same checks as `image` (R9), else `502 image_fetch_failed`. It is only saved if the game's link did not change meanwhile, else `409 game_changed`. Also `409 game_has_no_link`. Returns `{ "image": url }`. |
 | DELETE | `/api/games/{id}` | Delete if no sessions (R3; otherwise `409 game_has_sessions`). Leftover ratings (R7) are deleted with the game. |
 | GET | `/api/game-labels?q=` | Distinct labels for autocomplete |
 | GET | `/api/sessions?game_id=&member_id=&from=&to=` | List sessions, newest first, each with `game_name` and `players`. `from` and `to` are inclusive dates. |
@@ -175,7 +175,7 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 - `/sessions`, `/sessions/new`, `/sessions/:id/edit`. The session form ticks winners from the session's players.
 - `/scoreboards`: all-time winners (R12).
 - `/players`: manage players (members). `/settings` redirects there.
-- `/admin`: administration (cog icon in the toolbar). Accordions per website: "BoardGameGeek Settings" (a switch to use the BGG API and its API key, editable only while the switch is on; the API is not used yet) and "Zacatrus Settings" (nothing to set). Outside them: the FlareSolverr URL and "Fetch games pictures", which fetches, one at a time, the picture of every active game with a link and no picture, with a progress bar pinned to the bottom of the page.
+- `/admin`: administration (cog icon in the toolbar). Accordions per website: "BoardGameGeek Settings" (a switch to use the BGG API and its API key, editable only while the switch is on; with both set, BGG pictures come from the API) and "Zacatrus Settings" (nothing to set). Outside them: the FlareSolverr URL and "Fetch games pictures", which fetches, one at a time, the picture of every active game with a link and no picture, with a progress bar pinned to the bottom of the page.
 
 ### Labels autocomplete
 
@@ -189,8 +189,8 @@ The game form has one comma-separated labels input. A combobox component debounc
 
 ### i18n
 
-- `vue-i18n` with `locales/en.json` and `locales/es.json`. The structure allows adding more languages later.
-- Initial locale comes from `localStorage`, falling back to `navigator.language` and then `en`. It is switched with the flag buttons at the top right of every page (🇬🇧 English, 🇪🇸 Spanish). Next to them, a light/dark theme toggle starts from the system preference and remembers the choice (Pico CSS `data-theme`).
+- `vue-i18n` with `locales/{en,es,it,fr,de}.json`.
+- Initial locale comes from `localStorage`, falling back to `navigator.language` and then `en`. It is switched from the language button at the top right of every page, which opens a dialog listing the languages with their flags. Next to them, a light/dark theme toggle starts from the system preference and remembers the choice (Pico CSS `data-theme`).
 - Dates and numbers are formatted with `Intl` APIs for the active locale.
 - User data (game names, labels, notes) is not translated. API error `code`s map to translated messages.
 

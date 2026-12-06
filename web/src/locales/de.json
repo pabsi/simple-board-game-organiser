@@ -105,7 +105,8 @@
     "image_fetch_unavailable": "Eine Website verlangt eine Cloudflare-Prüfung: oben die FlareSolverr-URL (oder FLARESOLVERR_URL des Servers) angeben, um ihre Bilder abzurufen.",
     "image_fetch_failed": "Das Bild konnte nicht von der Website abgerufen werden.",
     "game_has_no_link": "Dieses Spiel hat keinen Link.",
-    "unsupported_site": "Bilder können nur von BoardGameGeek- und Zacatrus-Links abgerufen werden."
+    "unsupported_site": "Bilder können nur von BoardGameGeek- und Zacatrus-Links abgerufen werden.",
+    "game_changed": "Das Spiel wurde geändert, während sein Bild abgerufen wurde; versuche es erneut."
   },
   "fieldErrors": {
     "required": "Dieses Feld ist erforderlich.",

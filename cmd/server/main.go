@@ -84,6 +84,9 @@ func serve(cfg config.Config) error {
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
 		IdleTimeout:       60 * time.Second,
+		// SIGTERM cancels requests still running, so a picture fetch (up to 90 s) stops within
+		// the 10 s shutdown; database writes run in transactions, so a cancelled one leaves nothing half-written.
+		BaseContext: func(net.Listener) context.Context { return ctx },
 	}
 
 	errCh := make(chan error, 1)

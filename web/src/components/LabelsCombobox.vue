@@ -5,7 +5,7 @@
  * following the WAI-ARIA combobox pattern: arrows move, Enter picks, Escape
  * closes.
  */
-import { computed, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api } from '../api'
 
@@ -21,6 +21,7 @@ const listId = computed(() => `${props.id}-listbox`)
 
 let timer: ReturnType<typeof setTimeout> | undefined
 let seq = 0
+onUnmounted(() => clearTimeout(timer))
 
 /** Adds labels as chips, skipping blanks and case-insensitive duplicates. */
 function add(labels: string[]) {
@@ -81,6 +82,9 @@ function pick(option: string) {
 }
 
 function onBlur() {
+  // Drop a pending or in-flight load, or it reopens the list after focus has left.
+  clearTimeout(timer)
+  seq++
   open.value = false
   commit() // so a label typed without a comma is kept when saving
 }

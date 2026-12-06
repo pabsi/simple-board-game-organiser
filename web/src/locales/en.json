@@ -105,7 +105,8 @@
     "image_fetch_unavailable": "A website asked for a Cloudflare check: set the FlareSolverr URL above (or the server's FLARESOLVERR_URL) to fetch its pictures.",
     "image_fetch_failed": "Could not get the picture from the website.",
     "game_has_no_link": "This game has no link.",
-    "unsupported_site": "Pictures can only be fetched from BoardGameGeek and Zacatrus links."
+    "unsupported_site": "Pictures can only be fetched from BoardGameGeek and Zacatrus links.",
+    "game_changed": "The game was changed while its picture was being fetched; try again."
   },
   "fieldErrors": {
     "required": "This field is required.",

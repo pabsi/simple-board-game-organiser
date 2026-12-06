@@ -105,7 +105,8 @@
     "image_fetch_unavailable": "Un site a demandé une vérification Cloudflare : indiquez ci-dessus l'URL de FlareSolverr (ou FLARESOLVERR_URL du serveur) pour récupérer ses images.",
     "image_fetch_failed": "Impossible de récupérer l'image sur le site.",
     "game_has_no_link": "Ce jeu n'a pas de lien.",
-    "unsupported_site": "Les images ne peuvent être récupérées que depuis des liens BoardGameGeek et Zacatrus."
+    "unsupported_site": "Les images ne peuvent être récupérées que depuis des liens BoardGameGeek et Zacatrus.",
+    "game_changed": "Le jeu a été modifié pendant la récupération de son image ; réessayez."
   },
   "fieldErrors": {
     "required": "Ce champ est obligatoire.",

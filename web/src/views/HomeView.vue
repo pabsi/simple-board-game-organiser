@@ -77,7 +77,8 @@ onMounted(async () => {
             <header><strong>{{ t('home.mostPlayed') }}</strong></header>
             <ol v-if="stats.most_played.length">
               <li v-for="g in stats.most_played" :key="g.id">
-                <RouterLink :to="`/games/${g.id}`"><GameIcon :src="g.image" />{{ g.name }}</RouterLink>
+                <!-- Trimmed so the play count stays on the same line; screen readers get the full name. -->
+                <RouterLink :to="`/games/${g.id}`" :title="g.name"><GameIcon :src="g.image" /><span aria-hidden="true">{{ [...g.name].length > 25 ? `${[...g.name].slice(0, 25).join('')}…` : g.name }}</span><span class="visually-hidden">{{ g.name }}</span></RouterLink>
                 <span class="muted push-right">
                   <span aria-hidden="true">({{ g.session_count }})</span>
                   <span class="visually-hidden">{{ t('games.plays', { n: g.session_count }, g.session_count) }}</span>
@@ -100,7 +101,7 @@ onMounted(async () => {
 
           <article>
             <header><strong>{{ t('home.leastRecent') }}</strong></header>
-            <ul>
+            <ul v-if="stats.least_recently_played.length">
               <li v-for="g in stats.least_recently_played" :key="g.id">
                 <RouterLink :to="`/games/${g.id}`"><GameIcon :src="g.image" />{{ g.name }}</RouterLink>
                 <span class="muted">
@@ -108,6 +109,7 @@ onMounted(async () => {
                 </span>
               </li>
             </ul>
+            <p v-else class="muted">{{ t('sessions.noGames') }}</p>
           </article>
 
           <article>

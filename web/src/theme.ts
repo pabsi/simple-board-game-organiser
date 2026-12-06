@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 
-export type Theme = 'light' | 'dark'
+type Theme = 'light' | 'dark'
 const STORAGE_KEY = 'theme'
 
 /** Stored choice, else the system preference. Pico CSS reads data-theme on <html>. */

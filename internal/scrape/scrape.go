@@ -1,5 +1,6 @@
 // Package scrape finds a game's picture by reading its page on a supported
-// website: BoardGameGeek or Zacatrus. Pages behind a Cloudflare challenge are
+// website: BoardGameGeek or Zacatrus, or BoardGameGeek's XML API2 when given
+// an API key. Pages behind a Cloudflare challenge are
 // read through FlareSolverr (https://github.com/FlareSolverr/FlareSolverr).
 package scrape
 
@@ -14,12 +15,14 @@ import (
 // ErrUnsupportedSite means no scraper knows the link's website.
 var ErrUnsupportedSite = errors.New("unsupported website")
 
+const bggHost = "boardgamegeek.com"
+
 // sites maps each supported host to the function that finds the picture in its pages.
 var sites = map[string]func(page string) (string, error){
-	"boardgamegeek.com":     bggImage,
-	"www.boardgamegeek.com": bggImage,
-	"zacatrus.es":           zacatrusImage,
-	"www.zacatrus.es":       zacatrusImage,
+	bggHost:           bggImage,
+	"www." + bggHost:  bggImage,
+	"zacatrus.es":     zacatrusImage,
+	"www.zacatrus.es": zacatrusImage,
 }
 
 // Supported reports whether ImageURL knows the website of link.
@@ -39,16 +42,22 @@ func siteOf(link string) (func(string) (string, error), bool) {
 
 // ImageURL returns the picture of the game whose page is link. flareSolverrURL
 // may be empty: pages behind a Cloudflare challenge then fail with ErrChallenge.
-func ImageURL(ctx context.Context, link, flareSolverrURL string) (string, error) {
+// With a bggAPIKey, BGG game pictures come from the XML API2 instead of the page.
+func ImageURL(ctx context.Context, link, flareSolverrURL, bggAPIKey string) (string, error) {
 	find, ok := siteOf(link)
 	if !ok {
 		return "", ErrUnsupportedSite
 	}
-	page, err := getPage(ctx, link, flareSolverrURL)
-	if err != nil {
-		return "", err
+	var image string
+	var err error
+	if id := bggThingID(link); id != "" && bggAPIKey != "" {
+		image, err = bggAPIImage(ctx, id, bggAPIKey)
+	} else {
+		var page string
+		if page, err = getPage(ctx, link, flareSolverrURL); err == nil {
+			image, err = find(page)
+		}
 	}
-	image, err := find(page)
 	if err != nil {
 		return "", err
 	}

@@ -107,6 +107,12 @@ async function save() {
 function invalid(field: string) {
   return errors.value[field] ? 'true' : undefined
 }
+
+/** Back keeps the previous page's filters; opened directly (new tab, bookmark) there is no app page to go back to. */
+function cancel() {
+  if (history.state?.back) router.back()
+  else router.push(gameId.value === null ? '/games' : `/games/${gameId.value}`)
+}
 </script>
 
 <template>
@@ -181,7 +187,7 @@ function invalid(field: string) {
 
     <div class="actions">
       <button type="submit" :aria-busy="saving" :disabled="saving">{{ t('common.save') }}</button>
-      <button type="button" class="secondary outline" @click="router.back()">{{ t('common.cancel') }}</button>
+      <button type="button" class="secondary outline" @click="cancel">{{ t('common.cancel') }}</button>
     </div>
   </form>
 </template>

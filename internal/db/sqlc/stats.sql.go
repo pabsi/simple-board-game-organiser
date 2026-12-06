@@ -11,7 +11,7 @@ import (
 )
 
 const activeMemberRatings = `-- name: ActiveMemberRatings :many
-SELECT m.id AS member_id, m.name AS member_name, m.color, g.id AS game_id, g.name AS game_name, g.image AS game_image, r.stars
+SELECT m.id AS member_id, g.id AS game_id, g.name AS game_name, g.image AS game_image, r.stars
 FROM ratings r
 JOIN members m ON m.id = r.member_id
 JOIN games g ON g.id = r.game_id
@@ -20,13 +20,11 @@ ORDER BY m.id, r.stars DESC, r.updated_at DESC
 `
 
 type ActiveMemberRatingsRow struct {
-	MemberID   int64
-	MemberName string
-	Color      sql.NullString
-	GameID     int64
-	GameName   string
-	GameImage  sql.NullString
-	Stars      int64
+	MemberID  int64
+	GameID    int64
+	GameName  string
+	GameImage sql.NullString
+	Stars     int64
 }
 
 // Favourites are 4-5 star ratings, best first per member; ties go to the most recently rated.
@@ -41,8 +39,6 @@ func (q *Queries) ActiveMemberRatings(ctx context.Context) ([]ActiveMemberRating
 		var i ActiveMemberRatingsRow
 		if err := rows.Scan(
 			&i.MemberID,
-			&i.MemberName,
-			&i.Color,
 			&i.GameID,
 			&i.GameName,
 			&i.GameImage,

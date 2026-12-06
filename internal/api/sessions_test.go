@@ -75,7 +75,7 @@ func TestCreateSession(t *testing.T) {
 func TestSessionValidation(t *testing.T) {
 	f := newSessionFixture(t)
 	tomorrow := time.Now().UTC().AddDate(0, 0, 1).Format(time.DateOnly)
-	farFuture := time.Now().UTC().AddDate(0, 0, 3).Format(time.DateOnly)
+	farFuture := time.Now().UTC().AddDate(0, 0, 2).Format(time.DateOnly) // the first rejected day
 
 	valid := func(override map[string]any) map[string]any {
 		body := map[string]any{"game_id": f.catan.ID, "played_on": "2026-11-30", "duration_minutes": 60, "member_ids": []int64{f.ana.ID}}

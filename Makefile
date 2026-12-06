@@ -90,10 +90,14 @@ restore-db: ## Restore backups/<date>-*.sql into the Docker app: make restore-db
 	@ls $(BACKUP_DIR)/$(DATE)-*.sql >/dev/null 2>&1 || { echo "restore-db: no $(BACKUP_DIR)/$(DATE)-*.sql files" >&2; exit 1; }
 	@$(MAKE) -s prod-snapshot
 	@cp $(PROD_SNAPSHOT) $(BACKUP_DIR)/pre-restore-$$(date +%Y%m%dT%H%M%S).db
+	@# Triggers are off while loading: ratings kept after their session was deleted (R7) fail ratings_require_play_insert.
+	@sqlite3 -bail $(PROD_SNAPSHOT) "SELECT sql || ';' FROM sqlite_schema WHERE type = 'trigger'" > $(BACKUP_DIR)/.triggers.sql
+	@sqlite3 -bail $(PROD_SNAPSHOT) "SELECT 'DROP TRIGGER ' || name || ';' FROM sqlite_schema WHERE type = 'trigger'" | sqlite3 -bail $(PROD_SNAPSHOT)
 	@for k in games members sessions settings; do \
 		f=$(BACKUP_DIR)/$(DATE)-$$k.sql; [ -f $$f ] || continue; \
 		echo "restore-db: applying $$f"; sqlite3 -bail $(PROD_SNAPSHOT) < $$f || exit 1; \
 	done
+	@sqlite3 -bail $(PROD_SNAPSHOT) < $(BACKUP_DIR)/.triggers.sql
 	@test -z "$$(sqlite3 $(PROD_SNAPSHOT) 'PRAGMA foreign_key_check')" || { echo "restore-db: the result has rows pointing at missing games, members or sessions; nothing was changed" >&2; exit 1; }
 	docker compose stop app
 	@docker run --rm --volumes-from "$$(docker compose ps -aq app)" -v "$(CURDIR)/$(BACKUP_DIR)":/backup:ro alpine:3 \

@@ -16,8 +16,9 @@ SET name = ?, labels = ?, min_players = ?, max_players = ?, est_minutes = ?,
 WHERE id = ?
 RETURNING *;
 
--- name: SetGameImage :exec
-UPDATE games SET image = ? WHERE id = ?;
+-- name: SetGameImage :execrows
+-- Only while the link is the one the picture was fetched from.
+UPDATE games SET image = ? WHERE id = ? AND link IS ?;
 
 -- name: DeleteGame :exec
 DELETE FROM games WHERE id = ?;

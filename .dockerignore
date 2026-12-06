@@ -11,3 +11,5 @@ data
 compose.yaml
 Dockerfile
 .dockerignore
+backups
+.env

@@ -9,8 +9,6 @@ import { useGameFormat } from '../format'
 import StarDisplay from '../components/StarDisplay.vue'
 import GameIcon from '../components/GameIcon.vue'
 
-const SORT_STORAGE_KEY = 'games.sort'
-
 const { t, d } = useI18n()
 const route = useRoute()
 const router = useRouter()
@@ -36,21 +34,8 @@ function isSort(v: unknown): v is GameSort {
   return GAME_SORTS.includes(v as GameSort)
 }
 
-/** The last chosen sort, remembered per browser. */
-function savedSort(): { sort: GameSort; order: SortOrder } {
-  try {
-    const s = JSON.parse(localStorage.getItem(SORT_STORAGE_KEY) ?? '{}')
-    // A sort that no longer exists (e.g. year) falls back to the default, name A→Z.
-    if (!isSort(s.sort)) return { sort: 'name', order: 'asc' }
-    return { sort: s.sort, order: s.order === 'desc' ? 'desc' : 'asc' }
-  } catch {
-    return { sort: 'name', order: 'asc' }
-  }
-}
-
 /** Filters and sort live in the URL so reload and back/forward keep them. */
 function fromQuery(q: LocationQuery): Required<Pick<GameListQuery, 'sort' | 'order'>> & GameListQuery {
-  const saved = savedSort()
   const str = (v: unknown) => (typeof v === 'string' ? v : '')
   return {
     q: str(q.q),
@@ -58,8 +43,8 @@ function fromQuery(q: LocationQuery): Required<Pick<GameListQuery, 'sort' | 'ord
     portable: q.portable === 'true' || undefined,
     coop: q.coop === 'true' || undefined,
     archived: q.archived === 'all' ? 'all' : undefined,
-    sort: isSort(q.sort) ? q.sort : saved.sort,
-    order: q.order === 'desc' || q.order === 'asc' ? q.order : saved.order,
+    sort: isSort(q.sort) ? q.sort : 'name',
+    order: q.order === 'desc' ? 'desc' : 'asc',
   }
 }
 
@@ -93,7 +78,6 @@ const hasFilters = computed(() => Boolean(query.value.q || query.value.label?.le
 
 function update(patch: Partial<GameListQuery>) {
   const next = { ...query.value, ...patch }
-  localStorage.setItem(SORT_STORAGE_KEY, JSON.stringify({ sort: next.sort, order: next.order }))
   const q: Record<string, string | string[]> = {}
   for (const [k, v] of Object.entries(next)) {
     if (Array.isArray(v)) q[k] = v
@@ -121,18 +105,31 @@ function labelLink(label: string) {
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 watch(search, (value) => {
   clearTimeout(searchTimer)
+  // Typing the text the URL already has (e.g. after Back) is not a new search.
+  if (value.trim() === (query.value.q ?? '')) return
   searchTimer = setTimeout(() => update({ q: value.trim() }), 250)
 })
+onUnmounted(() => clearTimeout(searchTimer))
+// Back/forward and "Clear filters" change the URL: show its text in the box.
+watch(
+  () => query.value.q,
+  (q) => {
+    if (search.value.trim() !== (q ?? '')) search.value = q ?? ''
+  },
+)
 
+let loadSeq = 0
 async function load() {
+  const mine = ++loadSeq // only the latest request's answer is shown, whatever order they arrive in
   loading.value = true
   error.value = ''
   try {
-    games.value = await api.listGames(query.value)
+    const found = await api.listGames(query.value)
+    if (mine === loadSeq) games.value = found
   } catch (err) {
-    error.value = errorMessage(err)
+    if (mine === loadSeq) error.value = errorMessage(err)
   } finally {
-    loading.value = false
+    if (mine === loadSeq) loading.value = false
   }
 }
 
@@ -154,7 +151,7 @@ onMounted(async () => {
   <form class="filters" @submit.prevent>
     <input v-model="search" type="search" :placeholder="t('games.search')" :aria-label="t('games.search')" />
     <details class="dropdown labels-filter">
-      <summary :aria-label="t('games.fields.labels')">{{ query.label?.join(', ') || t('games.allLabels') }}</summary>
+      <summary><span class="visually-hidden">{{ t('games.fields.labels') }}: </span>{{ query.label?.join(', ') || t('games.allLabels') }}</summary>
       <ul>
         <li v-for="label in labels" :key="label">
           <label>

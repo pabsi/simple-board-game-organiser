@@ -78,7 +78,8 @@ func NewHandler(db *sql.DB, spa http.Handler, flareSolverrURL string) http.Handl
 		}
 		spa.ServeHTTP(w, r)
 	})
-	return mux
+	// Without auth, this is what stops another website from writing through the browser (CSRF).
+	return http.NewCrossOriginProtection().Handler(mux)
 }
 
 // healthz reports whether the server can reach its database.
