@@ -36,6 +36,8 @@ export interface Game {
   session_count: number
   /** Date of the latest session (YYYY-MM-DD), or null if never played. */
   last_played_on: string | null
+  /** Average session duration in minutes (rounded), or null if never played. */
+  avg_minutes: number | null
   /** Average stars (1–5), or null if not rated. */
   avg_rating: number | null
   rating_count: number

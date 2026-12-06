@@ -55,6 +55,7 @@ const COLUMNS: { label: string; sort?: GameSort }[] = [
   { label: 'games.fields.name', sort: 'name' },
   { label: 'games.fields.players', sort: 'players' },
   { label: 'games.fields.estMinutes', sort: 'duration' },
+  { label: 'games.avgDuration' },
   { label: 'games.sorts.plays', sort: 'plays' },
   { label: 'games.lastPlayed', sort: 'last_played' },
   { label: 'ratings.title', sort: 'rating' },
@@ -243,6 +244,7 @@ onMounted(async () => {
           </td>
           <td><span class="cell-label"><span aria-hidden="true">👥</span><span class="visually-hidden">{{ t('games.fields.players') }}</span></span>{{ fmt.players(g.min_players, g.max_players) }}</td>
           <td><span class="cell-label"><span aria-hidden="true">🕒</span><span class="visually-hidden">{{ t('games.fields.estMinutes') }}</span></span>{{ fmt.duration(g.est_minutes) }}</td>
+          <td><span class="cell-label"><span aria-hidden="true">⏱️</span><span class="visually-hidden">{{ t('games.avgDuration') }}</span></span>{{ fmt.duration(g.avg_minutes) }}</td>
           <td><span class="cell-label"><span aria-hidden="true">🎲</span><span class="visually-hidden">{{ t('games.sorts.plays') }}</span></span>{{ g.session_count }}</td>
           <td>
             <span class="cell-label"><span aria-hidden="true">📅</span><span class="visually-hidden">{{ t('games.lastPlayed') }}</span></span>

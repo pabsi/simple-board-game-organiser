@@ -46,6 +46,7 @@ type gameJSON struct {
 	ArchivedAt   *string  `json:"archived_at"`
 	SessionCount int64    `json:"session_count"`
 	LastPlayedOn *string  `json:"last_played_on"`
+	AvgMinutes   *int64   `json:"avg_minutes"`
 	AvgRating    *float64 `json:"avg_rating"`
 	RatingCount  int64    `json:"rating_count"`
 }
@@ -54,12 +55,17 @@ type gameJSON struct {
 type gameStats struct {
 	sessions   int64
 	lastPlayed string // YYYY-MM-DD, "" if never played
+	avgMinutes int64  // rounded average session duration, 0 if never played
 }
 
 func toGameJSON(g sqlc.Game, st gameStats, rs ratingStats) gameJSON {
 	var last *string
 	if st.lastPlayed != "" {
 		last = &st.lastPlayed
+	}
+	var avg *int64
+	if st.avgMinutes > 0 {
+		avg = &st.avgMinutes
 	}
 	return gameJSON{
 		ID:           g.ID,
@@ -76,6 +82,7 @@ func toGameJSON(g sqlc.Game, st gameStats, rs ratingStats) gameJSON {
 		ArchivedAt:   stringPtr(g.ArchivedAt),
 		SessionCount: st.sessions,
 		LastPlayedOn: last,
+		AvgMinutes:   avg,
 		AvgRating:    rs.avgPtr(),
 		RatingCount:  rs.count,
 	}
@@ -449,14 +456,14 @@ func (s *server) gameStats(r *http.Request) (map[int64]gameStats, error) {
 	}
 	stats := make(map[int64]gameStats, len(rows))
 	for _, row := range rows {
-		stats[row.GameID] = gameStats{sessions: row.SessionCount, lastPlayed: row.LastPlayedOn}
+		stats[row.GameID] = gameStats{sessions: row.SessionCount, lastPlayed: row.LastPlayedOn, avgMinutes: row.AvgMinutes}
 	}
 	return stats, nil
 }
 
 func getGameStats(r *http.Request, q *sqlc.Queries, id int64) (gameStats, error) {
 	row, err := q.GetGameSessionStats(r.Context(), id)
-	return gameStats{sessions: row.SessionCount, lastPlayed: row.LastPlayedOn}, err
+	return gameStats{sessions: row.SessionCount, lastPlayed: row.LastPlayedOn, avgMinutes: row.AvgMinutes}, err
 }
 
 func (s *server) getGame(w http.ResponseWriter, r *http.Request) {

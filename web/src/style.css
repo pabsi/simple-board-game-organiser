@@ -343,9 +343,9 @@ td.tags .badge:not(.muted) {
   /* Games list card: name on top, then a one-row table of emoji-headed cells, then the labels line. */
   table.games-table tr {
     display: grid;
-    /* Fixed shares, so the columns line up from one card to the next: players, duration, plays,
-       last played, rating, extras. No gap: percentages plus gaps would overflow. */
-    grid-template-columns: 12% 16% 9% 23% 11% 29%;
+    /* Fixed shares, so the columns line up from one card to the next: players, duration,
+       average duration, plays, last played, rating, extras. No gap: percentages plus gaps would overflow. */
+    grid-template-columns: 11% 14% 14% 8% 21% 11% 21%;
   }
 
   /* Pico stripes the cells, not the row, so the grid gaps would show through unstriped.

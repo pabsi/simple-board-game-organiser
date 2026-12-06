@@ -152,6 +152,8 @@ async function remove() {
       <dd>{{ fmt.players(game.min_players, game.max_players) }}</dd>
       <dt>{{ t('games.fields.estMinutes') }}</dt>
       <dd>{{ fmt.duration(game.est_minutes) }}</dd>
+      <dt>{{ t('games.avgDuration') }}</dt>
+      <dd>{{ fmt.duration(game.avg_minutes) }}</dd>
       <dt>{{ t('games.fields.isCoop') }}</dt>
       <dd>{{ game.is_coop ? t('common.yes') : t('common.no') }}</dd>
       <dt>{{ t('games.fields.portable') }}</dt>

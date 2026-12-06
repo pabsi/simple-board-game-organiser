@@ -260,3 +260,30 @@ func TestGameWritesRequireSetup(t *testing.T) {
 	expectError(t, do(t, h, http.MethodDelete, "/api/games/1", nil), http.StatusConflict, "setup_required")
 	expect(t, do(t, h, http.MethodGet, "/api/games", nil), http.StatusOK)
 }
+
+func TestGameAverageDuration(t *testing.T) {
+	h, conn := newTestEnv(t)
+	completeSetup(t, h, "Ana")
+	played := createGame(t, h, map[string]any{"name": "Catan", "est_minutes": 60})
+	unplayed := createGame(t, h, map[string]any{"name": "Azul"})
+	for _, minutes := range []int{100, 121} { // 110.5, rounded to 111
+		if _, err := conn.Exec(`INSERT INTO sessions (game_id, played_on, duration_minutes) VALUES (?, '2026-12-01', ?)`, played.ID, minutes); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Sessions of archived games count too.
+	expect(t, do(t, h, http.MethodPatch, fmt.Sprintf("/api/games/%d", played.ID), map[string]any{"archived": true}), http.StatusOK)
+
+	g := decode[gameJSON](t, do(t, h, http.MethodGet, fmt.Sprintf("/api/games/%d", played.ID), nil))
+	if g.AvgMinutes == nil || *g.AvgMinutes != 111 || *g.EstMinutes != 60 {
+		t.Errorf("detail: avg_minutes = %v, est_minutes = %v, want 111 and 60", g.AvgMinutes, g.EstMinutes)
+	}
+	for _, g := range decode[[]gameJSON](t, do(t, h, http.MethodGet, "/api/games?archived=all", nil)) {
+		switch {
+		case g.ID == played.ID && (g.AvgMinutes == nil || *g.AvgMinutes != 111):
+			t.Errorf("list: avg_minutes = %v, want 111", g.AvgMinutes)
+		case g.ID == unplayed.ID && g.AvgMinutes != nil:
+			t.Errorf("unplayed: avg_minutes = %d, want null", *g.AvgMinutes)
+		}
+	}
+}

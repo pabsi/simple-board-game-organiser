@@ -30,12 +30,14 @@ DELETE FROM ratings WHERE game_id = ?;
 SELECT COUNT(*) FROM sessions WHERE game_id = ?;
 
 -- name: GameSessionStats :many
-SELECT game_id, COUNT(*) AS session_count, CAST(COALESCE(MAX(played_on), '') AS TEXT) AS last_played_on
+SELECT game_id, COUNT(*) AS session_count, CAST(COALESCE(MAX(played_on), '') AS TEXT) AS last_played_on,
+       CAST(COALESCE(ROUND(AVG(duration_minutes)), 0) AS INTEGER) AS avg_minutes
 FROM sessions
 GROUP BY game_id;
 
 -- name: GetGameSessionStats :one
-SELECT COUNT(*) AS session_count, CAST(COALESCE(MAX(played_on), '') AS TEXT) AS last_played_on
+SELECT COUNT(*) AS session_count, CAST(COALESCE(MAX(played_on), '') AS TEXT) AS last_played_on,
+       CAST(COALESCE(ROUND(AVG(duration_minutes)), 0) AS INTEGER) AS avg_minutes
 FROM sessions
 WHERE game_id = ?;
 

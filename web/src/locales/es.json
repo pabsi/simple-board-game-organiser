@@ -183,6 +183,7 @@
       "image": "URL de la imagen"
     },
     "lastPlayed": "Última partida",
+    "avgDuration": "Duración media",
     "never": "Nunca",
     "plays": "una vez | {n} veces",
     "logFirstSession": "¡Registra tu primera partida!",
