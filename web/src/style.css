@@ -307,6 +307,12 @@ td.tags {
   white-space: nowrap;
 }
 
+/* Cooperative and Portable (Archived is .muted). Sand is light: dark text, as on the Clean the dust! button. */
+td.tags .badge:not(.muted) {
+  background: var(--pico-color-sand-100);
+  color: #373c44;
+}
+
 /* Field names shown inside table cells only in the phone card layout. */
 .cell-label {
   display: none;
@@ -334,6 +340,36 @@ td.tags {
     white-space: normal;
   }
 
+  /* Games list card: name on top, then a one-row table of emoji-headed cells, then the labels line. */
+  table.games-table tr {
+    display: grid;
+    /* Fixed shares, so the columns line up from one card to the next: players, duration, plays,
+       last played, rating, added, extras. No gap: percentages plus gaps would overflow. */
+    grid-template-columns: 10% 13% 7% 19% 9% 19% 23%;
+  }
+
+  /* Pico stripes the cells, not the row, so the grid gaps would show through unstriped.
+     Its stripe is translucent: stripe the row only, or the cells come out darker than the gaps. */
+  table.games-table.striped tbody tr:nth-child(odd) {
+    background-color: var(--pico-table-row-stripped-background-color);
+  }
+
+  table.games-table.striped tbody tr td {
+    background-color: transparent;
+  }
+
+  .games-table td:is(:first-child, :last-child) {
+    grid-column: 1 / -1;
+  }
+
+  .games-table td:not(:first-child, :last-child) {
+    text-align: center;
+  }
+
+  .games-table .cell-label {
+    display: block;
+  }
+
   .filters .sort {
     margin-left: 0;
   }
@@ -343,6 +379,7 @@ td.tags {
 :root {
   --pico-color-red-450: #ee402e;
   --pico-color-green-500: #398712;
+  --pico-color-sand-100: #e8e2d2;
   --pico-color-sand-200: #ccc6b4;
 }
 
@@ -973,6 +1010,8 @@ button.small {
   height: auto;
   margin-bottom: var(--pico-spacing);
   border-radius: var(--pico-border-radius);
+  /* Offset with negative spread keeps the shadow off the top and left edges. */
+  box-shadow: 10px 10px 16px -3px rgb(0 0 0 / 40%);
 }
 
 /* Admin: progress of fetching game pictures, pinned to the bottom of the page. */
