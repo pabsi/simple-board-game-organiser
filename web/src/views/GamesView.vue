@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type LocationQuery, useRoute, useRouter } from 'vue-router'
 import { api, GAME_SORTS, type Game, type GameListQuery, type GameSort, type SortOrder } from '../api'
@@ -16,6 +16,15 @@ const route = useRoute()
 const router = useRouter()
 const { errorMessage } = useErrorMessages()
 const fmt = useGameFormat()
+
+// The phone card layout's breakpoint in style.css: compact dates, ratings and extras there.
+const narrowQuery = matchMedia('(max-width: 900px)')
+const narrow = ref(narrowQuery.matches)
+const onNarrow = (e: MediaQueryListEvent) => (narrow.value = e.matches)
+narrowQuery.addEventListener('change', onNarrow)
+onUnmounted(() => narrowQuery.removeEventListener('change', onNarrow))
+/** dd/mm/yyyy on phones whatever the language (en-GB's numeric order), the short localized date otherwise. */
+const date = (x: Date) => (narrow.value ? x.toLocaleDateString('en-GB') : d(x, 'short'))
 
 const games = ref<Game[]>([])
 const labels = ref<string[]>([])
@@ -59,13 +68,14 @@ const query = computed(() => fromQuery(route.query))
 /** Table columns; those with a sort have a clickable header. */
 const COLUMNS: { label: string; sort?: GameSort }[] = [
   { label: 'games.fields.name', sort: 'name' },
-  { label: 'games.fields.labels' },
   { label: 'games.fields.players', sort: 'players' },
   { label: 'games.fields.estMinutes', sort: 'duration' },
   { label: 'games.sorts.plays', sort: 'plays' },
   { label: 'games.lastPlayed', sort: 'last_played' },
   { label: 'ratings.title', sort: 'rating' },
   { label: 'games.sorts.created', sort: 'created' },
+  { label: 'games.extras' },
+  { label: 'games.fields.labels' },
 ]
 
 /** Header click: descending, then ascending, then back to the default (name A→Z). */
@@ -95,12 +105,18 @@ function update(patch: Partial<GameListQuery>) {
 
 function clearFilters() {
   search.value = ''
-  update({ q: '', label: [], portable: undefined, coop: undefined })
+  update({ q: '', label: [], portable: undefined, coop: undefined, archived: undefined })
 }
 
 function toggleLabel(label: string, on: boolean) {
   const current = query.value.label ?? []
   update({ label: on ? [...current, label] : current.filter((l) => l !== label) })
+}
+
+/** A label in the table adds to the label filter, keeping the other filters; sorted by name. */
+function labelLink(label: string) {
+  const current = query.value.label ?? []
+  return { query: { ...route.query, label: current.includes(label) ? current : [...current, label], sort: 'name', order: 'asc' } }
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -155,7 +171,7 @@ onMounted(async () => {
     </details>
     <label>
       <input type="checkbox" role="switch" :checked="query.coop" @change="update({ coop: ($event.target as HTMLInputElement).checked || undefined })" />
-      {{ t('games.coopOnly') }}
+      {{ t('games.coopFilter') }}
     </label>
     <label>
       <input
@@ -164,7 +180,7 @@ onMounted(async () => {
         :checked="query.portable"
         @change="update({ portable: ($event.target as HTMLInputElement).checked || undefined })"
       />
-      {{ t('games.portableOnly') }}
+      {{ t('games.portableFilter') }}
     </label>
     <label>
       <input
@@ -173,8 +189,11 @@ onMounted(async () => {
         :checked="query.archived === 'all'"
         @change="update({ archived: ($event.target as HTMLInputElement).checked ? 'all' : undefined })"
       />
-      {{ t('games.showArchived') }}
+      {{ t('games.archivedFilter') }}
     </label>
+    <button type="button" class="secondary outline small" :disabled="!hasFilters && !query.archived" @click="clearFilters">
+      {{ t('games.clearFilters') }}
+    </button>
     <!-- Only below 900px, where the table hides its clickable headers. -->
     <div class="sort">
       <select
@@ -219,7 +238,6 @@ onMounted(async () => {
             </button>
             <template v-else>{{ t(c.label) }}</template>
           </th>
-          <th scope="col"><span class="visually-hidden">{{ t('games.tags') }}</span></th>
         </tr>
       </thead>
       <tbody>
@@ -227,23 +245,31 @@ onMounted(async () => {
           <td>
             <RouterLink :to="`/games/${g.id}`"><GameIcon :src="g.image" /><strong>{{ g.name }}</strong></RouterLink>
           </td>
-          <td><span class="cell-label">{{ t('games.fields.labels') }}: </span>{{ g.labels.join(', ') || '—' }}</td>
-          <td><span class="cell-label">{{ t('games.fields.players') }}: </span>{{ fmt.players(g.min_players, g.max_players) }}</td>
-          <td><span class="cell-label">{{ t('games.fields.estMinutes') }}: </span>{{ fmt.duration(g.est_minutes) }}</td>
-          <td><span class="cell-label">{{ t('games.sorts.plays') }}: </span>{{ g.session_count }}</td>
+          <td><span class="cell-label"><span aria-hidden="true">👥</span><span class="visually-hidden">{{ t('games.fields.players') }}</span></span>{{ fmt.players(g.min_players, g.max_players) }}</td>
+          <td><span class="cell-label"><span aria-hidden="true">🕒</span><span class="visually-hidden">{{ t('games.fields.estMinutes') }}</span></span>{{ fmt.duration(g.est_minutes) }}</td>
+          <td><span class="cell-label"><span aria-hidden="true">🎲</span><span class="visually-hidden">{{ t('games.sorts.plays') }}</span></span>{{ g.session_count }}</td>
           <td>
-            <span class="cell-label">{{ t('games.lastPlayed') }}: </span>
-            {{ g.last_played_on ? d(parseDate(g.last_played_on), 'short') : t('games.never') }}
+            <span class="cell-label"><span aria-hidden="true">📅</span><span class="visually-hidden">{{ t('games.lastPlayed') }}</span></span>
+            {{ g.last_played_on ? date(parseDate(g.last_played_on)) : t('games.never') }}
           </td>
           <td>
-            <span class="cell-label">{{ t('ratings.title') }}: </span>
-            <StarDisplay :avg="g.avg_rating" :count="g.rating_count" />
+            <span class="cell-label"><span aria-hidden="true">⭐</span><span class="visually-hidden">{{ t('ratings.title') }}</span></span>
+            <template v-if="narrow && g.avg_rating === null">—</template>
+            <StarDisplay v-else :avg="g.avg_rating" :count="g.rating_count" />
           </td>
-          <td><span class="cell-label">{{ t('games.sorts.created') }}: </span>{{ d(new Date(g.created_at), 'short') }}</td>
+          <td><span class="cell-label"><span aria-hidden="true">🛒</span><span class="visually-hidden">{{ t('games.sorts.created') }}</span></span>{{ date(new Date(g.created_at)) }}</td>
           <td class="tags">
-            <span v-if="g.is_coop" class="badge">{{ t('games.coop') }}</span>
-            <span v-if="g.portable" class="badge">{{ t('games.portable') }}</span>
+            <span class="cell-label"><span aria-hidden="true">🧩</span><span class="visually-hidden">{{ t('games.extras') }}</span></span>
+            <span v-if="g.is_coop" class="badge" role="img" :aria-label="t('games.coop')">{{ narrow ? '👬' : t('games.coop') }}</span>
+            <span v-if="g.portable" class="badge" role="img" :aria-label="t('games.portable')">{{ narrow ? '💼' : t('games.portable') }}</span>
             <span v-if="g.archived_at" class="badge muted">{{ t('games.archived') }}</span>
+          </td>
+          <td>
+            <span class="cell-label visually-hidden">{{ t('games.fields.labels') }}: </span>
+            <template v-for="(l, i) in g.labels" :key="l">
+              <RouterLink :to="labelLink(l)">{{ l }}</RouterLink><template v-if="i < g.labels.length - 1">, </template>
+            </template>
+            <template v-if="!g.labels.length">—</template>
           </td>
         </tr>
       </tbody>
