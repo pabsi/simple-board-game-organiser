@@ -22,7 +22,12 @@ function notify(message: string) {
   clearTimeout(noticeTimer)
   noticeTimer = setTimeout(() => (notice.value = ''), NOTICE_MS)
 }
-onUnmounted(() => clearTimeout(noticeTimer))
+// Stops "Fetch games pictures" on leaving the page, so coming back cannot start a second loop.
+let alive = true
+onUnmounted(() => {
+  alive = false
+  clearTimeout(noticeTimer)
+})
 
 const progress = ref<{ done: number; total: number } | null>(null)
 const fetchError = ref('')
@@ -66,6 +71,7 @@ async function fetchPictures() {
     const games = (await api.listGames()).filter((g) => g.link && !g.image)
     progress.value = { done: 0, total: games.length }
     for (const g of games) {
+      if (!alive) return
       try {
         await api.fetchGameImage(g.id)
       } catch (err) {

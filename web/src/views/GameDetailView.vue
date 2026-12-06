@@ -20,7 +20,12 @@ const fmt = useGameFormat()
 
 const game = ref<Game | null>(null)
 /** The link's website, e.g. "boardgamegeek.com" (the link is validated as https by the API). */
-const linkSite = computed(() => (game.value?.link ? new URL(game.value.link).hostname.replace(/^www\./, '') : ''))
+// canParse: Go accepts links the browser rejects (e.g. port 99999), and new URL() would throw.
+const linkSite = computed(() => {
+  const link = game.value?.link
+  if (!link) return ''
+  return URL.canParse(link) ? new URL(link).hostname.replace(/^www\./, '') : link
+})
 const sessions = ref<Session[]>([])
 const ratings = ref<GameRatings | null>(null)
 const ratingError = ref('')

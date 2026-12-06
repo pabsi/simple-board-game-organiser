@@ -2,6 +2,8 @@ package api
 
 import (
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/pabsi/simple-board-game-organiser/internal/db/dbtest"
@@ -54,5 +56,20 @@ func TestInvalidJSON(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			expectError(t, do(t, h, http.MethodPost, "/api/setup", body), http.StatusBadRequest, "invalid_json")
 		})
+	}
+}
+
+func TestCrossSiteWritesAreRejected(t *testing.T) {
+	h := newTestHandler(t)
+	for site, want := range map[string]int{"cross-site": http.StatusForbidden, "same-origin": http.StatusCreated} {
+		// A text/plain POST is sent by browsers without a CORS preflight.
+		req := httptest.NewRequest(http.MethodPost, "/api/setup", strings.NewReader(`{"members": [{"name": "Ana"}]}`))
+		req.Header.Set("Content-Type", "text/plain")
+		req.Header.Set("Sec-Fetch-Site", site)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Errorf("Sec-Fetch-Site %s: status %d, want %d", site, rec.Code, want)
+		}
 	}
 }

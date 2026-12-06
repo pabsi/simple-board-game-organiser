@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/pabsi/simple-board-game-organiser/internal/db/dbtest"
@@ -38,7 +39,7 @@ func TestGameImageField(t *testing.T) {
 func stubFindImage(t *testing.T) *string {
 	var gotFS string
 	orig := findImage
-	findImage = func(_ context.Context, link, flareSolverrURL string) (string, error) {
+	findImage = func(_ context.Context, link, flareSolverrURL, _ string) (string, error) {
 		gotFS = flareSolverrURL
 		if link == "https://boardgamegeek.com/boardgame/1" {
 			return testImage, nil
@@ -72,7 +73,7 @@ func TestFetchGameImage(t *testing.T) {
 
 func TestFetchGameImageChallengeWithoutFlareSolverr(t *testing.T) {
 	orig := findImage
-	findImage = func(context.Context, string, string) (string, error) { return "", scrape.ErrChallenge }
+	findImage = func(context.Context, string, string, string) (string, error) { return "", scrape.ErrChallenge }
 	t.Cleanup(func() { findImage = orig })
 	h := newTestHandler(t)
 	completeSetup(t, h, "Ana")
@@ -95,5 +96,66 @@ func TestFetchGameImageFlareSolverrSetting(t *testing.T) {
 	expect(t, do(t, h, http.MethodPost, "/api/games/1/fetch-image", nil), http.StatusOK)
 	if *gotFS != "http://admin:8191" {
 		t.Errorf("flaresolverr = %q, want the admin setting", *gotFS)
+	}
+}
+
+func TestFetchGameImageBGGAPIKey(t *testing.T) {
+	var gotKey string
+	orig := findImage
+	findImage = func(_ context.Context, _, _, bggAPIKey string) (string, error) {
+		gotKey = bggAPIKey
+		return testImage, nil
+	}
+	t.Cleanup(func() { findImage = orig })
+	h := newTestHandler(t)
+	completeSetup(t, h, "Ana")
+	createGame(t, h, map[string]any{"name": "Catan", "link": "https://boardgamegeek.com/boardgame/13"})
+
+	for _, tt := range []struct {
+		settings adminSettings
+		want     string
+	}{
+		{adminSettings{BGGEnabled: false, BGGAPIKey: "secret"}, ""}, // a kept key is not used while disabled
+		{adminSettings{BGGEnabled: true, BGGAPIKey: "secret"}, "secret"},
+	} {
+		expect(t, do(t, h, http.MethodPut, "/api/admin/settings", tt.settings), http.StatusOK)
+		expect(t, do(t, h, http.MethodPost, "/api/games/1/fetch-image", nil), http.StatusOK)
+		if gotKey != tt.want {
+			t.Errorf("enabled=%v: key = %q, want %q", tt.settings.BGGEnabled, gotKey, tt.want)
+		}
+	}
+}
+
+func TestFetchGameImageRejectsInvalidPicture(t *testing.T) {
+	var image string
+	orig := findImage
+	findImage = func(context.Context, string, string, string) (string, error) { return image, nil }
+	t.Cleanup(func() { findImage = orig })
+	h := newTestHandler(t)
+	completeSetup(t, h, "Ana")
+	createGame(t, h, map[string]any{"name": "Catan", "link": "https://boardgamegeek.com/boardgame/13"})
+
+	for _, image = range []string{"https://u:p@cf.geekdo-images.com/x.jpg", "https://cf.geekdo-images.com/" + strings.Repeat("x", 500)} {
+		expectError(t, do(t, h, http.MethodPost, "/api/games/1/fetch-image", nil), http.StatusBadGateway, "image_fetch_failed")
+	}
+	// Nothing was stored, so the game can still be saved.
+	expect(t, do(t, h, http.MethodPatch, "/api/games/1", map[string]any{"name": "Catan 2"}), http.StatusOK)
+}
+
+func TestFetchGameImageKeepsEditsMadeMeanwhile(t *testing.T) {
+	h := newTestHandler(t)
+	orig := findImage
+	findImage = func(context.Context, string, string, string) (string, error) {
+		// The user fixes the link while the old one is being fetched.
+		expect(t, do(t, h, http.MethodPatch, "/api/games/1", map[string]any{"link": "https://zacatrus.es/catan.html"}), http.StatusOK)
+		return testImage, nil
+	}
+	t.Cleanup(func() { findImage = orig })
+	completeSetup(t, h, "Ana")
+	createGame(t, h, map[string]any{"name": "Catan", "link": "https://boardgamegeek.com/boardgame/13"})
+
+	expectError(t, do(t, h, http.MethodPost, "/api/games/1/fetch-image", nil), http.StatusConflict, "game_changed")
+	if g := decode[gameJSON](t, do(t, h, http.MethodGet, "/api/games/1", nil)); g.Image != nil {
+		t.Errorf("image = %q, want none: it came from the old link", *g.Image)
 	}
 }

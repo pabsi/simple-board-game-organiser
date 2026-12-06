@@ -53,7 +53,7 @@ func TestImageURLUnsupportedSite(t *testing.T) {
 	if Supported("https://example.com/game") || !Supported("https://www.zacatrus.es/x.html") || !Supported("https://boardgamegeek.com/boardgame/1") {
 		t.Fatal("Supported() disagrees with the site list")
 	}
-	if _, err := ImageURL(context.Background(), "https://example.com/game", ""); !errors.Is(err, ErrUnsupportedSite) {
+	if _, err := ImageURL(context.Background(), "https://example.com/game", "", ""); !errors.Is(err, ErrUnsupportedSite) {
 		t.Fatalf("err = %v, want ErrUnsupportedSite", err)
 	}
 }
@@ -86,5 +86,54 @@ func TestGetPage(t *testing.T) {
 	}
 	if page, err := getPage(ctx, site.URL+"/challenge", fs.URL+"/"); err != nil || page != "solved page" || solved != site.URL+"/challenge" {
 		t.Fatalf("challenge = %q, %v (flaresolverr asked for %q); want it solved by flaresolverr", page, err, solved)
+	}
+}
+
+func TestBGGThingID(t *testing.T) {
+	for link, want := range map[string]string{
+		"https://boardgamegeek.com/boardgame/13/catan":            "13",
+		"https://www.BoardGameGeek.com/boardgameexpansion/926":    "926",
+		"https://boardgamegeek.com/boardgameversion/123/first-ed": "",
+		"https://boardgamegeek.com/boardgame/13x":                 "",
+		"https://zacatrus.es/boardgame/13":                        "",
+	} {
+		if got := bggThingID(link); got != want {
+			t.Errorf("bggThingID(%q) = %q, want %q", link, got, want)
+		}
+	}
+}
+
+func TestImageURLBGGAPI(t *testing.T) {
+	var gotAuth, gotQuery string
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth, gotQuery = r.Header.Get("Authorization"), r.URL.RawQuery
+		switch r.URL.Query().Get("id") {
+		case "13":
+			w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?><items><item type="boardgame" id="13">` +
+				`<thumbnail>https://cf.geekdo-images.com/t.jpg</thumbnail><image>` + "\n https://cf.geekdo-images.com/pic2419375.jpg </image></item></items>"))
+		case "14":
+			w.Write([]byte(`<items></items>`))
+		default:
+			w.WriteHeader(http.StatusUnauthorized)
+		}
+	}))
+	defer api.Close()
+	orig := bggAPIBase
+	bggAPIBase = api.URL
+	t.Cleanup(func() { bggAPIBase = orig })
+	ctx := context.Background()
+
+	got, err := ImageURL(ctx, "https://boardgamegeek.com/boardgame/13/catan", "", "key")
+	if err != nil || got != "https://cf.geekdo-images.com/pic2419375.jpg" {
+		t.Fatalf("ImageURL = %q, %v", got, err)
+	}
+	if gotAuth != "Bearer key" || gotQuery != "id=13" {
+		t.Errorf("request auth %q, query %q", gotAuth, gotQuery)
+	}
+	if _, err := ImageURL(ctx, "https://boardgamegeek.com/boardgame/14", "", "key"); !errors.Is(err, errNoImage) {
+		t.Errorf("no item: err = %v, want errNoImage", err)
+	}
+	if _, err := ImageURL(ctx, "https://boardgamegeek.com/boardgame/15", "", "bad"); err == nil {
+		t.Error("HTTP 401: want an error")
 	}
 }

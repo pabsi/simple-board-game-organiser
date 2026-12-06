@@ -11,6 +11,12 @@ const emit = defineEmits<{ 'update:modelValue': [number] }>()
 const { t } = useI18n()
 const hover = ref<number | null>(null)
 
+/** The parent saves, then updates modelValue; until then the radios show modelValue, so a failed save can be retried. */
+function onChange(e: Event, n: number) {
+  emit('update:modelValue', n)
+  ;(e.target as HTMLInputElement).checked = props.modelValue === n
+}
+
 function lit(n: number) {
   return n <= (hover.value ?? props.modelValue ?? 0)
 }
@@ -27,7 +33,7 @@ function lit(n: number) {
         :name="id"
         :value="n"
         :checked="modelValue === n"
-        @change="emit('update:modelValue', n)"
+        @change="onChange($event, n)"
       />
       <label :for="`${id}-${n}`" :class="{ lit: lit(n) }" :title="t('ratings.nStars', { n }, n)" @mouseenter="hover = disabled ? null : n">
         <span aria-hidden="true">★</span>

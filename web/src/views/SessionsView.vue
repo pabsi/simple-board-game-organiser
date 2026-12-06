@@ -43,15 +43,18 @@ function selected(e: Event): number | undefined {
   return v ? Number(v) : undefined
 }
 
+let loadSeq = 0
 async function load() {
+  const mine = ++loadSeq // only the latest request's answer is shown, whatever order they arrive in
   loading.value = true
   error.value = ''
   try {
-    sessions.value = await api.listSessions(query.value)
+    const found = await api.listSessions(query.value)
+    if (mine === loadSeq) sessions.value = found
   } catch (err) {
-    error.value = errorMessage(err)
+    if (mine === loadSeq) error.value = errorMessage(err)
   } finally {
-    loading.value = false
+    if (mine === loadSeq) loading.value = false
   }
 }
 
