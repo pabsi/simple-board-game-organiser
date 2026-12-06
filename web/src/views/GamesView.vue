@@ -73,7 +73,6 @@ const COLUMNS: { label: string; sort?: GameSort }[] = [
   { label: 'games.sorts.plays', sort: 'plays' },
   { label: 'games.lastPlayed', sort: 'last_played' },
   { label: 'ratings.title', sort: 'rating' },
-  { label: 'games.sorts.created', sort: 'created' },
   { label: 'games.extras' },
   { label: 'games.fields.labels' },
 ]
@@ -257,7 +256,6 @@ onMounted(async () => {
             <template v-if="narrow && g.avg_rating === null">—</template>
             <StarDisplay v-else :avg="g.avg_rating" :count="g.rating_count" />
           </td>
-          <td><span class="cell-label"><span aria-hidden="true">🛒</span><span class="visually-hidden">{{ t('games.sorts.created') }}</span></span>{{ date(new Date(g.created_at)) }}</td>
           <td class="tags">
             <span class="cell-label"><span aria-hidden="true">🧩</span><span class="visually-hidden">{{ t('games.extras') }}</span></span>
             <span v-if="g.is_coop" class="badge" role="img" :aria-label="t('games.coop')">{{ narrow ? '👬' : t('games.coop') }}</span>

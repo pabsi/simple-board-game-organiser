@@ -43,7 +43,6 @@ type gameJSON struct {
 	Link         *string  `json:"link"`
 	Image        *string  `json:"image"`
 	Notes        *string  `json:"notes"`
-	CreatedAt    string   `json:"created_at"`
 	ArchivedAt   *string  `json:"archived_at"`
 	SessionCount int64    `json:"session_count"`
 	LastPlayedOn *string  `json:"last_played_on"`
@@ -74,7 +73,6 @@ func toGameJSON(g sqlc.Game, st gameStats, rs ratingStats) gameJSON {
 		Link:         stringPtr(g.Link),
 		Image:        stringPtr(g.Image),
 		Notes:        stringPtr(g.Notes),
-		CreatedAt:    g.CreatedAt,
 		ArchivedAt:   stringPtr(g.ArchivedAt),
 		SessionCount: st.sessions,
 		LastPlayedOn: last,
@@ -277,11 +275,7 @@ type gameRow struct {
 
 // Sort keys for GET /api/games. Values that are not set always sort last.
 var gameSorts = map[string]func(a, b gameRow) int{
-	"name": func(a, b gameRow) int { return 0 }, // name is the tie-breaker for every sort
-	// created_at has 1 s resolution; id preserves insertion order within a second.
-	"created": func(a, b gameRow) int {
-		return cmp.Or(cmp.Compare(a.CreatedAt, b.CreatedAt), cmp.Compare(a.ID, b.ID))
-	},
+	"name":        func(a, b gameRow) int { return 0 }, // name is the tie-breaker for every sort
 	"duration":    func(a, b gameRow) int { return cmp.Compare(a.EstMinutes.Int64, b.EstMinutes.Int64) },
 	"players":     func(a, b gameRow) int { return cmp.Compare(a.MaxPlayers.Int64, b.MaxPlayers.Int64) },
 	"plays":       func(a, b gameRow) int { return cmp.Compare(a.sessions, b.sessions) },

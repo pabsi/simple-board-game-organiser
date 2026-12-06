@@ -31,7 +31,6 @@ export interface Game {
   /** Picture URL (https), usually from BoardGameGeek; shown from the remote site. */
   image: string | null
   notes: string | null
-  created_at: string
   archived_at: string | null
   /** Number of play sessions; a game with sessions can be archived but not deleted (R3). */
   session_count: number
@@ -56,7 +55,7 @@ export interface GameInput {
   archived?: boolean
 }
 
-export const GAME_SORTS = ['name', 'created', 'duration', 'players', 'plays', 'last_played', 'rating'] as const
+export const GAME_SORTS = ['name', 'duration', 'players', 'plays', 'last_played', 'rating'] as const
 export type GameSort = (typeof GAME_SORTS)[number]
 export type SortOrder = 'asc' | 'desc'
 

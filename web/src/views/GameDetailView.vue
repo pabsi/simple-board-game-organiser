@@ -162,8 +162,6 @@ async function remove() {
       <dd><StarDisplay :avg="game.avg_rating" :count="game.rating_count" /></dd>
       <dt>{{ t('games.lastPlayed') }}</dt>
       <dd>{{ game.last_played_on ? d(parseDate(game.last_played_on), 'short') : t('games.never') }}</dd>
-      <dt>{{ t('games.addedOn') }}</dt>
-      <dd>{{ d(new Date(game.created_at), 'short') }}</dd>
     </dl>
 
     <section v-if="game.notes">

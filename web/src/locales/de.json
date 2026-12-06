@@ -146,7 +146,6 @@
     "desc": "Absteigend ↓",
     "sorts": {
       "name": "Name",
-      "created": "Hinzugefügt am",
       "duration": "Spieldauer",
       "players": "Max. Spieler",
       "plays": "Anzahl Partien",
@@ -163,7 +162,6 @@
     "archive": "Archivieren",
     "restore": "Wiederherstellen",
     "viewOn": "Auf {site} ansehen",
-    "addedOn": "Hinzugefügt",
     "labelsHelp": "Gib ein Label ein und drücke Komma oder Enter. Wähle vorhandene aus oder lege neue an.",
     "removeLabel": "{label} entfernen",
     "portableHelp": "Reisetauglich: braucht wenig Platz.",

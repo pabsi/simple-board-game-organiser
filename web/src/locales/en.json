@@ -146,7 +146,6 @@
     "desc": "Descending ↓",
     "sorts": {
       "name": "Name",
-      "created": "Date added",
       "duration": "Play time",
       "players": "Max players",
       "plays": "Times played",
@@ -163,7 +162,6 @@
     "archive": "Archive",
     "restore": "Restore",
     "viewOn": "View on {site}",
-    "addedOn": "Added",
     "labelsHelp": "Type a label and press comma or Enter. Pick existing ones or type new ones.",
     "removeLabel": "Remove {label}",
     "portableHelp": "Travel-friendly: takes up little space.",
