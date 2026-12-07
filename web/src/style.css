@@ -243,6 +243,44 @@ tr.is-archived td:not(:last-child) {
   width: auto;
 }
 
+/* « Previous - All games - Next » above the game page's title. */
+.game-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* The game page's title as a Pico card, with edit, archive and delete on the right. */
+.page-header > .title-card {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.title-card hgroup {
+  min-width: 0;
+}
+
+.title-card .actions {
+  margin-left: auto;
+}
+
+.title-card .icon-button {
+  --pico-background-color: transparent;
+  --pico-border-color: transparent;
+  padding: 0.25rem 0.4rem;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.title-card .icon-button:is(:hover, :focus-visible) {
+  --pico-background-color: var(--pico-muted-border-color);
+  --pico-border-color: var(--pico-muted-border-color);
+}
+
 /* Games list filter bar: wraps into rows on narrow screens. */
 .filters {
   display: flex;
@@ -303,12 +341,13 @@ tr.is-archived td:not(:last-child) {
   color: var(--pico-muted-color);
 }
 
-td.tags {
-  white-space: nowrap;
+/* Badges after a game's name in the games list. Not owned is sand (Archived is .muted):
+   sand is light, so dark text, as on the Clean the dust! button. */
+.games-table td:first-child .badge {
+  margin-left: 0.5em;
 }
 
-/* Cooperative and Portable (Archived is .muted). Sand is light: dark text, as on the Clean the dust! button. */
-td.tags .badge:not(.muted) {
+.games-table td:first-child .badge:not(.muted) {
   background: var(--pico-color-sand-100);
   color: #373c44;
 }
@@ -336,16 +375,12 @@ td.tags .badge:not(.muted) {
     color: var(--pico-muted-color);
   }
 
-  td.tags {
-    white-space: normal;
-  }
-
   /* Games list card: name on top, then a one-row table of emoji-headed cells, then the labels line. */
   table.games-table tr {
     display: grid;
     /* Fixed shares, so the columns line up from one card to the next: players, duration,
-       average duration, plays, last played, rating, extras. No gap: percentages plus gaps would overflow. */
-    grid-template-columns: 11% 14% 14% 8% 21% 11% 21%;
+       average duration, plays, last played, rating. No gap: percentages plus gaps would overflow. */
+    grid-template-columns: 13% 17% 17% 10% 25% 18%;
   }
 
   /* Pico stripes the cells, not the row, so the grid gaps would show through unstriped.
@@ -507,7 +542,7 @@ dl.details dd {
 }
 
 /* Light grey in the light theme, dark grey in the dark one. */
-.label-chips mark {
+.label-chips :is(mark, a) {
   display: inline-flex;
   align-items: center;
   gap: 0.3em;
@@ -515,6 +550,24 @@ dl.details dd {
   border-radius: 1em;
   background: var(--pico-muted-border-color);
   color: var(--pico-color);
+}
+
+/* Read-only chips: links to the games list filtered by that label. Sand is light: dark text
+   in both themes, as on the Clean the dust! button. */
+.label-chips a {
+  padding-right: 0.6em;
+  font-size: 0.85em;
+  text-decoration: none;
+  background: var(--pico-color-sand-100);
+  color: #373c44;
+}
+
+.label-chips a:hover {
+  background: color-mix(in srgb, var(--pico-color-sand-100) 85%, black);
+}
+
+:is(td, dd) > .label-chips {
+  margin: 0;
 }
 
 .label-chips button {
@@ -531,13 +584,6 @@ dl.details dd {
 
 .label-chips button:hover {
   color: var(--pico-color);
-}
-
-/* Help text under a switch, indented to line up with the switch's label text. */
-.switch-help {
-  display: block;
-  margin: -0.25rem 0 var(--pico-spacing) calc(2.25em + 0.5rem);
-  color: var(--pico-muted-color);
 }
 
 .player-list {
@@ -947,7 +993,7 @@ button.small {
   padding-block: 0.375rem;
 }
 
-.added-banner ~ hgroup {
+.added-banner ~ .title-card {
   order: 1;
   flex-basis: 100%;
 }
@@ -1004,14 +1050,22 @@ button.small {
 
 .game-cover {
   display: block;
-  max-width: 256px;
-  max-height: 256px;
+  /* Same height whatever the picture's size; the width follows its proportions. */
+  height: 256px;
   width: auto;
-  height: auto;
+  /* A very wide picture shrinks to fit instead of overflowing, and keeps its proportions. */
+  max-width: 100%;
+  object-fit: contain;
   margin-bottom: var(--pico-spacing);
   border-radius: var(--pico-border-radius);
   /* Offset with negative spread keeps the shadow off the top and left edges. */
   box-shadow: 10px 10px 16px -3px rgb(0 0 0 / 40%);
+}
+
+@media (max-width: 576px) {
+  .game-cover {
+    height: 128px;
+  }
 }
 
 /* Admin: progress of fetching game pictures, pinned to the bottom of the page. */

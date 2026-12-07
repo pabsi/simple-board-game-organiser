@@ -22,9 +22,9 @@ func (q *Queries) CountGameSessions(ctx context.Context, gameID int64) (int64, e
 }
 
 const createGame = `-- name: CreateGame :one
-INSERT INTO games (name, labels, min_players, max_players, est_minutes, is_coop, portable, link, image, notes)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, name, labels, min_players, max_players, est_minutes, is_coop, portable, link, notes, archived_at, image
+INSERT INTO games (name, labels, min_players, max_players, est_minutes, link, image, notes, owned_by)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, name, labels, min_players, max_players, est_minutes, link, notes, archived_at, image, owned_by
 `
 
 type CreateGameParams struct {
@@ -33,11 +33,10 @@ type CreateGameParams struct {
 	MinPlayers sql.NullInt64
 	MaxPlayers sql.NullInt64
 	EstMinutes sql.NullInt64
-	IsCoop     int64
-	Portable   int64
 	Link       sql.NullString
 	Image      sql.NullString
 	Notes      sql.NullString
+	OwnedBy    sql.NullInt64
 }
 
 func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (Game, error) {
@@ -47,11 +46,10 @@ func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (Game, e
 		arg.MinPlayers,
 		arg.MaxPlayers,
 		arg.EstMinutes,
-		arg.IsCoop,
-		arg.Portable,
 		arg.Link,
 		arg.Image,
 		arg.Notes,
+		arg.OwnedBy,
 	)
 	var i Game
 	err := row.Scan(
@@ -61,12 +59,11 @@ func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (Game, e
 		&i.MinPlayers,
 		&i.MaxPlayers,
 		&i.EstMinutes,
-		&i.IsCoop,
-		&i.Portable,
 		&i.Link,
 		&i.Notes,
 		&i.ArchivedAt,
 		&i.Image,
+		&i.OwnedBy,
 	)
 	return i, err
 }
@@ -132,7 +129,7 @@ func (q *Queries) GameSessionStats(ctx context.Context) ([]GameSessionStatsRow, 
 }
 
 const getGame = `-- name: GetGame :one
-SELECT id, name, labels, min_players, max_players, est_minutes, is_coop, portable, link, notes, archived_at, image FROM games WHERE id = ?
+SELECT id, name, labels, min_players, max_players, est_minutes, link, notes, archived_at, image, owned_by FROM games WHERE id = ?
 `
 
 func (q *Queries) GetGame(ctx context.Context, id int64) (Game, error) {
@@ -145,12 +142,11 @@ func (q *Queries) GetGame(ctx context.Context, id int64) (Game, error) {
 		&i.MinPlayers,
 		&i.MaxPlayers,
 		&i.EstMinutes,
-		&i.IsCoop,
-		&i.Portable,
 		&i.Link,
 		&i.Notes,
 		&i.ArchivedAt,
 		&i.Image,
+		&i.OwnedBy,
 	)
 	return i, err
 }
@@ -204,7 +200,7 @@ func (q *Queries) ListGameLabels(ctx context.Context, excludeID int64) ([]sql.Nu
 }
 
 const listGames = `-- name: ListGames :many
-SELECT id, name, labels, min_players, max_players, est_minutes, is_coop, portable, link, notes, archived_at, image FROM games ORDER BY name
+SELECT id, name, labels, min_players, max_players, est_minutes, link, notes, archived_at, image, owned_by FROM games ORDER BY name
 `
 
 func (q *Queries) ListGames(ctx context.Context) ([]Game, error) {
@@ -223,12 +219,11 @@ func (q *Queries) ListGames(ctx context.Context) ([]Game, error) {
 			&i.MinPlayers,
 			&i.MaxPlayers,
 			&i.EstMinutes,
-			&i.IsCoop,
-			&i.Portable,
 			&i.Link,
 			&i.Notes,
 			&i.ArchivedAt,
 			&i.Image,
+			&i.OwnedBy,
 		); err != nil {
 			return nil, err
 		}
@@ -265,9 +260,9 @@ func (q *Queries) SetGameImage(ctx context.Context, arg SetGameImageParams) (int
 const updateGame = `-- name: UpdateGame :one
 UPDATE games
 SET name = ?, labels = ?, min_players = ?, max_players = ?, est_minutes = ?,
-    is_coop = ?, portable = ?, link = ?, image = ?, notes = ?, archived_at = ?
+    link = ?, image = ?, notes = ?, owned_by = ?, archived_at = ?
 WHERE id = ?
-RETURNING id, name, labels, min_players, max_players, est_minutes, is_coop, portable, link, notes, archived_at, image
+RETURNING id, name, labels, min_players, max_players, est_minutes, link, notes, archived_at, image, owned_by
 `
 
 type UpdateGameParams struct {
@@ -276,11 +271,10 @@ type UpdateGameParams struct {
 	MinPlayers sql.NullInt64
 	MaxPlayers sql.NullInt64
 	EstMinutes sql.NullInt64
-	IsCoop     int64
-	Portable   int64
 	Link       sql.NullString
 	Image      sql.NullString
 	Notes      sql.NullString
+	OwnedBy    sql.NullInt64
 	ArchivedAt sql.NullString
 	ID         int64
 }
@@ -292,11 +286,10 @@ func (q *Queries) UpdateGame(ctx context.Context, arg UpdateGameParams) (Game, e
 		arg.MinPlayers,
 		arg.MaxPlayers,
 		arg.EstMinutes,
-		arg.IsCoop,
-		arg.Portable,
 		arg.Link,
 		arg.Image,
 		arg.Notes,
+		arg.OwnedBy,
 		arg.ArchivedAt,
 		arg.ID,
 	)
@@ -308,12 +301,11 @@ func (q *Queries) UpdateGame(ctx context.Context, arg UpdateGameParams) (Game, e
 		&i.MinPlayers,
 		&i.MaxPlayers,
 		&i.EstMinutes,
-		&i.IsCoop,
-		&i.Portable,
 		&i.Link,
 		&i.Notes,
 		&i.ArchivedAt,
 		&i.Image,
+		&i.OwnedBy,
 	)
 	return i, err
 }

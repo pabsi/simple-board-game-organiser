@@ -84,11 +84,10 @@ CREATE TABLE games (
   min_players INTEGER CHECK (min_players >= 1),
   max_players INTEGER CHECK (max_players >= min_players),
   est_minutes INTEGER CHECK (est_minutes > 0),
-  is_coop     INTEGER NOT NULL DEFAULT 0 CHECK (is_coop IN (0, 1)),
-  portable    INTEGER NOT NULL DEFAULT 0 CHECK (portable IN (0, 1)),  -- travel-friendly
   link        TEXT,                       -- the game's page on any website (BGG, Zacatrus, …); was bgg_link
   image       TEXT,                       -- picture URL (https, remote; usually the BGG cover)
   notes       TEXT,
+  owned_by    INTEGER REFERENCES members (id),  -- NULL = yours; Random game! and Clean the dust! offer only yours
   archived_at TEXT
 );
 
@@ -149,7 +148,7 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 | GET | `/api/members?archived=` | List members by name: all by default, `true` for archived only, `false` for active only |
 | POST | `/api/members` | Add member |
 | PATCH | `/api/members/{id}` | `name`, `color` (`null` clears it) and `archived` (true/false); fields left out are unchanged |
-| GET | `/api/games?archived=&label=&portable=&coop=&q=&sort=&order=` | List/filter games. `label` can be repeated; games must have all the given labels. `archived`: active only by default, `true` for archived only, `all` for both. `sort`: `name` (default, Unicode collation), `duration`, `players` (max), `plays`, `last_played` or `rating` (average). `order`: `asc` (default) or `desc`. Unset values sort last; ties are broken by name. Each game includes `session_count`, `last_played_on`, `avg_minutes` (average session duration, rounded; null if never played, archived games included), `avg_rating` and `rating_count`. |
+| GET | `/api/games?archived=&label=&q=&sort=&order=` | List/filter games. `label` can be repeated; games must have all the given labels. `archived`: active only by default, `true` for archived only, `all` for both. `sort`: `name` (default, Unicode collation), `duration`, `players` (max), `plays`, `last_played` or `rating` (average). `order`: `asc` (default) or `desc`. Unset values sort last; ties are broken by name. Each game includes `session_count`, `last_played_on`, `avg_minutes` (average session duration, rounded; null if never played, archived games included), `avg_rating` and `rating_count`. |
 | POST | `/api/games` | Create game |
 | GET | `/api/games/{id}` | Game detail (+ ratings, session summary) |
 | PATCH | `/api/games/{id}` | Edit / archive |
@@ -171,7 +170,7 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 
 - `/setup`: wizard (add members → confirm).
 - `/`: dashboard with stats overview and recent sessions.
-- `/games`, `/games/new`, `/games/:id`, `/games/:id/edit`: catalogue with filters (labels as a checkbox dropdown, portable, co-op, archived). The detail page shows ratings and a star widget per member, enabled only for members who have played (R5).
+- `/games`, `/games/new`, `/games/:id`, `/games/:id/edit`: catalogue with filters (labels as a checkbox dropdown, archived). The detail page shows ratings and a star widget per member, enabled only for members who have played (R5).
 - `/sessions`, `/sessions/new`, `/sessions/:id/edit`. The session form ticks winners from the session's players.
 - `/scoreboards`: all-time winners (R12).
 - `/players`: manage players (members). `/settings` redirects there.

@@ -40,22 +40,23 @@ func TestCreateGame(t *testing.T) {
 
 	g := createGame(t, h, map[string]any{
 		"name": "  Catan ", "labels": []string{" Strategy ", "", "Trading, strategy"}, "min_players": 3, "max_players": 4,
-		"est_minutes": 90, "is_coop": false, "portable": true,
-		"link": "https://boardgamegeek.com/boardgame/13/catan", "notes": "Seafarers expansion too",
+		"est_minutes": 90, "link": "https://boardgamegeek.com/boardgame/13/catan", "notes": "Seafarers expansion too",
 	})
 	if g.ID == 0 || g.Name != "Catan" || fmt.Sprint(g.Labels) != "[Strategy Trading]" || *g.MinPlayers != 3 || *g.MaxPlayers != 4 ||
-		*g.EstMinutes != 90 || g.IsCoop || !g.Portable || g.SessionCount != 0 || g.ArchivedAt != nil {
+		*g.EstMinutes != 90 || g.SessionCount != 0 || g.ArchivedAt != nil {
 		t.Errorf("created = %+v", g)
 	}
 
 	minimal := createGame(t, h, map[string]any{"name": "Azul", "labels": []string{" "}, "notes": "  "})
-	if len(minimal.Labels) != 0 || minimal.Notes != nil || minimal.MinPlayers != nil || minimal.IsCoop || minimal.Portable {
+	if len(minimal.Labels) != 0 || minimal.Notes != nil || minimal.MinPlayers != nil {
 		t.Errorf("minimal = %+v, want empty strings stored as null and defaults", minimal)
 	}
 
 	expectError(t, do(t, h, http.MethodPost, "/api/games", map[string]any{"name": "CATAN"}), http.StatusConflict, "game_name_taken")
 	expectError(t, do(t, h, http.MethodPost, "/api/games", map[string]any{"name": "X", "min_players": 2.5}), http.StatusBadRequest, "invalid_json")
 	expectError(t, do(t, h, http.MethodPost, "/api/games", map[string]any{"name": "X", "year": 1995}), http.StatusBadRequest, "invalid_json")
+	// Co-op and portable are labels now (migration 00009).
+	expectError(t, do(t, h, http.MethodPost, "/api/games", map[string]any{"name": "X", "portable": true}), http.StatusBadRequest, "invalid_json")
 }
 
 func TestGameValidation(t *testing.T) {
@@ -96,6 +97,44 @@ func TestGameValidation(t *testing.T) {
 
 	for _, link := range []string{"https://boardgamegeek.com/boardgame/13/catan", "https://zacatrus.es/secret-number.html", "https://example.com/my-game"} {
 		createGame(t, h, map[string]any{"name": link, "link": link})
+	}
+}
+
+func TestGameOwner(t *testing.T) {
+	h := newTestHandler(t)
+	members := completeSetup(t, h, "Ana", "Bea")
+	ana, bea := members[0].ID, members[1].ID
+
+	if g := createGame(t, h, map[string]any{"name": "Mine"}); g.OwnedBy != nil {
+		t.Errorf("owned_by = %v, want null by default", *g.OwnedBy)
+	}
+	g := createGame(t, h, map[string]any{"name": "Borrowed", "owned_by": bea})
+	if g.OwnedBy == nil || *g.OwnedBy != bea {
+		t.Fatalf("owned_by = %v, want %d", g.OwnedBy, bea)
+	}
+	e := expectError(t, do(t, h, http.MethodPost, "/api/games", map[string]any{"name": "X", "owned_by": 999}), http.StatusBadRequest, "validation_failed")
+	if e.Fields["owned_by"] != "not_found" {
+		t.Errorf("fields = %v, want owned_by: not_found", e.Fields)
+	}
+
+	// An archived member keeps the games they own but cannot be given new ones.
+	path := fmt.Sprintf("/api/games/%d", g.ID)
+	expect(t, do(t, h, http.MethodPatch, fmt.Sprintf("/api/members/%d", bea), map[string]any{"archived": true}), http.StatusOK)
+	expect(t, do(t, h, http.MethodPatch, path, map[string]any{"notes": "still Bea's", "owned_by": bea}), http.StatusOK)
+	e = expectError(t, do(t, h, http.MethodPost, "/api/games", map[string]any{"name": "Y", "owned_by": bea}), http.StatusBadRequest, "validation_failed")
+	if e.Fields["owned_by"] != "archived" {
+		t.Errorf("fields = %v, want owned_by: archived", e.Fields)
+	}
+
+	rec := do(t, h, http.MethodPatch, path, map[string]any{"owned_by": ana})
+	expect(t, rec, http.StatusOK)
+	if g := decode[gameJSON](t, rec); g.OwnedBy == nil || *g.OwnedBy != ana {
+		t.Errorf("owned_by = %v, want %d", g.OwnedBy, ana)
+	}
+	rec = do(t, h, http.MethodPatch, path, map[string]any{"owned_by": nil})
+	expect(t, rec, http.StatusOK)
+	if g := decode[gameJSON](t, rec); g.OwnedBy != nil {
+		t.Errorf("owned_by = %v, want null after clearing", *g.OwnedBy)
 	}
 }
 
@@ -140,10 +179,10 @@ func TestListGamesFiltersAndSorts(t *testing.T) {
 	h := newTestHandler(t)
 	completeSetup(t, h, "Ana")
 
-	createGame(t, h, map[string]any{"name": "Zombicide", "labels": []string{"Co-op", "Zombies"}, "is_coop": true, "max_players": 6, "est_minutes": 120})
-	createGame(t, h, map[string]any{"name": "Árbol", "labels": []string{"Casual"}, "portable": true, "max_players": 4})
+	createGame(t, h, map[string]any{"name": "Zombicide", "labels": []string{"Co-op", "Zombies"}, "max_players": 6, "est_minutes": 120})
+	createGame(t, h, map[string]any{"name": "Árbol", "labels": []string{"Casual"}, "max_players": 4})
 	createGame(t, h, map[string]any{"name": "azul", "labels": []string{"Abstract"}, "max_players": 4, "est_minutes": 45})
-	createGame(t, h, map[string]any{"name": "Hanabi", "labels": []string{"Casual", "Co-op"}, "is_coop": true, "portable": true, "max_players": 5, "est_minutes": 25})
+	createGame(t, h, map[string]any{"name": "Hanabi", "labels": []string{"Casual", "Co-op"}, "max_players": 5, "est_minutes": 25})
 	old := createGame(t, h, map[string]any{"name": "Monopoly", "archived": true})
 	if old.ArchivedAt == nil {
 		t.Fatal("game created with archived: true is not archived")
@@ -159,9 +198,6 @@ func TestListGamesFiltersAndSorts(t *testing.T) {
 		{"?label=casual", "[Árbol Hanabi]"},
 		{"?label=co-op&label=CASUAL", "[Hanabi]"}, // all labels must match
 		{"?label=co", "[]"},                       // whole labels only
-		{"?portable=true", "[Árbol Hanabi]"},
-		{"?coop=true", "[Hanabi Zombicide]"},
-		{"?coop=false&portable=true", "[Árbol]"},
 		// Unset values sort last in both directions; ties break by name.
 		{"?sort=duration", "[Hanabi azul Zombicide Árbol]"},
 		{"?sort=duration&order=desc", "[Zombicide azul Hanabi Árbol]"},
@@ -176,7 +212,7 @@ func TestListGamesFiltersAndSorts(t *testing.T) {
 	}
 
 	// year and created: games no longer have them (migrations 00004 and 00007).
-	for _, q := range []string{"?sort=popularity", "?sort=year", "?sort=created", "?order=up", "?coop=yes", "?archived=maybe"} {
+	for _, q := range []string{"?sort=popularity", "?sort=year", "?sort=created", "?order=up", "?archived=maybe"} {
 		expectError(t, do(t, h, http.MethodGet, "/api/games"+q, nil), http.StatusBadRequest, "validation_failed")
 	}
 }
@@ -187,10 +223,10 @@ func TestUpdateGame(t *testing.T) {
 	g := createGame(t, h, map[string]any{"name": "Catan", "labels": []string{"Strategy"}, "min_players": 3, "max_players": 4, "notes": "n"})
 	path := fmt.Sprintf("/api/games/%d", g.ID)
 
-	rec := do(t, h, http.MethodPatch, path, map[string]any{"name": "Catan (5th ed.)", "portable": true})
+	rec := do(t, h, http.MethodPatch, path, map[string]any{"name": "Catan (5th ed.)"})
 	expect(t, rec, http.StatusOK)
 	u := decode[gameJSON](t, rec)
-	if u.Name != "Catan (5th ed.)" || !u.Portable || fmt.Sprint(u.Labels) != "[Strategy]" || *u.MinPlayers != 3 || *u.Notes != "n" {
+	if u.Name != "Catan (5th ed.)" || fmt.Sprint(u.Labels) != "[Strategy]" || *u.MinPlayers != 3 || *u.Notes != "n" {
 		t.Errorf("updated = %+v, want absent fields unchanged", u)
 	}
 

@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
-import { api, ApiError, type GameInput } from '../api'
+import { useRoute, useRouter } from 'vue-router'
+import { api, ApiError, type GameInput, type Member } from '../api'
 import LabelsCombobox from '../components/LabelsCombobox.vue'
 import { useErrorMessages } from '../errors'
 
 const props = defineProps<{ id?: string }>()
 const { t } = useI18n()
+const route = useRoute()
 const router = useRouter()
 const { errorMessage, fieldMessage } = useErrorMessages()
 
@@ -16,6 +17,9 @@ const loading = ref(gameId.value !== null)
 const saving = ref(false)
 const formError = ref('')
 const errors = ref<Record<string, string>>({})
+const members = ref<Member[]>([])
+/** Active members, plus the current owner if archived: they keep the game but get no new ones. */
+const owners = computed(() => members.value.filter((m) => !m.archived_at || m.id === form.owned_by))
 
 const form = reactive({
   name: '',
@@ -23,18 +27,18 @@ const form = reactive({
   min_players: '' as string | number,
   max_players: '' as string | number,
   est_minutes: '' as string | number,
-  is_coop: false,
-  portable: false,
   link: '',
   image: '',
   notes: '',
+  owned_by: null as number | null,
 })
 
 const NUMBER_FIELDS = ['min_players', 'max_players', 'est_minutes'] as const
 
 onMounted(async () => {
-  if (gameId.value === null) return
   try {
+    members.value = await api.listMembers()
+    if (gameId.value === null) return
     const g = await api.getGame(gameId.value)
     Object.assign(form, {
       name: g.name,
@@ -42,11 +46,10 @@ onMounted(async () => {
       min_players: g.min_players ?? '',
       max_players: g.max_players ?? '',
       est_minutes: g.est_minutes ?? '',
-      is_coop: g.is_coop,
-      portable: g.portable,
       link: g.link ?? '',
       image: g.image ?? '',
       notes: g.notes ?? '',
+      owned_by: g.owned_by,
     })
   } catch (err) {
     formError.value = errorMessage(err)
@@ -61,11 +64,10 @@ function toInput(): GameInput | null {
   const input: GameInput = {
     name: form.name.trim(),
     labels: form.labels,
-    is_coop: form.is_coop,
-    portable: form.portable,
     link: form.link.trim() || null,
     image: form.image.trim() || null,
     notes: form.notes.trim() || null,
+    owned_by: form.owned_by,
   }
   for (const f of NUMBER_FIELDS) {
     const raw = form[f]
@@ -90,7 +92,7 @@ async function save() {
   try {
     const g = gameId.value === null ? await api.createGame(input) : await api.updateGame(gameId.value, input)
     // The detail page shows the "added" banner only when it comes from creating the game.
-    await router.push({ path: `/games/${g.id}`, state: { added: gameId.value === null } })
+    await router.push({ path: `/games/${g.id}`, query: route.query, state: { added: gameId.value === null } })
   } catch (err) {
     if (err instanceof ApiError && err.code === 'validation_failed') {
       errors.value = err.fields
@@ -111,7 +113,7 @@ function invalid(field: string) {
 /** Back keeps the previous page's filters; opened directly (new tab, bookmark) there is no app page to go back to. */
 function cancel() {
   if (history.state?.back) router.back()
-  else router.push(gameId.value === null ? '/games' : `/games/${gameId.value}`)
+  else router.push({ path: gameId.value === null ? '/games' : `/games/${gameId.value}`, query: route.query })
 }
 </script>
 
@@ -149,17 +151,14 @@ function cancel() {
       </label>
     </div>
 
-    <fieldset>
-      <label>
-        <input v-model="form.is_coop" type="checkbox" role="switch" />
-        {{ t('games.fields.isCoop') }}
-      </label>
-      <label>
-        <input v-model="form.portable" type="checkbox" role="switch" aria-describedby="portable-help" />
-        {{ t('games.fields.portable') }}
-      </label>
-      <small id="portable-help" class="switch-help">{{ t('games.portableHelp') }}</small>
-    </fieldset>
+    <label>
+      {{ t('games.fields.ownedBy') }}
+      <select v-model="form.owned_by" :aria-invalid="invalid('owned_by')">
+        <option :value="null">{{ t('games.ownedByMe') }}</option>
+        <option v-for="m in owners" :key="m.id" :value="m.id">{{ m.name }}</option>
+      </select>
+      <small v-if="errors.owned_by">{{ fieldMessage(errors.owned_by) }}</small>
+    </label>
 
     <label>
       {{ t('games.fields.link') }}

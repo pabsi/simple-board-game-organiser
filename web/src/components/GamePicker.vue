@@ -16,7 +16,7 @@ const picked = ref<Game | null>(null)
 const message = ref('')
 
 /**
- * Random game!: any active game. Clean the dust!: an unplayed one, or else one of
+ * Only games you own. Random game!: any active one. Clean the dust!: an unplayed one, or else one of
  * the 5 played least (random order breaks ties at the cut, not the name).
  */
 async function pick(kind: 'random' | 'dust') {
@@ -24,7 +24,7 @@ async function pick(kind: 'random' | 'dust') {
   picked.value = null
   message.value = ''
   try {
-    const games = await api.listGames() // active games only
+    const games = (await api.listGames()).filter((g) => g.owned_by === null) // active games only
     const unplayed = games.filter((g) => g.session_count === 0)
     const leastPlayed = () =>
       games
@@ -73,6 +73,8 @@ async function pick(kind: 'random' | 'dust') {
             <dd>{{ fmt.players(picked.min_players, picked.max_players) }}</dd>
             <dt>{{ t('games.fields.estMinutes') }}</dt>
             <dd>{{ fmt.duration(picked.est_minutes) }}</dd>
+            <dt>{{ t('games.avgDuration') }}</dt>
+            <dd>{{ fmt.duration(picked.avg_minutes) }}</dd>
           </dl>
         </template>
         <p v-else role="alert">{{ message }}</p>

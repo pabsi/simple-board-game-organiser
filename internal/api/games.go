@@ -38,11 +38,10 @@ type gameJSON struct {
 	MinPlayers   *int64   `json:"min_players"`
 	MaxPlayers   *int64   `json:"max_players"`
 	EstMinutes   *int64   `json:"est_minutes"`
-	IsCoop       bool     `json:"is_coop"`
-	Portable     bool     `json:"portable"`
 	Link         *string  `json:"link"`
 	Image        *string  `json:"image"`
 	Notes        *string  `json:"notes"`
+	OwnedBy      *int64   `json:"owned_by"` // a member's id; null when the game is yours
 	ArchivedAt   *string  `json:"archived_at"`
 	SessionCount int64    `json:"session_count"`
 	LastPlayedOn *string  `json:"last_played_on"`
@@ -74,11 +73,10 @@ func toGameJSON(g sqlc.Game, st gameStats, rs ratingStats) gameJSON {
 		MinPlayers:   int64Ptr(g.MinPlayers),
 		MaxPlayers:   int64Ptr(g.MaxPlayers),
 		EstMinutes:   int64Ptr(g.EstMinutes),
-		IsCoop:       g.IsCoop == 1,
-		Portable:     g.Portable == 1,
 		Link:         stringPtr(g.Link),
 		Image:        stringPtr(g.Image),
 		Notes:        stringPtr(g.Notes),
+		OwnedBy:      int64Ptr(g.OwnedBy),
 		ArchivedAt:   stringPtr(g.ArchivedAt),
 		SessionCount: st.sessions,
 		LastPlayedOn: last,
@@ -97,11 +95,10 @@ type gameInput struct {
 	MinPlayers optional[int64]    `json:"min_players"`
 	MaxPlayers optional[int64]    `json:"max_players"`
 	EstMinutes optional[int64]    `json:"est_minutes"`
-	IsCoop     optional[bool]     `json:"is_coop"`
-	Portable   optional[bool]     `json:"portable"`
 	Link       optional[string]   `json:"link"`
 	Image      optional[string]   `json:"image"`
 	Notes      optional[string]   `json:"notes"`
+	OwnedBy    optional[int64]    `json:"owned_by"`
 	Archived   optional[bool]     `json:"archived"`
 }
 
@@ -116,11 +113,10 @@ func (in gameInput) apply(v *sqlc.UpdateGameParams) {
 	applyInt(&v.MinPlayers, in.MinPlayers)
 	applyInt(&v.MaxPlayers, in.MaxPlayers)
 	applyInt(&v.EstMinutes, in.EstMinutes)
-	applyBool(&v.IsCoop, in.IsCoop)
-	applyBool(&v.Portable, in.Portable)
 	applyString(&v.Link, in.Link)
 	applyString(&v.Image, in.Image)
 	applyString(&v.Notes, in.Notes)
+	applyInt(&v.OwnedBy, in.OwnedBy)
 	if in.Archived.Set {
 		switch {
 		case in.Archived.Value && !v.ArchivedAt.Valid:
@@ -167,15 +163,6 @@ func joinLabels(in []string) sql.NullString {
 func applyInt(dst *sql.NullInt64, o optional[int64]) {
 	if o.Set {
 		*dst = sql.NullInt64{Int64: o.Value, Valid: !o.Null}
-	}
-}
-
-func applyBool(dst *int64, o optional[bool]) {
-	if o.Set {
-		*dst = 0
-		if o.Value {
-			*dst = 1
-		}
 	}
 }
 
@@ -229,6 +216,24 @@ func validateGame(v sqlc.UpdateGameParams) map[string]string {
 	httpsURL("link", v.Link)
 	httpsURL("image", v.Image)
 	return fields
+}
+
+// checkOwner records an owned_by field error unless the owner is empty, unchanged
+// from current, or an active member: archived members keep the games they own but get no new ones.
+func checkOwner(r *http.Request, q *sqlc.Queries, owner, current sql.NullInt64, fields map[string]string) error {
+	if !owner.Valid || owner == current {
+		return nil
+	}
+	m, err := q.GetMember(r.Context(), owner.Int64)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		fields["owned_by"] = "not_found"
+	case err != nil:
+		return err
+	case m.ArchivedAt.Valid:
+		fields["owned_by"] = "archived"
+	}
+	return nil
 }
 
 // isHTTPSURL reports whether s is an absolute https URL with a host and no credentials (R9).
@@ -301,7 +306,6 @@ var gameSortIsNull = map[string]func(g gameRow) bool{
 type gameListParams struct {
 	q, archived, sort string
 	labels            []string // lower-cased; a game must have all of them
-	portable, coop    *bool
 	desc              bool
 }
 
@@ -318,21 +322,6 @@ func parseGameListParams(r *http.Request) (gameListParams, map[string]string) {
 		}
 	}
 	fields := map[string]string{}
-
-	boolParam := func(name string) *bool {
-		switch qs.Get(name) {
-		case "":
-			return nil
-		case "true":
-			return new(true)
-		case "false":
-			return new(false)
-		}
-		fields[name] = "invalid"
-		return nil
-	}
-	p.portable = boolParam("portable")
-	p.coop = boolParam("coop")
 
 	if p.archived != "" && p.archived != "true" && p.archived != "false" && p.archived != "all" {
 		fields["archived"] = "invalid"
@@ -372,17 +361,11 @@ func (p gameListParams) match(g sqlc.Game) bool {
 			}
 		}
 	}
-	if p.portable != nil && (g.Portable == 1) != *p.portable {
-		return false
-	}
-	if p.coop != nil && (g.IsCoop == 1) != *p.coop {
-		return false
-	}
 	return true
 }
 
-// listGames returns games filtered by q (name contains), label (repeatable; all must match), portable,
-// coop and archived (default: active only; true: archived only; all), sorted
+// listGames returns games filtered by q (name contains), label (repeatable; all must match)
+// and archived (default: active only; true: archived only; all), sorted
 // by sort (name, duration, players, plays, last_played, rating) and
 // order (asc, desc).
 // Names compare with Unicode collation, so accents sort next to their base letter.
@@ -507,15 +490,18 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var created sqlc.Game
+	fields := map[string]string{}
 	err := s.inTx(r.Context(), func(q *sqlc.Queries) error {
+		if err := checkOwner(r, q, v.OwnedBy, sql.NullInt64{}, fields); err != nil || len(fields) > 0 {
+			return err
+		}
 		if err := reuseLabelSpelling(r, q, &v); err != nil {
 			return err
 		}
 		var err error
 		created, err = q.CreateGame(r.Context(), sqlc.CreateGameParams{
 			Name: v.Name, Labels: v.Labels, MinPlayers: v.MinPlayers, MaxPlayers: v.MaxPlayers,
-			EstMinutes: v.EstMinutes, IsCoop: v.IsCoop, Portable: v.Portable,
-			Link: v.Link, Image: v.Image, Notes: v.Notes,
+			EstMinutes: v.EstMinutes, Link: v.Link, Image: v.Image, Notes: v.Notes, OwnedBy: v.OwnedBy,
 		})
 		if err != nil || !v.ArchivedAt.Valid {
 			return err
@@ -530,6 +516,8 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "game_name_taken", "a game with that name already exists")
 	case err != nil:
 		writeInternal(w, r, err)
+	case len(fields) > 0:
+		writeValidation(w, fields)
 	default:
 		writeJSON(w, http.StatusCreated, toGameJSON(created, gameStats{}, ratingStats{}))
 	}
@@ -562,12 +550,12 @@ func (s *server) updateGame(w http.ResponseWriter, r *http.Request) {
 		}
 		v := sqlc.UpdateGameParams{
 			ID: g.ID, Name: g.Name, Labels: g.Labels, MinPlayers: g.MinPlayers, MaxPlayers: g.MaxPlayers,
-			EstMinutes: g.EstMinutes, IsCoop: g.IsCoop, Portable: g.Portable,
-			Link: g.Link, Image: g.Image, Notes: g.Notes, ArchivedAt: g.ArchivedAt,
+			EstMinutes: g.EstMinutes, Link: g.Link, Image: g.Image, Notes: g.Notes, OwnedBy: g.OwnedBy, ArchivedAt: g.ArchivedAt,
 		}
 		in.apply(&v)
-		if fields = validateGame(v); len(fields) > 0 {
-			return nil
+		fields = validateGame(v)
+		if err := checkOwner(r, q, v.OwnedBy, g.OwnedBy, fields); err != nil || len(fields) > 0 {
+			return err
 		}
 		if err := reuseLabelSpelling(r, q, &v); err != nil {
 			return err
