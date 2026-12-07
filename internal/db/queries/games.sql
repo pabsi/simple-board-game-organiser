@@ -5,14 +5,14 @@ SELECT * FROM games ORDER BY name;
 SELECT * FROM games WHERE id = ?;
 
 -- name: CreateGame :one
-INSERT INTO games (name, labels, min_players, max_players, est_minutes, is_coop, portable, link, image, notes)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO games (name, labels, min_players, max_players, est_minutes, link, image, notes, owned_by)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: UpdateGame :one
 UPDATE games
 SET name = ?, labels = ?, min_players = ?, max_players = ?, est_minutes = ?,
-    is_coop = ?, portable = ?, link = ?, image = ?, notes = ?, archived_at = ?
+    link = ?, image = ?, notes = ?, owned_by = ?, archived_at = ?
 WHERE id = ?
 RETURNING *;
 

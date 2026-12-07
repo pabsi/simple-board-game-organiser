@@ -15,12 +15,11 @@ type Game struct {
 	MinPlayers sql.NullInt64
 	MaxPlayers sql.NullInt64
 	EstMinutes sql.NullInt64
-	IsCoop     int64
-	Portable   int64
 	Link       sql.NullString
 	Notes      sql.NullString
 	ArchivedAt sql.NullString
 	Image      sql.NullString
+	OwnedBy    sql.NullInt64
 }
 
 type Member struct {

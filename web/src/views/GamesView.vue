@@ -15,7 +15,7 @@ const router = useRouter()
 const { errorMessage } = useErrorMessages()
 const fmt = useGameFormat()
 
-// The phone card layout's breakpoint in style.css: compact dates, ratings and extras there.
+// The phone card layout's breakpoint in style.css: compact dates there.
 const narrowQuery = matchMedia('(max-width: 900px)')
 const narrow = ref(narrowQuery.matches)
 const onNarrow = (e: MediaQueryListEvent) => (narrow.value = e.matches)
@@ -40,8 +40,6 @@ function fromQuery(q: LocationQuery): Required<Pick<GameListQuery, 'sort' | 'ord
   return {
     q: str(q.q),
     label: [q.label ?? []].flat().filter((l): l is string => typeof l === 'string' && l !== ''),
-    portable: q.portable === 'true' || undefined,
-    coop: q.coop === 'true' || undefined,
     archived: q.archived === 'all' ? 'all' : undefined,
     sort: isSort(q.sort) ? q.sort : 'name',
     order: q.order === 'desc' ? 'desc' : 'asc',
@@ -59,7 +57,6 @@ const COLUMNS: { label: string; sort?: GameSort }[] = [
   { label: 'games.sorts.plays', sort: 'plays' },
   { label: 'games.lastPlayed', sort: 'last_played' },
   { label: 'ratings.title', sort: 'rating' },
-  { label: 'games.extras' },
   { label: 'games.fields.labels' },
 ]
 
@@ -75,7 +72,7 @@ function ariaSort(col?: GameSort) {
   if (!col || query.value.sort !== col) return undefined
   return query.value.order === 'asc' ? 'ascending' : 'descending'
 }
-const hasFilters = computed(() => Boolean(query.value.q || query.value.label?.length || query.value.portable || query.value.coop))
+const hasFilters = computed(() => Boolean(query.value.q || query.value.label?.length))
 
 function update(patch: Partial<GameListQuery>) {
   const next = { ...query.value, ...patch }
@@ -89,7 +86,7 @@ function update(patch: Partial<GameListQuery>) {
 
 function clearFilters() {
   search.value = ''
-  update({ q: '', label: [], portable: undefined, coop: undefined, archived: undefined })
+  update({ q: '', label: [], archived: undefined })
 }
 
 function toggleLabel(label: string, on: boolean) {
@@ -167,19 +164,6 @@ onMounted(async () => {
       </ul>
     </details>
     <label>
-      <input type="checkbox" role="switch" :checked="query.coop" @change="update({ coop: ($event.target as HTMLInputElement).checked || undefined })" />
-      {{ t('games.coopFilter') }}
-    </label>
-    <label>
-      <input
-        type="checkbox"
-        role="switch"
-        :checked="query.portable"
-        @change="update({ portable: ($event.target as HTMLInputElement).checked || undefined })"
-      />
-      {{ t('games.portableFilter') }}
-    </label>
-    <label>
       <input
         type="checkbox"
         role="switch"
@@ -240,7 +224,9 @@ onMounted(async () => {
       <tbody>
         <tr v-for="g in games" :key="g.id" :class="{ 'is-archived': g.archived_at }">
           <td>
-            <RouterLink :to="`/games/${g.id}`"><GameIcon :src="g.image" /><strong>{{ g.name }}</strong></RouterLink>
+            <RouterLink :to="{ path: `/games/${g.id}`, query: route.query }"><GameIcon :src="g.image" /><strong>{{ g.name }}</strong></RouterLink>
+            <span v-if="g.owned_by !== null" class="badge">{{ t('games.notOwned') }}</span>
+            <span v-if="g.archived_at" class="badge muted">{{ t('games.archived') }}</span>
           </td>
           <td><span class="cell-label"><span aria-hidden="true">👥</span><span class="visually-hidden">{{ t('games.fields.players') }}</span></span>{{ fmt.players(g.min_players, g.max_players) }}</td>
           <td><span class="cell-label"><span aria-hidden="true">🕒</span><span class="visually-hidden">{{ t('games.fields.estMinutes') }}</span></span>{{ fmt.duration(g.est_minutes) }}</td>
@@ -252,21 +238,15 @@ onMounted(async () => {
           </td>
           <td>
             <span class="cell-label"><span aria-hidden="true">⭐</span><span class="visually-hidden">{{ t('ratings.title') }}</span></span>
-            <template v-if="narrow && g.avg_rating === null">—</template>
+            <template v-if="g.avg_rating === null">—</template>
             <StarDisplay v-else :avg="g.avg_rating" :count="g.rating_count" />
-          </td>
-          <td class="tags">
-            <span class="cell-label"><span aria-hidden="true">🧩</span><span class="visually-hidden">{{ t('games.extras') }}</span></span>
-            <span v-if="g.is_coop" class="badge" role="img" :aria-label="t('games.coop')">{{ narrow ? '👬' : t('games.coop') }}</span>
-            <span v-if="g.portable" class="badge" role="img" :aria-label="t('games.portable')">{{ narrow ? '💼' : t('games.portable') }}</span>
-            <span v-if="g.archived_at" class="badge muted">{{ t('games.archived') }}</span>
           </td>
           <td>
             <span class="cell-label visually-hidden">{{ t('games.fields.labels') }}: </span>
-            <template v-for="(l, i) in g.labels" :key="l">
-              <RouterLink :to="labelLink(l)">{{ l }}</RouterLink><template v-if="i < g.labels.length - 1">, </template>
-            </template>
-            <template v-if="!g.labels.length">—</template>
+            <ul v-if="g.labels.length" class="label-chips">
+              <li v-for="l in g.labels" :key="l"><RouterLink :to="labelLink(l)">{{ l }}</RouterLink></li>
+            </ul>
+            <template v-else>—</template>
           </td>
         </tr>
       </tbody>

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
-import { api, type Game, type GameRatings, type Rater, type Session } from '../api'
+import { useRoute, useRouter } from 'vue-router'
+import { api, type Game, type GameListQuery, type GameRatings, type Member, type Rater, type Session } from '../api'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import ColorDot from '../components/ColorDot.vue'
 import PlayerList from '../components/PlayerList.vue'
@@ -14,6 +14,7 @@ import { useGameFormat } from '../format'
 
 const props = defineProps<{ id: string }>()
 const { t, d } = useI18n()
+const route = useRoute()
 const router = useRouter()
 const { errorMessage } = useErrorMessages()
 const fmt = useGameFormat()
@@ -28,9 +29,17 @@ const linkSite = computed(() => {
 })
 const sessions = ref<Session[]>([])
 const ratings = ref<GameRatings | null>(null)
+const members = ref<Member[]>([])
+const ownerName = computed(() => members.value.find((m) => m.id === game.value?.owned_by)?.name)
 const ratingError = ref('')
 const totalMinutes = computed(() => sessions.value.reduce((sum, s) => sum + s.duration_minutes, 0))
-const here = computed(() => `/games/${props.id}`)
+const here = computed(() => route.fullPath)
+/** The games list this page was opened from (its filters and sort ride in the URL query), for « and ». */
+const list = ref<Game[]>([])
+const index = computed(() => list.value.findIndex((g) => g.id === Number(props.id)))
+const prev = computed(() => (index.value > 0 ? list.value[index.value - 1] : undefined))
+const next = computed(() => (index.value >= 0 ? list.value[index.value + 1] : undefined))
+const gameLink = (id: number) => ({ path: `/games/${id}`, query: route.query })
 const logSession = computed(() => ({ path: '/sessions/new', query: { game_id: props.id, return: here.value } }))
 const loading = ref(true)
 const error = ref('')
@@ -43,11 +52,14 @@ if (added.value) history.replaceState({ ...history.state, added: false }, '')
 
 onMounted(async () => {
   try {
-    ;[game.value, sessions.value, ratings.value] = await Promise.all([
+    ;[game.value, sessions.value, ratings.value, members.value] = await Promise.all([
       api.getGame(Number(props.id)),
       api.listSessions({ game_id: Number(props.id) }),
       api.getGameRatings(Number(props.id)),
+      api.listMembers(),
     ])
+    // The server validates the query; without arrows if it rejects it, the page still works.
+    list.value = await api.listGames(route.query as GameListQuery).catch(() => [])
   } catch (err) {
     error.value = errorMessage(err)
   } finally {
@@ -107,7 +119,22 @@ async function remove() {
 </script>
 
 <template>
-  <p><RouterLink to="/games">← {{ t('games.backToList') }}</RouterLink></p>
+  <!-- replace on « and »: Back returns to the list, not through every game browsed. -->
+  <p class="game-nav">
+    <template v-if="prev">
+      <RouterLink :to="gameLink(prev.id)" replace :data-tooltip="prev.name" data-placement="bottom">
+        « {{ t('common.previous') }}<span class="visually-hidden">: {{ prev.name }}</span>
+      </RouterLink>
+      <span aria-hidden="true">-</span>
+    </template>
+    <RouterLink :to="{ path: '/games', query: route.query }">{{ t('games.backToList') }}</RouterLink>
+    <template v-if="next">
+      <span aria-hidden="true">-</span>
+      <RouterLink :to="gameLink(next.id)" replace :data-tooltip="next.name" data-placement="bottom">
+        {{ t('common.next') }} »<span class="visually-hidden">: {{ next.name }}</span>
+      </RouterLink>
+    </template>
+  </p>
   <p v-if="loading" aria-busy="true">{{ t('common.loading') }}</p>
   <p v-else-if="error" role="alert" class="error">{{ error }}</p>
   <template v-else-if="game">
@@ -116,27 +143,41 @@ async function remove() {
         <span>{{ t('games.added') }}</span>
         <RouterLink to="/games/new" role="button">{{ t('games.addAnother') }}</RouterLink>
       </article>
-      <hgroup>
-        <h1>{{ game.name }}</h1>
-        <p>
-          <span v-if="game.archived_at" class="badge muted">{{ t('games.archived') }}</span>
-        </p>
-      </hgroup>
-      <div class="actions">
-        <RouterLink :to="`/games/${game.id}/edit`" role="button">{{ t('common.edit') }}</RouterLink>
-        <button v-if="!game.archived_at" type="button" class="secondary outline" @click="setArchived(true)">
-          {{ t('games.archive') }}
-        </button>
-        <button v-else type="button" class="secondary outline" @click="setArchived(false)">{{ t('games.restore') }}</button>
-        <button v-if="game.session_count === 0" type="button" class="danger" @click="confirmDelete = true">
-          {{ t('common.delete') }}
-        </button>
-      </div>
+      <article class="title-card">
+        <hgroup>
+          <h1>{{ game.name }}</h1>
+          <p v-if="game.archived_at"><span class="badge muted">{{ t('games.archived') }}</span></p>
+        </hgroup>
+        <div class="actions">
+          <RouterLink
+            :to="{ path: `/games/${game.id}/edit`, query: route.query }"
+            role="button"
+            class="icon-button"
+            :aria-label="t('common.edit')"
+            :data-tooltip="t('common.edit')"
+            data-placement="bottom"
+          >✏️</RouterLink>
+          <button
+            type="button"
+            class="icon-button"
+            :aria-label="game.archived_at ? t('games.restore') : t('games.archive')"
+            :data-tooltip="game.archived_at ? t('games.restore') : t('games.archive')"
+            data-placement="bottom"
+            @click="setArchived(!game.archived_at)"
+          >📦</button>
+          <button
+            v-if="game.session_count === 0"
+            type="button"
+            class="icon-button"
+            :aria-label="t('common.delete')"
+            :data-tooltip="t('common.delete')"
+            data-placement="bottom"
+            @click="confirmDelete = true"
+          >🗑️</button>
+        </div>
+      </article>
     </header>
     <p v-if="actionError" role="alert" class="error">{{ actionError }}</p>
-    <p v-if="game.session_count > 0" class="muted">
-      <small>{{ t('games.cannotDelete', { n: game.session_count }, game.session_count) }}</small>
-    </p>
 
     <img
       v-if="game.image"
@@ -146,18 +187,23 @@ async function remove() {
       referrerpolicy="no-referrer"
     />
     <dl class="details">
+      <template v-if="game.owned_by !== null">
+        <dt>{{ t('games.fields.ownedBy') }}</dt>
+        <dd>{{ ownerName }}</dd>
+      </template>
       <dt>{{ t('games.fields.labels') }}</dt>
-      <dd>{{ game.labels.join(', ') || '—' }}</dd>
+      <dd>
+        <ul v-if="game.labels.length" class="label-chips">
+          <li v-for="l in game.labels" :key="l"><RouterLink :to="{ path: '/games', query: { label: l } }">{{ l }}</RouterLink></li>
+        </ul>
+        <template v-else>—</template>
+      </dd>
       <dt>{{ t('games.fields.players') }}</dt>
       <dd>{{ fmt.players(game.min_players, game.max_players) }}</dd>
       <dt>{{ t('games.fields.estMinutes') }}</dt>
       <dd>{{ fmt.duration(game.est_minutes) }}</dd>
       <dt>{{ t('games.avgDuration') }}</dt>
       <dd>{{ fmt.duration(game.avg_minutes) }}</dd>
-      <dt>{{ t('games.fields.isCoop') }}</dt>
-      <dd>{{ game.is_coop ? t('common.yes') : t('common.no') }}</dd>
-      <dt>{{ t('games.fields.portable') }}</dt>
-      <dd>{{ game.portable ? t('common.yes') : t('common.no') }}</dd>
       <dt>{{ t('games.fields.link') }}</dt>
       <dd>
         <a v-if="game.link" :href="game.link" target="_blank" rel="noopener noreferrer">
@@ -176,6 +222,9 @@ async function remove() {
       <p class="notes">{{ game.notes }}</p>
     </section>
 
+    <p v-if="game.session_count > 0" class="muted">
+      <small>{{ t('games.cannotDelete', { n: game.session_count }, game.session_count) }}</small>
+    </p>
     <section>
       <header class="page-header">
         <h2>{{ t('sessions.title') }}</h2>

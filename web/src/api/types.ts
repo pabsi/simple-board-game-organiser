@@ -24,13 +24,13 @@ export interface Game {
   min_players: number | null
   max_players: number | null
   est_minutes: number | null
-  is_coop: boolean
-  portable: boolean
   /** The game's page on any website (BoardGameGeek, a shop such as Zacatrus, …). */
   link: string | null
   /** Picture URL (https), usually from BoardGameGeek; shown from the remote site. */
   image: string | null
   notes: string | null
+  /** The owning member's id, or null when the game is yours. */
+  owned_by: number | null
   archived_at: string | null
   /** Number of play sessions; a game with sessions can be archived but not deleted (R3). */
   session_count: number
@@ -49,11 +49,10 @@ export interface GameInput {
   min_players?: number | null
   max_players?: number | null
   est_minutes?: number | null
-  is_coop?: boolean
-  portable?: boolean
   link?: string | null
   image?: string | null
   notes?: string | null
+  owned_by?: number | null
   archived?: boolean
 }
 
@@ -65,8 +64,6 @@ export interface GameListQuery {
   q?: string
   /** Games must have all of these labels. */
   label?: string[]
-  portable?: boolean
-  coop?: boolean
   /** Default: active only. */
   archived?: boolean | 'all'
   sort?: GameSort
