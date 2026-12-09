@@ -33,6 +33,9 @@ func bggThingID(link string) string {
 	return ""
 }
 
+// IsBGGThing reports whether link is a BGG game, expansion or accessory page, whose picture comes from the API given a key.
+func IsBGGThing(link string) bool { return bggThingID(link) != "" }
+
 // bggAPIImage asks the XML API2 for the picture of thing id. The token goes in a
 // bearer header, as bgg-ts-client sends it (dist/esm/fetcher/concrete/TextFetcher.js).
 func bggAPIImage(ctx context.Context, id, apiKey string) (string, error) {

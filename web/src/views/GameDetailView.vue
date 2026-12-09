@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Game, type GameListQuery, type GameRatings, type Member, type Rater, type Session } from '../api'
@@ -49,6 +49,8 @@ const deleting = ref(false)
 /** Set by the game form after creating this game; cleared so reload or Back don't show it again. */
 const added = ref(history.state?.added === true)
 if (added.value) history.replaceState({ ...history.state, added: false }, '')
+const hideAdded = setTimeout(() => (added.value = false), 5000) // as the Admin page's NOTICE_MS
+onUnmounted(() => clearTimeout(hideAdded))
 
 onMounted(async () => {
   try {
@@ -139,10 +141,12 @@ async function remove() {
   <p v-else-if="error" role="alert" class="error">{{ error }}</p>
   <template v-else-if="game">
     <header class="page-header">
-      <article v-if="added" class="added-banner" role="status">
-        <span>{{ t('games.added') }}</span>
-        <RouterLink to="/games/new" role="button">{{ t('games.addAnother') }}</RouterLink>
-      </article>
+      <Transition name="fade" appear>
+        <article v-if="added" class="notice success" role="status">
+          <span>{{ t('games.added') }}</span>
+          <RouterLink to="/games/new" role="button">{{ t('games.addAnother') }}</RouterLink>
+        </article>
+      </Transition>
       <article class="title-card">
         <hgroup>
           <h1>{{ game.name }}</h1>
@@ -227,10 +231,12 @@ async function remove() {
     </p>
     <section>
       <header class="page-header">
-        <h2>{{ t('sessions.title') }}</h2>
-        <RouterLink v-if="!game.archived_at && sessions.length > 0" :to="logSession" role="button">
-          {{ t('sessions.add') }}
-        </RouterLink>
+        <article class="title-card">
+          <h3>{{ t('sessions.title') }}</h3>
+          <div v-if="!game.archived_at && sessions.length > 0" class="actions">
+            <RouterLink :to="logSession" role="button">{{ t('sessions.add') }}</RouterLink>
+          </div>
+        </article>
       </header>
       <p v-if="sessions.length === 0" class="muted">
         {{ t('games.noSessions') }}
@@ -264,7 +270,11 @@ async function remove() {
     </section>
 
     <section v-if="ratings">
-      <h2>{{ t('ratings.title') }}</h2>
+      <header class="page-header">
+        <article class="title-card">
+          <h3>{{ t('ratings.title') }}</h3>
+        </article>
+      </header>
       <p>
         <StarDisplay :avg="ratings.avg_rating" :count="ratings.rating_count" />
         <span v-if="ratings.rating_count" class="muted">
