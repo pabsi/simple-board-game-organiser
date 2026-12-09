@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -157,5 +158,48 @@ func TestFetchGameImageKeepsEditsMadeMeanwhile(t *testing.T) {
 	expectError(t, do(t, h, http.MethodPost, "/api/games/1/fetch-image", nil), http.StatusConflict, "game_changed")
 	if g := decode[gameJSON](t, do(t, h, http.MethodGet, "/api/games/1", nil)); g.Image != nil {
 		t.Errorf("image = %q, want none: it came from the old link", *g.Image)
+	}
+}
+
+func TestCreateGameFetchesBGGImage(t *testing.T) {
+	calls := 0
+	orig := findImage
+	findImage = func(_ context.Context, _, _, bggAPIKey string) (string, error) {
+		calls++
+		if bggAPIKey != "secret" {
+			t.Errorf("key = %q, want secret", bggAPIKey)
+		}
+		return testImage, nil
+	}
+	t.Cleanup(func() { findImage = orig })
+	h := newTestHandler(t)
+	completeSetup(t, h, "Ana")
+	bgg := "https://boardgamegeek.com/boardgame/13"
+
+	// Disabled, or enabled without a key: nothing is fetched.
+	for i, settings := range []adminSettings{{BGGEnabled: false, BGGAPIKey: "secret"}, {BGGEnabled: true}} {
+		expect(t, do(t, h, http.MethodPut, "/api/admin/settings", settings), http.StatusOK)
+		if g := createGame(t, h, map[string]any{"name": "Off " + string(rune('A'+i)), "link": bgg}); g.Image != nil {
+			t.Errorf("%+v: image = %q, want none", settings, *g.Image)
+		}
+	}
+	if calls != 0 {
+		t.Fatalf("fetched %d times while the API was off", calls)
+	}
+
+	expect(t, do(t, h, http.MethodPut, "/api/admin/settings", adminSettings{BGGEnabled: true, BGGAPIKey: "secret"}), http.StatusOK)
+	g := createGame(t, h, map[string]any{"name": "Catan", "link": bgg})
+	if g.Image == nil || *g.Image != testImage {
+		t.Errorf("image = %v, want %q", g.Image, testImage)
+	}
+	if g := decode[gameJSON](t, do(t, h, http.MethodGet, "/api/games/"+strconv.FormatInt(g.ID, 10), nil)); g.Image == nil {
+		t.Error("image was not stored")
+	}
+	// Not fetched: a typed-in picture, a non-BGG site, a BGG page that is not a game.
+	createGame(t, h, map[string]any{"name": "Typed", "link": bgg, "image": "https://example.com/a.jpg"})
+	createGame(t, h, map[string]any{"name": "Azul", "link": "https://zacatrus.es/azul.html"})
+	createGame(t, h, map[string]any{"name": "Version", "link": "https://boardgamegeek.com/boardgameversion/1"})
+	if calls != 1 {
+		t.Errorf("fetched %d times, want 1", calls)
 	}
 }

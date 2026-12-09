@@ -519,7 +519,7 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 	case len(fields) > 0:
 		writeValidation(w, fields)
 	default:
-		writeJSON(w, http.StatusCreated, toGameJSON(created, gameStats{}, ratingStats{}))
+		writeJSON(w, http.StatusCreated, toGameJSON(s.autoFetchImage(r, created), gameStats{}, ratingStats{}))
 	}
 }
 
@@ -684,17 +684,10 @@ func (s *server) fetchGameImage(w http.ResponseWriter, r *http.Request) {
 		writeInternal(w, r, err)
 		return
 	}
-	bggEnabled, err := getSetting(r.Context(), s.q, settingBGGEnabled)
+	bggKey, err := s.bggAPIKey(r.Context())
 	if err != nil {
 		writeInternal(w, r, err)
 		return
-	}
-	var bggKey string // the key is kept while the API is disabled, so only pass it when enabled
-	if bggEnabled == "true" {
-		if bggKey, err = getSetting(r.Context(), s.q, settingBGGAPIKey); err != nil {
-			writeInternal(w, r, err)
-			return
-		}
 	}
 
 	// Error ignored: without deadline support the server's WriteTimeout applies.
@@ -711,8 +704,7 @@ func (s *server) fetchGameImage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, "image_fetch_failed", "could not get the picture from the website")
 		return
 	}
-	// The same checks as a typed-in picture (R9), or the game could no longer be saved.
-	if utf8.RuneCountInString(image) > maxLinkLen || !isHTTPSURL(image) {
+	if !validFetchedImage(image) {
 		slog.Warn("fetch game image: invalid picture URL", "game_id", id, "link", g.Link.String, "image", image)
 		writeError(w, http.StatusBadGateway, "image_fetch_failed", "could not get the picture from the website")
 		return
@@ -727,4 +719,54 @@ func (s *server) fetchGameImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"image": image})
+}
+
+// bggAPIKey returns the BGG API key, or "" when the API is disabled: the key is kept while disabled.
+func (s *server) bggAPIKey(ctx context.Context) (string, error) {
+	enabled, err := getSetting(ctx, s.q, settingBGGEnabled)
+	if err != nil || enabled != "true" {
+		return "", err
+	}
+	return getSetting(ctx, s.q, settingBGGAPIKey)
+}
+
+// validFetchedImage applies the checks of a typed-in picture (R9), or the game could no longer be saved.
+func validFetchedImage(image string) bool {
+	return utf8.RuneCountInString(image) <= maxLinkLen && isHTTPSURL(image)
+}
+
+// autoFetchImageTimeout keeps the fetch within the server's 15s WriteTimeout.
+const autoFetchImageTimeout = 10 * time.Second
+
+// autoFetchImage sets a new game's picture from the BGG API when the API is enabled
+// with a key, the link is a BGG game page and no picture was given. Failures only
+// log: the game is already created, and its picture can still be fetched by hand.
+func (s *server) autoFetchImage(r *http.Request, g sqlc.Game) sqlc.Game {
+	if g.Image.Valid || !g.Link.Valid || !scrape.IsBGGThing(g.Link.String) {
+		return g
+	}
+	key, err := s.bggAPIKey(r.Context())
+	if err != nil || key == "" {
+		if err != nil {
+			slog.Warn("auto fetch game image: read settings", "err", err)
+		}
+		return g
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), autoFetchImageTimeout)
+	defer cancel()
+	image, err := findImage(ctx, g.Link.String, "", key) // with a key, BGG game pages go through the API: no FlareSolverr
+	if err == nil && !validFetchedImage(image) {
+		err = errors.New("invalid picture URL " + image)
+	}
+	if err != nil {
+		slog.Warn("auto fetch game image", "game_id", g.ID, "link", g.Link.String, "err", err)
+		return g
+	}
+	img := sql.NullString{String: image, Valid: true}
+	if n, err := s.q.SetGameImage(r.Context(), sqlc.SetGameImageParams{Image: img, ID: g.ID, Link: g.Link}); err != nil || n == 0 {
+		slog.Warn("auto fetch game image: save", "game_id", g.ID, "err", err)
+		return g
+	}
+	g.Image = img
+	return g
 }
