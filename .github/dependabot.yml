@@ -6,6 +6,10 @@ updates:
       interval: "daily"
     commit-message:
       prefix: "chore(deps)" # "chore(deps): bump …", the titles dependabot-auto-merge.yml merges
+    # Auto-merged updates become releases: wait a week so a compromised version can be caught and pulled first.
+    # Security updates are not delayed (cooldown only applies to version updates).
+    cooldown:
+      default-days: 7
     groups:
       version-updates:
         applies-to: version-updates
@@ -22,6 +26,8 @@ updates:
       interval: "daily"
     commit-message:
       prefix: "chore(deps)"
+    cooldown:
+      default-days: 7
     groups:
       version-updates:
         applies-to: version-updates
@@ -39,6 +45,8 @@ updates:
       interval: "daily"
     commit-message:
       prefix: "chore(deps)"
+    cooldown:
+      default-days: 7
 
   - package-ecosystem: "pre-commit"
     directory: "/"
@@ -46,6 +54,8 @@ updates:
       interval: "daily"
     commit-message:
       prefix: "chore(deps)"
+    cooldown:
+      default-days: 7
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -53,6 +63,8 @@ updates:
       interval: "weekly"
     commit-message:
       prefix: "chore(deps)"
+    cooldown:
+      default-days: 7
     groups:
       version-updates:
         applies-to: version-updates
