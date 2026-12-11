@@ -36,6 +36,7 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       PR_URL: ${{ github.event.pull_request.html_url }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       - id: metadata
@@ -44,7 +45,11 @@ jobs:
         # update-type is the highest change in the PR (a group included); empty when unknown.
         if: contains(fromJSON('["version-update:semver-minor","version-update:semver-patch"]'), steps.metadata.outputs.update-type)
         # Only the commit CI just tested: a newer push to the branch makes this fail.
-        # A push made with GITHUB_TOKEN starts no workflow (only a dispatch does), so start Release by hand.
+        # A push made with GITHUB_TOKEN starts no workflow (only a dispatch does), so start Release by hand, and only
+        # when the update changed the application: the same paths as on.push.paths in publish.yml.
         run: |
           gh pr merge "$PR_URL" --repo "$GITHUB_REPOSITORY" --squash --delete-branch --match-head-commit "$HEAD_SHA"
-          gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref main
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename')
+          if grep -v '_test\.go$' <<<"$files" | grep -qE '^(Dockerfile|\.dockerignore|go\.(mod|sum)|(cmd|internal|web)/.+)$'; then
+            gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref main
+          fi

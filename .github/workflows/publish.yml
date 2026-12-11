@@ -1,13 +1,27 @@
 name: Release
 
-# On every push to main: builds the image and pushes it to GitHub Container Registry as :latest and :<commit sha>.
-# When the commits since the last X.Y.Z tag call for a release (see .github/scripts/next-version.sh), the same
-# image is also tagged :X.Y.Z and :stable, and the X.Y.Z git tag and GitHub Release are created.
+# On every push to main that changes the application (what goes into the image): builds the image and pushes it to
+# GitHub Container Registry as :latest and :<commit sha>. When the application commits since the last X.Y.Z tag call
+# for a release (see .github/scripts/next-version.sh), the same image is also tagged :X.Y.Z and :stable, and the
+# X.Y.Z git tag and GitHub Release are created. Workflow, docs, tooling and test-only changes build nothing.
+#
+# The application paths are listed three times; keep them in step: on.push.paths and app= in the Next version
+# step below, and the merge job in dependabot-auto-merge.yml.
 
 on:
   push:
     branches: [main]
-  workflow_dispatch: # by dependabot-auto-merge.yml, whose merges trigger no push run; main only (see the job's if)
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - go.mod
+      - go.sum
+      - cmd/**
+      - internal/**
+      - web/**
+      - "!**/*_test.go"
+  # By dependabot-auto-merge.yml, whose merges trigger no push run. It skips the paths filter. Main only (see the job's if).
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -40,16 +54,19 @@ jobs:
         id: version
         run: |
           set -o pipefail
+          app=(Dockerfile .dockerignore go.mod go.sum cmd internal web ':!*_test.go') # git pathspecs; see the top of this file
           # A re-run, or a run overtaken by newer pushes, has an old commit: publishing it would overwrite :latest,
-          # :stable and :X.Y.Z with old code. The run for main's tip publishes instead.
-          if [[ $(git rev-parse origin/main) != "$GITHUB_SHA" ]]; then
-            echo "::notice::$GITHUB_SHA is no longer the tip of main: nothing is published."
+          # :stable and :X.Y.Z with old code. Skip only when main has newer application changes: their own run
+          # publishes them. Newer non-application commits start no run, so this one must still publish.
+          if ! git diff --quiet "$GITHUB_SHA" origin/main -- "${app[@]}"; then
+            echo "::notice::main has newer application changes than $GITHUB_SHA: nothing is published."
             echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           echo "publish=true" >> "$GITHUB_OUTPUT"
           last=$(git describe --tags --abbrev=0 --match '[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || true)
-          version=$(git log -z --format='%s%n%b' "${last:+$last..}HEAD" | bash .github/scripts/next-version.sh "$last")
+          # Only application commits count towards the version.
+          version=$(git log -z --format='%s%n%b' "${last:+$last..}HEAD" -- "${app[@]}" | bash .github/scripts/next-version.sh "$last")
           echo "Last release: ${last:-none}. Next: ${version:-none}"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Log in to ghcr.io
