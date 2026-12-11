@@ -31,6 +31,8 @@ jobs:
     permissions:
       contents: write # merge and delete the branch
       pull-requests: write # merge the pull request
+      actions: write # start the Release workflow
+    timeout-minutes: 5
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       PR_URL: ${{ github.event.pull_request.html_url }}
@@ -42,4 +44,7 @@ jobs:
         # update-type is the highest change in the PR (a group included); empty when unknown.
         if: contains(fromJSON('["version-update:semver-minor","version-update:semver-patch"]'), steps.metadata.outputs.update-type)
         # Only the commit CI just tested: a newer push to the branch makes this fail.
-        run: gh pr merge "$PR_URL" --repo "$GITHUB_REPOSITORY" --squash --delete-branch --match-head-commit "$HEAD_SHA"
+        # A push made with GITHUB_TOKEN starts no workflow (only a dispatch does), so start Release by hand.
+        run: |
+          gh pr merge "$PR_URL" --repo "$GITHUB_REPOSITORY" --squash --delete-branch --match-head-commit "$HEAD_SHA"
+          gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref main
