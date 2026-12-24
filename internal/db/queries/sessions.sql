@@ -34,14 +34,14 @@ DELETE FROM sessions WHERE id = ?;
 SELECT sp.session_id, sp.won, m.id, m.name, m.color, m.archived_at
 FROM session_players sp
 JOIN members m ON m.id = sp.member_id
-ORDER BY m.name;
+ORDER BY sp.won DESC, m.name;
 
 -- name: ListSessionPlayers :many
 SELECT sp.session_id, sp.won, m.id, m.name, m.color, m.archived_at
 FROM session_players sp
 JOIN members m ON m.id = sp.member_id
 WHERE sp.session_id = ?
-ORDER BY m.name;
+ORDER BY sp.won DESC, m.name;
 
 -- name: AddSessionPlayer :exec
 INSERT INTO session_players (session_id, member_id, won) VALUES (?, ?, ?);

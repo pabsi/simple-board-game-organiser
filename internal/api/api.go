@@ -23,12 +23,22 @@ type server struct {
 	// flareSolverrURL (env FLARESOLVERR_URL) is used to fetch game pictures
 	// unless the admin settings name another one.
 	flareSolverrURL string
+	// envPasswordHash is ADMIN_PASSWORD hashed at start; when set it wins over the stored password.
+	envPasswordHash string
 }
 
 // NewHandler returns the root HTTP handler: health endpoint, JSON API under
-// /api/, and spa for every other GET request.
-func NewHandler(db *sql.DB, spa http.Handler, flareSolverrURL string) http.Handler {
+// /api/, and spa for every other GET request. adminPassword (env
+// ADMIN_PASSWORD) may be empty: the password is then set in the app.
+func NewHandler(db *sql.DB, spa http.Handler, flareSolverrURL, adminPassword string) (http.Handler, error) {
 	s := &server{db: db, q: sqlc.New(db), flareSolverrURL: flareSolverrURL}
+	if adminPassword != "" {
+		hash, err := hashPassword(adminPassword)
+		if err != nil {
+			return nil, err
+		}
+		s.envPasswordHash = hash
+	}
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /healthz", s.healthz)
@@ -36,19 +46,22 @@ func NewHandler(db *sql.DB, spa http.Handler, flareSolverrURL string) http.Handl
 	mux.HandleFunc("GET /api/setup/status", s.setupStatus)
 	mux.HandleFunc("POST /api/setup", s.completeSetup)
 
-	mux.HandleFunc("GET /api/admin/settings", s.getAdminSettings)
-	mux.Handle("PUT /api/admin/settings", s.requireSetup(s.putAdminSettings))
+	mux.HandleFunc("GET /api/admin/status", s.adminStatus)
+	mux.HandleFunc("POST /api/admin/login", s.adminLogin)
+	mux.Handle("PUT /api/admin/password", s.requireSetup(s.changeAdminPassword))
+	mux.HandleFunc("GET /api/admin/settings", s.requireAdmin(s.getAdminSettings))
+	mux.Handle("PUT /api/admin/settings", s.requireSetup(s.requireAdmin(s.putAdminSettings)))
 
 	mux.HandleFunc("GET /api/members", s.listMembers)
-	mux.Handle("POST /api/members", s.requireSetup(s.createMember))
-	mux.Handle("PATCH /api/members/{id}", s.requireSetup(s.updateMember))
+	mux.Handle("POST /api/members", s.requireSetup(s.requireAdmin(s.createMember)))
+	mux.Handle("PATCH /api/members/{id}", s.requireSetup(s.requireAdmin(s.updateMember)))
 
 	mux.HandleFunc("GET /api/games", s.listGames)
 	mux.Handle("POST /api/games", s.requireSetup(s.createGame))
 	mux.HandleFunc("GET /api/games/{id}", s.getGame)
 	mux.Handle("PATCH /api/games/{id}", s.requireSetup(s.updateGame))
 	mux.Handle("DELETE /api/games/{id}", s.requireSetup(s.deleteGame))
-	mux.Handle("POST /api/games/{id}/fetch-image", s.requireSetup(s.fetchGameImage))
+	mux.Handle("POST /api/games/{id}/fetch-image", s.requireSetup(s.requireAdmin(s.fetchGameImage)))
 	mux.HandleFunc("GET /api/game-labels", s.listGameLabels)
 
 	mux.HandleFunc("GET /api/games/{id}/ratings", s.listGameRatings)
@@ -78,8 +91,8 @@ func NewHandler(db *sql.DB, spa http.Handler, flareSolverrURL string) http.Handl
 		}
 		spa.ServeHTTP(w, r)
 	})
-	// Without auth, this is what stops another website from writing through the browser (CSRF).
-	return http.NewCrossOriginProtection().Handler(mux)
+	// Stops another website from writing through the browser (CSRF), with or without the admin cookie.
+	return http.NewCrossOriginProtection().Handler(mux), nil
 }
 
 // healthz reports whether the server can reach its database.

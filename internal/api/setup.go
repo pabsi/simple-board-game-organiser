@@ -49,11 +49,13 @@ func (s *server) setupStatus(w http.ResponseWriter, r *http.Request) {
 		writeInternal(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"completed": done})
+	writeJSON(w, http.StatusOK, map[string]bool{"completed": done, "admin_password_from_env": s.envPasswordHash != ""})
 }
 
 type setupRequest struct {
 	Members []memberInput `json:"members"`
+	// AdminPassword is required unless ADMIN_PASSWORD is set, and then ignored.
+	AdminPassword string `json:"admin_password"`
 }
 
 type setupResponse struct {
@@ -85,9 +87,22 @@ func (s *server) completeSetup(w http.ResponseWriter, r *http.Request) {
 		}
 		seen[key] = true
 	}
+	var passwordHash string
+	if s.envPasswordHash == "" {
+		if code := validatePassword(req.AdminPassword); code != "" {
+			fields["admin_password"] = code
+		}
+	}
 	if len(fields) > 0 {
 		writeValidation(w, fields)
 		return
+	}
+	if s.envPasswordHash == "" {
+		var err error
+		if passwordHash, err = hashPassword(req.AdminPassword); err != nil {
+			writeInternal(w, r, err)
+			return
+		}
 	}
 
 	var created []memberJSON
@@ -100,11 +115,16 @@ func (s *server) completeSetup(w http.ResponseWriter, r *http.Request) {
 			return errSetupDone
 		}
 		for _, m := range req.Members {
-			row, err := q.CreateMember(r.Context(), sqlc.CreateMemberParams{Name: m.Name, Color: nullString(m.Color)})
+			row, err := q.CreateMember(r.Context(), sqlc.CreateMemberParams{Name: m.Name, Color: nullString(m.Color), FamilyMember: boolInt(m.FamilyMember)})
 			if err != nil {
 				return err
 			}
 			created = append(created, toMemberJSON(row))
+		}
+		if passwordHash != "" {
+			if err := q.SetSetting(r.Context(), sqlc.SetSettingParams{Key: settingAdminPasswordHash, Value: passwordHash}); err != nil {
+				return err
+			}
 		}
 		return q.SetSetting(r.Context(), sqlc.SetSettingParams{Key: settingSetupCompleted, Value: "true"})
 	})

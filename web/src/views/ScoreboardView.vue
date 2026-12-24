@@ -29,7 +29,11 @@ onMounted(async () => {
 </script>
 
 <template>
-  <h1>{{ t('scoreboard.title') }}</h1>
+  <header class="page-header">
+    <article class="title-card">
+      <h1>{{ t('scoreboard.title') }}</h1>
+    </article>
+  </header>
   <p v-if="loading" aria-busy="true">{{ t('common.loading') }}</p>
   <p v-else-if="error" role="alert" class="error">{{ error }}</p>
   <article v-else-if="scores.length === 0">

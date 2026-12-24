@@ -4,7 +4,6 @@
   },
   "nav": {
     "language": "Language",
-    "players": "Players",
     "admin": "Administration"
   },
   "common": {
@@ -31,13 +30,10 @@
     "sessions": "session played | sessions played",
     "playtime": "played in total",
     "mostPlayed": "Most played",
-    "topRated": "Top rated",
-    "leastRecent": "Not played for a while",
-    "favorites": "Players' favourites",
+    "leastRecent": "Gathering dust",
     "noSessions": "No sessions logged yet.",
-    "noRatings": "No ratings yet.",
-    "noFavorites": "No games rated 4 or 5 stars yet.",
     "recent": "Recent sessions",
+    "allSessions": "All sessions",
     "topWinners": "Top 3 winners",
     "fullScoreboard": "Full scoreboard",
     "playerCount": "1 player | {n} players",
@@ -48,14 +44,17 @@
     "title": "Welcome! Let's set things up",
     "step": "Step {step} of {total}",
     "membersHeading": "Who plays?",
-    "membersIntro": "Add everyone who plays. You can add, rename or archive players later on the Players page.",
+    "membersIntro": "Add everyone who plays. You can add, rename or archive players later in Administration.",
     "addMember": "Add another player",
     "confirmHeading": "Ready?",
     "confirmIntro": "These players will be created:",
-    "finish": "Finish setup"
+    "finish": "Finish setup",
+    "passwordIntro": "Choose the password for the Administration page (players and settings)."
   },
   "players": {
-    "title": "Players"
+    "title": "Players",
+    "others": "Other players",
+    "archived": "Archived players"
   },
   "admin": {
     "title": "Administration",
@@ -68,9 +67,20 @@
     "fetchNothing": "Every active game with a BoardGameGeek link already has a picture.",
     "flareSolverrUrl": "FlareSolverr URL",
     "flareSolverrHelp": "Used to read BoardGameGeek pages when fetching pictures. Leave empty to use the server's FLARESOLVERR_URL.",
+    "scrapers": "Scrapers",
     "bggSection": "BoardGameGeek Settings",
     "zacatrusSection": "Zacatrus Settings",
-    "zacatrusNote": "Nothing to set up: Zacatrus has no API, so pictures are read from its product pages."
+    "zacatrusNote": "Nothing to set up: Zacatrus has no API, so pictures are read from its product pages.",
+    "password": "Admin password",
+    "login": "Log in",
+    "changePassword": "Change admin password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "confirmPassword": "Repeat the new password",
+    "passwordMissing": "No admin password is set: this page stays locked until you set one.",
+    "changeNow": "Change now",
+    "passwordFromEnv": "Set by the server's ADMIN_PASSWORD",
+    "passwordChanged": "Admin password changed."
   },
   "members": {
     "name": "Name",
@@ -83,7 +93,10 @@
     "unarchive": "Restore",
     "archiveHint": "Archived players keep their play history and ratings, but cannot join new sessions.",
     "addHeading": "Add a player",
-    "archived": "Archived"
+    "archived": "Archived",
+    "familyMember": "Family member",
+    "addToFamily": "Add to family",
+    "removeFromFamily": "Remove from family"
   },
   "errors": {
     "unknown": "Something went wrong. Please try again.",
@@ -107,7 +120,11 @@
     "image_fetch_failed": "Could not get the picture from the website.",
     "game_has_no_link": "This game has no link.",
     "unsupported_site": "Pictures can only be fetched from BoardGameGeek and Zacatrus links.",
-    "game_changed": "The game was changed while its picture was being fetched; try again."
+    "game_changed": "The game was changed while its picture was being fetched; try again.",
+    "admin_login_required": "Log in to Administration first (your session may have expired: reload the page).",
+    "admin_password_not_set": "Set an admin password first.",
+    "wrong_password": "Wrong password.",
+    "password_from_env": "The admin password is set by the server's ADMIN_PASSWORD."
   },
   "fieldErrors": {
     "required": "This field is required.",
@@ -122,7 +139,9 @@
     "too_many": "At most 10 labels.",
     "not_player": "Winners must be players of this session.",
     "invalid_https_url": "Must be an https:// link.",
-    "invalid_http_url": "Must be an http:// or https:// link."
+    "invalid_http_url": "Must be an http:// or https:// link.",
+    "wrong_password": "Wrong password.",
+    "mismatch": "The passwords do not match."
   },
   "notFound": {
     "heading": "Page not found",

@@ -57,6 +57,18 @@ func TestSessionWinners(t *testing.T) {
 	if u := patch(map[string]any{"winner_ids": []int64{}}); winnerNames(u) != "[]" {
 		t.Errorf("after clearing: winners = %s", winnerNames(u))
 	}
+
+	// Winners come first, then the rest, each by name: in one session and in the list.
+	rec = f.create(t, body([]int64{f.ana.ID, f.luis.ID}, []int64{f.luis.ID}))
+	expect(t, rec, http.StatusCreated)
+	if got := playerNames(decode[sessionJSON](t, rec)); got != "[Luis Ana]" {
+		t.Errorf("players = %s, want [Luis Ana]", got)
+	}
+	rec = do(t, f.h, http.MethodGet, "/api/sessions", nil)
+	expect(t, rec, http.StatusOK)
+	if got := playerNames(decode[[]sessionJSON](t, rec)[0]); got != "[Luis Ana]" {
+		t.Errorf("listed players = %s, want [Luis Ana]", got)
+	}
 }
 
 func TestScoreboard(t *testing.T) {

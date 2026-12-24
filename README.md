@@ -6,7 +6,7 @@ A small self-hosted web app for a group of players (family, friends, a club) to 
 
 ## What it does (v1)
 
-- **Setup wizard** on first run to add the first players. More players can be added later on the Players page. There are no user accounts or logins.
+- **Setup wizard** on first run to add the first players. More players can be added later in Administration, which is the only password-protected part (the password is chosen in the wizard, or set with `ADMIN_PASSWORD`).
 - **Games catalogue** with player count, estimated duration, labels (for example deck building and roleplay; several per game, with autocomplete and filtering), co-op and travel-friendly flags, a link to the game's page on any website (BoardGameGeek, a shop, …) and a picture, which can be fetched from BoardGameGeek and Zacatrus links.
 - **Play sessions**: date, duration, who played, who won (optional, several for a shared win), and notes.
 - **Scoreboards**: all-time winners, with wins, plays and win rate.
@@ -22,7 +22,7 @@ A small self-hosted web app for a group of players (family, friends, a club) to 
 
 ## Intended use
 
-The app runs on a home network. **It has no authentication: do not expose it to the internet.**
+The app runs on a home network. **Only Administration is password-protected: do not expose it to the internet.**
 
 ## Running it
 
@@ -89,6 +89,6 @@ make help          # list all targets
 
 The frontend is built into `internal/web/dist` and embedded in the Go binary. That directory is not committed. `make test` and `make dev` create a placeholder there if it is missing, so Go compiles without a Node build. Plain `go test ./...` on a fresh clone fails until you run `make web-stub` or `make web-build`.
 
-Configuration is read from environment variables: `PORT` (default `8080`), `DB_PATH` (default `/data/app.db`), `LOG_LEVEL` (`debug`, `info`, `warn` or `error`; default `info`) and `FLARESOLVERR_URL` (optional, e.g. `http://192.168.1.3:8191`). The Administration page's "Fetch games pictures" requests each game's page directly and, when a site answers with a Cloudflare challenge (BoardGameGeek does), reads it through [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr). The FlareSolverr URL set on the Administration page takes precedence over the env var; with neither, games on such sites are reported as needing it. For Docker, put `FLARESOLVERR_URL=…` in a `.env` file next to `compose.yaml`; for `make dev`, export it in your shell. `make dev` and `make run` use `data/dev.db`, which is not committed. If the Docker app is running, `make dev` first replaces `data/dev.db` with a copy of its database (made with the `backup` command), so you develop against real data without touching it. Changes made in dev are lost on the next `make dev`.
+Configuration is read from environment variables: `PORT` (default `8080`), `DB_PATH` (default `/data/app.db`), `LOG_LEVEL` (`debug`, `info`, `warn` or `error`; default `info`), `ADMIN_PASSWORD` (optional; when set, it is the Administration password and cannot be changed in the app) and `FLARESOLVERR_URL` (optional, e.g. `http://192.168.1.3:8191`). The Administration page's "Fetch games pictures" requests each game's page directly and, when a site answers with a Cloudflare challenge (BoardGameGeek does), reads it through [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr). The FlareSolverr URL set on the Administration page takes precedence over the env var; with neither, games on such sites are reported as needing it. For Docker, put `FLARESOLVERR_URL=…` in a `.env` file next to `compose.yaml`; for `make dev`, export it in your shell. `make dev` and `make run` use `data/dev.db`, which is not committed. If the Docker app is running, `make dev` first replaces `data/dev.db` with a copy of its database (made with the `backup` command), so you develop against real data without touching it. Changes made in dev are lost on the next `make dev`.
 
 The database schema lives in `internal/db/migrations` as [goose](https://github.com/pressly/goose) migrations. They are embedded in the binary and applied automatically at startup. After changing a migration or a query, run `make generate` and commit the generated code in `internal/db/sqlc`.

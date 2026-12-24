@@ -36,8 +36,21 @@ func TestCreateMember(t *testing.T) {
 	rec := do(t, h, http.MethodPost, "/api/members", map[string]any{"name": "Ana", "color": "#00AA00"})
 	expect(t, rec, http.StatusCreated)
 	m := decode[memberJSON](t, rec)
-	if m.ID == 0 || m.Name != "Ana" || m.Color == nil || *m.Color != "#00aa00" || m.ArchivedAt != nil || m.CreatedAt == "" {
+	if m.ID == 0 || m.Name != "Ana" || m.Color == nil || *m.Color != "#00aa00" || m.ArchivedAt != nil || m.CreatedAt == "" || m.FamilyMember {
 		t.Errorf("created member = %+v", m)
+	}
+
+	// family_member is set at creation, and PATCH can change it.
+	rec = do(t, h, http.MethodPost, "/api/members", map[string]any{"name": "Eva", "family_member": true})
+	expect(t, rec, http.StatusCreated)
+	eva := decode[memberJSON](t, rec)
+	if !eva.FamilyMember {
+		t.Errorf("created member = %+v, want family_member", eva)
+	}
+	rec = do(t, h, http.MethodPatch, fmt.Sprintf("/api/members/%d", eva.ID), map[string]any{"family_member": false})
+	expect(t, rec, http.StatusOK)
+	if m := decode[memberJSON](t, rec); m.FamilyMember || m.Name != "Eva" {
+		t.Errorf("updated member = %+v, want Eva out of the family", m)
 	}
 
 	expectError(t, do(t, h, http.MethodPost, "/api/members", map[string]any{"name": "LUIS"}), http.StatusConflict, "member_name_taken")
@@ -46,8 +59,8 @@ func TestCreateMember(t *testing.T) {
 		t.Errorf("fields = %v, want name: required", e.Fields)
 	}
 
-	if got := fmt.Sprint(names(listMembers(t, h, ""))); got != "[Ana Luis]" {
-		t.Errorf("members = %s, want [Ana Luis] (ordered by name)", got)
+	if got := fmt.Sprint(names(listMembers(t, h, ""))); got != "[Ana Eva Luis]" {
+		t.Errorf("members = %s, want [Ana Eva Luis] (ordered by name)", got)
 	}
 }
 

@@ -22,17 +22,18 @@ func (q *Queries) CountActiveMembers(ctx context.Context) (int64, error) {
 }
 
 const createMember = `-- name: CreateMember :one
-INSERT INTO members (name, color) VALUES (?, ?)
-RETURNING id, name, color, created_at, archived_at
+INSERT INTO members (name, color, family_member) VALUES (?, ?, ?)
+RETURNING id, name, color, created_at, archived_at, family_member
 `
 
 type CreateMemberParams struct {
-	Name  string
-	Color sql.NullString
+	Name         string
+	Color        sql.NullString
+	FamilyMember int64
 }
 
 func (q *Queries) CreateMember(ctx context.Context, arg CreateMemberParams) (Member, error) {
-	row := q.db.QueryRowContext(ctx, createMember, arg.Name, arg.Color)
+	row := q.db.QueryRowContext(ctx, createMember, arg.Name, arg.Color, arg.FamilyMember)
 	var i Member
 	err := row.Scan(
 		&i.ID,
@@ -40,12 +41,13 @@ func (q *Queries) CreateMember(ctx context.Context, arg CreateMemberParams) (Mem
 		&i.Color,
 		&i.CreatedAt,
 		&i.ArchivedAt,
+		&i.FamilyMember,
 	)
 	return i, err
 }
 
 const getMember = `-- name: GetMember :one
-SELECT id, name, color, created_at, archived_at FROM members WHERE id = ?
+SELECT id, name, color, created_at, archived_at, family_member FROM members WHERE id = ?
 `
 
 func (q *Queries) GetMember(ctx context.Context, id int64) (Member, error) {
@@ -57,12 +59,13 @@ func (q *Queries) GetMember(ctx context.Context, id int64) (Member, error) {
 		&i.Color,
 		&i.CreatedAt,
 		&i.ArchivedAt,
+		&i.FamilyMember,
 	)
 	return i, err
 }
 
 const listMembers = `-- name: ListMembers :many
-SELECT id, name, color, created_at, archived_at FROM members ORDER BY name
+SELECT id, name, color, created_at, archived_at, family_member FROM members ORDER BY name
 `
 
 func (q *Queries) ListMembers(ctx context.Context) ([]Member, error) {
@@ -80,6 +83,7 @@ func (q *Queries) ListMembers(ctx context.Context) ([]Member, error) {
 			&i.Color,
 			&i.CreatedAt,
 			&i.ArchivedAt,
+			&i.FamilyMember,
 		); err != nil {
 			return nil, err
 		}
@@ -96,16 +100,17 @@ func (q *Queries) ListMembers(ctx context.Context) ([]Member, error) {
 
 const updateMember = `-- name: UpdateMember :one
 UPDATE members
-SET name = ?, color = ?, archived_at = ?
+SET name = ?, color = ?, archived_at = ?, family_member = ?
 WHERE id = ?
-RETURNING id, name, color, created_at, archived_at
+RETURNING id, name, color, created_at, archived_at, family_member
 `
 
 type UpdateMemberParams struct {
-	Name       string
-	Color      sql.NullString
-	ArchivedAt sql.NullString
-	ID         int64
+	Name         string
+	Color        sql.NullString
+	ArchivedAt   sql.NullString
+	FamilyMember int64
+	ID           int64
 }
 
 func (q *Queries) UpdateMember(ctx context.Context, arg UpdateMemberParams) (Member, error) {
@@ -113,6 +118,7 @@ func (q *Queries) UpdateMember(ctx context.Context, arg UpdateMemberParams) (Mem
 		arg.Name,
 		arg.Color,
 		arg.ArchivedAt,
+		arg.FamilyMember,
 		arg.ID,
 	)
 	var i Member
@@ -122,6 +128,7 @@ func (q *Queries) UpdateMember(ctx context.Context, arg UpdateMemberParams) (Mem
 		&i.Color,
 		&i.CreatedAt,
 		&i.ArchivedAt,
+		&i.FamilyMember,
 	)
 	return i, err
 }

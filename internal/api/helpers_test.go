@@ -16,18 +16,67 @@ var stubSPA = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte("spa"))
 })
 
-// newTestHandler returns an API handler backed by a fresh in-memory database.
+const testAdminPassword = "secret"
+
+// Full-strength hashing would make each test take a fraction of a second.
+func init() { pbkdf2Iterations = 1 }
+
+// newTestHandler returns an API handler backed by a fresh in-memory database,
+// logged in as admin (see newTestEnv).
 func newTestHandler(t *testing.T) http.Handler {
 	h, _ := newTestEnv(t)
 	return h
 }
 
 // newTestEnv returns an API handler and its database, for tests that need to
-// set up rows the API cannot create yet.
+// set up rows the API cannot create yet. The admin password comes from
+// ADMIN_PASSWORD, and every request carries the admin session cookie.
 func newTestEnv(t *testing.T) (http.Handler, *sql.DB) {
 	t.Helper()
 	conn := dbtest.New(t)
-	return NewHandler(conn, stubSPA, ""), conn
+	return asAdmin(t, newRawHandler(t, conn, "", testAdminPassword)), conn
+}
+
+func newRawHandler(t *testing.T, conn *sql.DB, flareSolverrURL, adminPassword string) http.Handler {
+	t.Helper()
+	h, err := NewHandler(conn, stubSPA, flareSolverrURL, adminPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+// login logs in with password and returns the session cookie.
+func login(t *testing.T, h http.Handler, password string) *http.Cookie {
+	t.Helper()
+	rec := do(t, h, http.MethodPost, "/api/admin/login", map[string]any{"password": password})
+	expect(t, rec, http.StatusNoContent)
+	return sessionCookie(t, rec)
+}
+
+func sessionCookie(t *testing.T, rec *httptest.ResponseRecorder) *http.Cookie {
+	t.Helper()
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == adminCookie {
+			return c
+		}
+	}
+	t.Fatal("no admin session cookie set")
+	return nil
+}
+
+// withCookie returns h with c added to every request.
+func withCookie(h http.Handler, c *http.Cookie) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.AddCookie(c)
+		h.ServeHTTP(w, r)
+	})
+}
+
+// asAdmin logs h in with testAdminPassword (which must be its ADMIN_PASSWORD).
+func asAdmin(t *testing.T, h http.Handler) http.Handler {
+	t.Helper()
+	return withCookie(h, login(t, h, testAdminPassword))
 }
 
 // do sends a request with an optional JSON body (a string is sent verbatim).

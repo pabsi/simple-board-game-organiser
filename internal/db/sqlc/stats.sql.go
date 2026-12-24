@@ -7,55 +7,7 @@ package sqlc
 
 import (
 	"context"
-	"database/sql"
 )
-
-const activeMemberRatings = `-- name: ActiveMemberRatings :many
-SELECT m.id AS member_id, g.id AS game_id, g.name AS game_name, g.image AS game_image, r.stars
-FROM ratings r
-JOIN members m ON m.id = r.member_id
-JOIN games g ON g.id = r.game_id
-WHERE m.archived_at IS NULL AND g.archived_at IS NULL AND r.stars >= 4
-ORDER BY m.id, r.stars DESC, r.updated_at DESC
-`
-
-type ActiveMemberRatingsRow struct {
-	MemberID  int64
-	GameID    int64
-	GameName  string
-	GameImage sql.NullString
-	Stars     int64
-}
-
-// Favourites are 4-5 star ratings, best first per member; ties go to the most recently rated.
-func (q *Queries) ActiveMemberRatings(ctx context.Context) ([]ActiveMemberRatingsRow, error) {
-	rows, err := q.db.QueryContext(ctx, activeMemberRatings)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ActiveMemberRatingsRow{}
-	for rows.Next() {
-		var i ActiveMemberRatingsRow
-		if err := rows.Scan(
-			&i.MemberID,
-			&i.GameID,
-			&i.GameName,
-			&i.GameImage,
-			&i.Stars,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
 
 const totalPlay = `-- name: TotalPlay :one
 SELECT COUNT(*) AS sessions, CAST(COALESCE(SUM(duration_minutes), 0) AS INTEGER) AS minutes

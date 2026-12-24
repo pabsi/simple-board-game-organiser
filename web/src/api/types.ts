@@ -4,17 +4,20 @@ export interface Member {
   color: string | null
   created_at: string
   archived_at: string | null
+  family_member: boolean
 }
 
 export interface MemberInput {
   name: string
   color?: string | null
+  family_member?: boolean
 }
 
 export interface MemberPatch {
   name?: string
   color?: string | null
   archived?: boolean
+  family_member?: boolean
 }
 
 export interface Game {
@@ -148,15 +151,15 @@ export interface Stats {
   active_games: number
   /** Active games only, at most 5 each. */
   most_played: Game[]
-  top_rated: Game[]
   /** Never-played games first. */
   least_recently_played: Game[]
-  member_favorites: {
-    member_id: number
-    name: string
-    color: string | null
-    games: { game_id: number; name: string; image: string | null; stars: number }[]
-  }[]
+}
+
+export interface AdminStatus {
+  password_set: boolean
+  /** Set by the server's ADMIN_PASSWORD: it cannot be changed in the app. */
+  from_env: boolean
+  logged_in: boolean
 }
 
 export interface AdminSettings {

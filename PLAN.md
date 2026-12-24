@@ -11,7 +11,7 @@ A self-hosted web app for a group of players to keep a catalogue of board games,
 - **Games catalogue**: create, edit, archive; delete only if the game has no sessions.
 - **Play sessions**: date, duration, participating members, notes.
 - **Ratings**: 1–5 stars, one per member per game, updatable, allowed only after that member has played that game.
-- **Stats**: most played, total playtime, average rating per game, top-rated per member, least recently played.
+- **Stats**: most played, total playtime, average rating per game, least recently played.
 - **UI in English and Spanish**, switchable at runtime.
 - **Docker-first** deployment, single container, local builds.
 
@@ -54,7 +54,7 @@ Go binary ── serves embedded SPA (/) + REST API (/api/*) + /healthz
 SQLite file on Docker volume (/data/app.db)
 ```
 
-- No authentication. The app is intended for a trusted home network only; it must not be exposed to the internet.
+- Only Administration (players and settings) is password-protected; everything else is open. The app is intended for a trusted home network only; it must not be exposed to the internet.
 - SQLite connection pragmas on every connection:
   - `foreign_keys = ON`: off by default in SQLite (https://www.sqlite.org/foreignkeys.html §2).
   - `journal_mode = WAL` (https://www.sqlite.org/wal.html).
@@ -74,7 +74,8 @@ CREATE TABLE members (
   name        TEXT NOT NULL UNIQUE COLLATE NOCASE,
   color       TEXT,                       -- hex, used as avatar colour
   created_at  TEXT NOT NULL,              -- UTC, RFC 3339
-  archived_at TEXT                        -- NULL = active
+  archived_at TEXT,                       -- NULL = active
+  family_member INTEGER NOT NULL DEFAULT 0 -- 0/1; family is listed first in Administration
 );
 
 CREATE TABLE games (
@@ -139,20 +140,25 @@ Indexes: `sessions(game_id, played_on)`, `session_players(member_id)`.
 
 All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requires_play", "message": "..."}}`. The `code` is stable and the frontend translates it. Validation errors are `400 validation_failed` with `fields`, a map from field to code (`required`, `too_long`, `duplicate`, `invalid`). For example, `{"members.0.name": "required"}`.
 
+(admin) endpoints need the admin session cookie: `401 admin_login_required` without it, `403 admin_password_not_set` while no password exists.
+
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/healthz` | Liveness/readiness (DB ping) |
-| GET | `/api/setup/status` | `{ "completed": bool }` |
-| POST | `/api/setup` | Create initial members and mark setup complete |
-| GET / PUT | `/api/admin/settings` | `{ "bgg_enabled": bool, "bgg_api_key": string, "flaresolverr_url": string }` (BoardGameGeek API, off by default). PUT replaces all; the key is trimmed, at most 200 characters, and kept when BGG is disabled. `flaresolverr_url` is empty or an http(s) URL; when set it overrides `FLARESOLVERR_URL`. |
+| GET | `/api/setup/status` | `{ "completed": bool, "admin_password_from_env": bool }` |
+| POST | `/api/setup` | Create initial members, store the admin password (`admin_password`, required unless `ADMIN_PASSWORD` is set) and mark setup complete |
+| GET | `/api/admin/status` | `{ "password_set": bool, "from_env": bool, "logged_in": bool }` |
+| POST | `/api/admin/login` | `{ "password" }`: sets the `admin_session` cookie (HttpOnly, SameSite=Strict, 24 h). `401 wrong_password`, `403 admin_password_not_set` |
+| PUT | `/api/admin/password` | `{ "current_password", "new_password" }`. The first password needs nothing else; after that, a session and the current password. Ends every other session. `409 password_from_env` when `ADMIN_PASSWORD` is set |
+| GET / PUT | `/api/admin/settings` (admin) | `{ "bgg_enabled": bool, "bgg_api_key": string, "flaresolverr_url": string }` (BoardGameGeek API, off by default). PUT replaces all; the key is trimmed, at most 200 characters, and kept when BGG is disabled. `flaresolverr_url` is empty or an http(s) URL; when set it overrides `FLARESOLVERR_URL`. |
 | GET | `/api/members?archived=` | List members by name: all by default, `true` for archived only, `false` for active only |
-| POST | `/api/members` | Add member |
-| PATCH | `/api/members/{id}` | `name`, `color` (`null` clears it) and `archived` (true/false); fields left out are unchanged |
+| POST | `/api/members` (admin) | Add member (`name`, `color`, `family_member`) |
+| PATCH | `/api/members/{id}` (admin) | `name`, `color` (`null` clears it), `archived` and `family_member` (true/false); fields left out are unchanged |
 | GET | `/api/games?archived=&label=&q=&sort=&order=` | List/filter games. `label` can be repeated; games must have all the given labels. `archived`: active only by default, `true` for archived only, `all` for both. `sort`: `name` (default, Unicode collation), `duration`, `players` (max), `plays`, `last_played` or `rating` (average). `order`: `asc` (default) or `desc`. Unset values sort last; ties are broken by name. Each game includes `session_count`, `last_played_on`, `avg_minutes` (average session duration, rounded; null if never played, archived games included), `avg_rating` and `rating_count`. |
 | POST | `/api/games` | Create game. With the BGG API enabled and a key set, a new game with a BGG game, expansion or accessory link and no `image` gets its picture from the API, as `fetch-image` does; if that fails (10 s limit) the game is still created, without a picture. |
 | GET | `/api/games/{id}` | Game detail (+ ratings, session summary) |
 | PATCH | `/api/games/{id}` | Edit / archive |
-| POST | `/api/games/{id}/fetch-image` | Set the game's `image` from its `link` page. Supported sites: BoardGameGeek and Zacatrus (`422 unsupported_site` otherwise; nothing is fetched). The page is requested directly; if Cloudflare answers with a challenge (`cf-mitigated: challenge`), it is read through FlareSolverr (admin setting, else `FLARESOLVERR_URL`), or `503 image_fetch_unavailable` without either. With the BGG API enabled and a key set (admin settings), pictures of BGG game, expansion and accessory pages come instead from the XML API2 (`GET https://boardgamegeek.com/xmlapi2/thing?id=…`, `Authorization: Bearer <key>`, its `<image>`); other BGG pages (e.g. versions) are still scraped. The picture URL must pass the same checks as `image` (R9), else `502 image_fetch_failed`. It is only saved if the game's link did not change meanwhile, else `409 game_changed`. Also `409 game_has_no_link`. Returns `{ "image": url }`. |
+| POST | `/api/games/{id}/fetch-image` (admin) | Set the game's `image` from its `link` page. Supported sites: BoardGameGeek and Zacatrus (`422 unsupported_site` otherwise; nothing is fetched). The page is requested directly; if Cloudflare answers with a challenge (`cf-mitigated: challenge`), it is read through FlareSolverr (admin setting, else `FLARESOLVERR_URL`), or `503 image_fetch_unavailable` without either. With the BGG API enabled and a key set (admin settings), pictures of BGG game, expansion and accessory pages come instead from the XML API2 (`GET https://boardgamegeek.com/xmlapi2/thing?id=…`, `Authorization: Bearer <key>`, its `<image>`); other BGG pages (e.g. versions) are still scraped. The picture URL must pass the same checks as `image` (R9), else `502 image_fetch_failed`. It is only saved if the game's link did not change meanwhile, else `409 game_changed`. Also `409 game_has_no_link`. Returns `{ "image": url }`. |
 | DELETE | `/api/games/{id}` | Delete if no sessions (R3; otherwise `409 game_has_sessions`). Leftover ratings (R7) are deleted with the game. |
 | GET | `/api/game-labels?q=` | Distinct labels for autocomplete |
 | GET | `/api/sessions?game_id=&member_id=&from=&to=` | List sessions, newest first, each with `game_name` and `players`. `from` and `to` are inclusive dates. |
@@ -162,7 +168,7 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 | PUT | `/api/games/{id}/ratings/{memberId}` | Upsert rating with `{"stars": 1–5}` (R6). Returns `409 rating_requires_play` unless the member played the game (R5); archived members who played may rate. Returns the game's ratings. |
 | DELETE | `/api/games/{id}/ratings/{memberId}` | Remove a rating (also allowed for ratings kept under R7). Returns the game's ratings. |
 | GET | `/api/scoreboard` | Members who played a session with a winner: `wins`, `plays`, ranked (R12) |
-| GET | `/api/stats` | Dashboard stats (section 1). Totals (sessions and minutes) include archived games. The game lists cover active games only, top 5 each: `most_played`, `top_rated` (average, then number of ratings), `least_recently_played` (never-played first). Also `member_favorites`: each active member's top 3 favourites (rated 4–5 stars); members without any are left out. |
+| GET | `/api/stats` | Dashboard stats (section 1). Totals (sessions and minutes) include archived games. The game lists cover active games only, top 5 each: `most_played`, `least_recently_played` (never-played first). |
 
 ## 7. Frontend
 
@@ -173,8 +179,7 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 - `/games`, `/games/new`, `/games/:id`, `/games/:id/edit`: catalogue with filters (labels as a checkbox dropdown, archived). The detail page shows ratings and a star widget per member, enabled only for members who have played (R5).
 - `/sessions`, `/sessions/new`, `/sessions/:id/edit`. The session form ticks winners from the session's players.
 - `/scoreboards`: all-time winners (R12).
-- `/players`: manage players (members). `/settings` redirects there.
-- `/admin`: administration (cog icon in the toolbar). Accordions per website: "BoardGameGeek Settings" (a switch to use the BGG API and its API key, editable only while the switch is on; with both set, BGG pictures come from the API) and "Zacatrus Settings" (nothing to set). Outside them: the FlareSolverr URL and "Fetch games pictures", which fetches, one at a time, the picture of every active game with a link and no picture, with a progress bar pinned to the bottom of the page.
+- `/admin`: administration (cog icon in the toolbar; `/settings` redirects there). Locked until an admin password is set (red banner with "Change now") and then behind a login. 🔑 changes the password (disabled when `ADMIN_PASSWORD` sets it), 💾 saves. "Players" (👤➕ adds one): active family members shown; "Other players" and "Archived players" in accordions. Row actions are icons: ✏️ rename, 📦 archive, ↩️ restore, 👪➕/👪➖ in or out of the family. "Scrapers": accordions per website: "BoardGameGeek Settings" (a switch to use the BGG API and its API key, editable only while the switch is on; with both set, BGG pictures come from the API) and "Zacatrus Settings" (nothing to set). Outside them: the FlareSolverr URL and "Fetch games pictures", which fetches, one at a time, the picture of every active game with a link and no picture, with a progress bar pinned to the bottom of the page.
 
 ### Labels autocomplete
 
@@ -207,6 +212,7 @@ The game form has one comma-separated labels input. A combobox component debounc
   - `PORT` (default `8080`).
   - `DB_PATH` (default `/data/app.db`).
   - `LOG_LEVEL` (default `info`).
+  - `ADMIN_PASSWORD` (optional): the Administration password. When set it wins over the one stored in the app, which then cannot be changed there.
   - `FLARESOLVERR_URL` (optional): FlareSolverr used to read pages behind a Cloudflare challenge (BGG) when fetching game pictures. The Administration page can override it.
 - **Storage**: keep the volume on local disk. WAL mode does not work on network filesystems, and the `-wal`/`-shm` files must stay next to the DB (https://www.sqlite.org/wal.html).
 - **Backup**: run `docker compose exec app /app backup /data/backup-YYYYMMDD.db`, which runs `VACUUM INTO` (https://www.sqlite.org/lang_vacuum.html). Do not copy the live DB file.

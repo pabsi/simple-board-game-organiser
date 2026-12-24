@@ -120,3 +120,11 @@ func stringPtr(ns sql.NullString) *string {
 	}
 	return &ns.String
 }
+
+// boolInt stores a bool in a 0/1 INTEGER column.
+func boolInt(b bool) int64 {
+	if b {
+		return 1
+	}
+	return 0
+}

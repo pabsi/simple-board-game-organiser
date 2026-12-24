@@ -4,7 +4,6 @@
   },
   "nav": {
     "language": "Langue",
-    "players": "Joueurs",
     "admin": "Administration"
   },
   "common": {
@@ -31,13 +30,10 @@
     "sessions": "partie jouée | parties jouées",
     "playtime": "de jeu au total",
     "mostPlayed": "Les plus joués",
-    "topRated": "Les mieux notés",
-    "leastRecent": "Pas joués depuis longtemps",
-    "favorites": "Favoris des joueurs",
+    "leastRecent": "Prennent la poussière",
     "noSessions": "Aucune partie enregistrée pour l'instant.",
-    "noRatings": "Aucune note pour l'instant.",
-    "noFavorites": "Aucun jeu noté 4 ou 5 étoiles pour l'instant.",
     "recent": "Parties récentes",
+    "allSessions": "Toutes les parties",
     "topWinners": "Top 3 des gagnants",
     "fullScoreboard": "Classement complet",
     "playerCount": "1 joueur | {n} joueurs",
@@ -48,14 +44,17 @@
     "title": "Bienvenue ! Configurons tout ça",
     "step": "Étape {step} sur {total}",
     "membersHeading": "Qui joue ?",
-    "membersIntro": "Ajoute tous ceux qui jouent. Tu pourras ajouter, renommer ou archiver des joueurs plus tard sur la page Joueurs.",
+    "membersIntro": "Ajoute tous ceux qui jouent. Tu pourras ajouter, renommer ou archiver des joueurs plus tard dans Administration.",
     "addMember": "Ajouter un autre joueur",
     "confirmHeading": "Prêts ?",
     "confirmIntro": "Ces joueurs vont être créés :",
-    "finish": "Terminer la configuration"
+    "finish": "Terminer la configuration",
+    "passwordIntro": "Choisis le mot de passe de la page Administration (joueurs et réglages)."
   },
   "players": {
-    "title": "Joueurs"
+    "title": "Joueurs",
+    "others": "Autres joueurs",
+    "archived": "Joueurs archivés"
   },
   "admin": {
     "title": "Administration",
@@ -68,9 +67,20 @@
     "fetchNothing": "Tous les jeux actifs avec un lien BoardGameGeek ont déjà une image.",
     "flareSolverrUrl": "URL de FlareSolverr",
     "flareSolverrHelp": "Sert à lire les pages BoardGameGeek pour récupérer les images. Laissez vide pour utiliser FLARESOLVERR_URL du serveur.",
+    "scrapers": "Extracteurs",
     "bggSection": "Paramètres BoardGameGeek",
     "zacatrusSection": "Paramètres Zacatrus",
-    "zacatrusNote": "Rien à configurer : Zacatrus n'a pas d'API, les images sont lues sur ses pages produit."
+    "zacatrusNote": "Rien à configurer : Zacatrus n'a pas d'API, les images sont lues sur ses pages produit.",
+    "password": "Mot de passe d'administration",
+    "login": "Se connecter",
+    "changePassword": "Changer le mot de passe d'administration",
+    "currentPassword": "Mot de passe actuel",
+    "newPassword": "Nouveau mot de passe",
+    "confirmPassword": "Répète le nouveau mot de passe",
+    "passwordMissing": "Aucun mot de passe d'administration : cette page reste verrouillée tant que tu n'en as pas défini un.",
+    "changeNow": "Changer maintenant",
+    "passwordFromEnv": "Défini par ADMIN_PASSWORD sur le serveur",
+    "passwordChanged": "Mot de passe d'administration changé."
   },
   "members": {
     "name": "Nom",
@@ -83,7 +93,10 @@
     "unarchive": "Restaurer",
     "archiveHint": "Les joueurs archivés gardent leur historique de parties et leurs notes, mais ne peuvent pas rejoindre de nouvelles parties.",
     "addHeading": "Ajouter un joueur",
-    "archived": "Archivé"
+    "archived": "Archivé",
+    "familyMember": "Membre de la famille",
+    "addToFamily": "Ajouter à la famille",
+    "removeFromFamily": "Retirer de la famille"
   },
   "errors": {
     "unknown": "Un problème est survenu. Réessaie.",
@@ -107,7 +120,11 @@
     "image_fetch_failed": "Impossible de récupérer l'image sur le site.",
     "game_has_no_link": "Ce jeu n'a pas de lien.",
     "unsupported_site": "Les images ne peuvent être récupérées que depuis des liens BoardGameGeek et Zacatrus.",
-    "game_changed": "Le jeu a été modifié pendant la récupération de son image ; réessayez."
+    "game_changed": "Le jeu a été modifié pendant la récupération de son image ; réessayez.",
+    "admin_login_required": "Connecte-toi d'abord à l'administration (ta session a peut-être expiré : recharge la page).",
+    "admin_password_not_set": "Définis d'abord un mot de passe d'administration.",
+    "wrong_password": "Mot de passe incorrect.",
+    "password_from_env": "Le mot de passe d'administration est défini par ADMIN_PASSWORD sur le serveur."
   },
   "fieldErrors": {
     "required": "Ce champ est obligatoire.",
@@ -122,7 +139,9 @@
     "too_many": "10 étiquettes au maximum.",
     "not_player": "Les gagnants doivent faire partie des joueurs de cette partie.",
     "invalid_https_url": "Doit être un lien https://.",
-    "invalid_http_url": "Doit être un lien http:// ou https://."
+    "invalid_http_url": "Doit être un lien http:// ou https://.",
+    "wrong_password": "Mot de passe incorrect.",
+    "mismatch": "Les mots de passe ne correspondent pas."
   },
   "notFound": {
     "heading": "Page introuvable",

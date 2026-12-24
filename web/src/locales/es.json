@@ -4,7 +4,6 @@
   },
   "nav": {
     "language": "Idioma",
-    "players": "Jugadores",
     "admin": "Administración"
   },
   "common": {
@@ -31,13 +30,10 @@
     "sessions": "partida jugada | partidas jugadas",
     "playtime": "jugado en total",
     "mostPlayed": "Más jugados",
-    "topRated": "Mejor valorados",
     "leastRecent": "Cogiendo polvo",
-    "favorites": "Favoritos de los jugadores",
     "noSessions": "Todavía no hay partidas registradas.",
-    "noRatings": "Todavía no hay valoraciones.",
-    "noFavorites": "Aún no hay juegos valorados con 4 o 5 estrellas.",
     "recent": "Partidas recientes",
+    "allSessions": "Todas las partidas",
     "topWinners": "Los 3 que más ganan",
     "fullScoreboard": "Clasificación completa",
     "playerCount": "1 jugador | {n} jugadores",
@@ -48,14 +44,17 @@
     "title": "¡Bienvenidos! Vamos a configurarlo",
     "step": "Paso {step} de {total}",
     "membersHeading": "¿Quién juega?",
-    "membersIntro": "Añade a todos los que juegan. Más tarde podrás añadir, renombrar o archivar jugadores en la página Jugadores.",
+    "membersIntro": "Añade a todos los que juegan. Más tarde podrás añadir, renombrar o archivar jugadores en Administración.",
     "addMember": "Añadir otro jugador",
     "confirmHeading": "¿Todo listo?",
     "confirmIntro": "Se crearán estos jugadores:",
-    "finish": "Terminar"
+    "finish": "Terminar",
+    "passwordIntro": "Elige la contraseña de la página de Administración (jugadores y ajustes)."
   },
   "players": {
-    "title": "Jugadores"
+    "title": "Jugadores",
+    "others": "Otros jugadores",
+    "archived": "Jugadores archivados"
   },
   "admin": {
     "title": "Administración",
@@ -68,9 +67,20 @@
     "fetchNothing": "Todos los juegos activos con enlace ya tienen imagen.",
     "flareSolverrUrl": "URL de FlareSolverr",
     "flareSolverrHelp": "Se usa para leer las páginas de BoardGameGeek al obtener imágenes. Déjalo vacío para usar FLARESOLVERR_URL del servidor.",
+    "scrapers": "Extractores",
     "bggSection": "Ajustes de BoardGameGeek",
     "zacatrusSection": "Ajustes de Zacatrus",
-    "zacatrusNote": "Nada que configurar: Zacatrus no tiene API, así que las imágenes se leen de sus páginas de producto."
+    "zacatrusNote": "Nada que configurar: Zacatrus no tiene API, así que las imágenes se leen de sus páginas de producto.",
+    "password": "Contraseña de administración",
+    "login": "Entrar",
+    "changePassword": "Cambiar la contraseña de administración",
+    "currentPassword": "Contraseña actual",
+    "newPassword": "Nueva contraseña",
+    "confirmPassword": "Repite la nueva contraseña",
+    "passwordMissing": "No hay contraseña de administración: esta página seguirá bloqueada hasta que pongas una.",
+    "changeNow": "Cambiar ahora",
+    "passwordFromEnv": "Definida por ADMIN_PASSWORD en el servidor",
+    "passwordChanged": "Contraseña de administración cambiada."
   },
   "members": {
     "name": "Nombre",
@@ -83,7 +93,10 @@
     "unarchive": "Restaurar",
     "archiveHint": "Los jugadores archivados conservan su historial de partidas y valoraciones, pero no pueden unirse a partidas nuevas.",
     "addHeading": "Añadir un jugador",
-    "archived": "Archivado"
+    "archived": "Archivado",
+    "familyMember": "Miembro de la familia",
+    "addToFamily": "Añadir a la familia",
+    "removeFromFamily": "Quitar de la familia"
   },
   "errors": {
     "unknown": "Algo ha ido mal. Inténtalo de nuevo.",
@@ -107,7 +120,11 @@
     "image_fetch_failed": "No se pudo obtener la imagen de la web.",
     "game_has_no_link": "Este juego no tiene enlace.",
     "unsupported_site": "Solo se pueden obtener imágenes de enlaces de BoardGameGeek y Zacatrus.",
-    "game_changed": "El juego cambió mientras se obtenía su imagen; inténtalo de nuevo."
+    "game_changed": "El juego cambió mientras se obtenía su imagen; inténtalo de nuevo.",
+    "admin_login_required": "Entra primero en Administración (puede que tu sesión haya caducado: recarga la página).",
+    "admin_password_not_set": "Pon primero una contraseña de administración.",
+    "wrong_password": "Contraseña incorrecta.",
+    "password_from_env": "La contraseña de administración la define ADMIN_PASSWORD en el servidor."
   },
   "fieldErrors": {
     "required": "Este campo es obligatorio.",
@@ -122,7 +139,9 @@
     "too_many": "Como máximo 10 etiquetas.",
     "not_player": "Los ganadores deben ser jugadores de esta partida.",
     "invalid_https_url": "Debe ser un enlace https://.",
-    "invalid_http_url": "Debe ser un enlace http:// o https://."
+    "invalid_http_url": "Debe ser un enlace http:// o https://.",
+    "wrong_password": "Contraseña incorrecta.",
+    "mismatch": "Las contraseñas no coinciden."
   },
   "notFound": {
     "heading": "Página no encontrada",

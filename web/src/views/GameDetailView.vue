@@ -234,7 +234,14 @@ async function remove() {
         <article class="title-card">
           <h3>{{ t('sessions.title') }}</h3>
           <div v-if="!game.archived_at && sessions.length > 0" class="actions">
-            <RouterLink :to="logSession" role="button">{{ t('sessions.add') }}</RouterLink>
+            <RouterLink
+            :to="logSession"
+            role="button"
+            class="icon-button"
+            :aria-label="t('sessions.add')"
+            :data-tooltip="t('sessions.add')"
+            data-placement="bottom"
+          >📝➕</RouterLink>
           </div>
         </article>
       </header>
