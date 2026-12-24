@@ -106,7 +106,7 @@ const listAllSessionPlayers = `-- name: ListAllSessionPlayers :many
 SELECT sp.session_id, sp.won, m.id, m.name, m.color, m.archived_at
 FROM session_players sp
 JOIN members m ON m.id = sp.member_id
-ORDER BY m.name
+ORDER BY sp.won DESC, m.name
 `
 
 type ListAllSessionPlayersRow struct {
@@ -153,7 +153,7 @@ SELECT sp.session_id, sp.won, m.id, m.name, m.color, m.archived_at
 FROM session_players sp
 JOIN members m ON m.id = sp.member_id
 WHERE sp.session_id = ?
-ORDER BY m.name
+ORDER BY sp.won DESC, m.name
 `
 
 type ListSessionPlayersRow struct {

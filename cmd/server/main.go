@@ -77,9 +77,13 @@ func serve(cfg config.Config) error {
 	defer conn.Close()
 	slog.Info("database ready", "path", cfg.DBPath)
 
+	handler, err := api.NewHandler(conn, web.SPAHandler(dist), cfg.FlareSolverrURL, cfg.AdminPassword)
+	if err != nil {
+		return err
+	}
 	srv := &http.Server{
 		Addr:              net.JoinHostPort("", cfg.Port),
-		Handler:           logRequests(api.NewHandler(conn, web.SPAHandler(dist), cfg.FlareSolverrURL)),
+		Handler:           logRequests(handler),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,

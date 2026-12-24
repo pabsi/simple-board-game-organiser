@@ -3,7 +3,6 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Score, type Session, type Stats } from '../api'
 import ColorDot from '../components/ColorDot.vue'
-import StarDisplay from '../components/StarDisplay.vue'
 import GameIcon from '../components/GameIcon.vue'
 import { parseDate } from '../dates'
 import { useErrorMessages } from '../errors'
@@ -23,7 +22,7 @@ const error = ref('')
 const isEmpty = computed(() => stats.value?.active_games === 0 && stats.value.sessions === 0)
 
 function playerNames(s: Session) {
-  return s.players.map((p) => (p.won ? `${p.name} 🏆` : p.name)).join(', ')
+  return s.players.map((p) => (p.won ? `🏆 ${p.name}` : p.name)).join(', ')
 }
 
 onMounted(async () => {
@@ -89,17 +88,6 @@ onMounted(async () => {
           </article>
 
           <article>
-            <header><strong>{{ t('home.topRated') }}</strong></header>
-            <ol v-if="stats.top_rated.length">
-              <li v-for="g in stats.top_rated" :key="g.id">
-                <RouterLink :to="`/games/${g.id}`"><GameIcon :src="g.image" />{{ g.name }}</RouterLink>
-                <StarDisplay class="push-right" :avg="g.avg_rating" :count="g.rating_count" />
-              </li>
-            </ol>
-            <p v-else class="muted">{{ t('home.noRatings') }}</p>
-          </article>
-
-          <article>
             <header><strong>{{ t('home.leastRecent') }}</strong></header>
             <ul v-if="stats.least_recently_played.length">
               <li v-for="g in stats.least_recently_played" :key="g.id">
@@ -112,19 +100,6 @@ onMounted(async () => {
             <p v-else class="muted">{{ t('sessions.noGames') }}</p>
           </article>
 
-          <article>
-            <header><strong>{{ t('home.favorites') }}</strong></header>
-            <ul v-if="stats.member_favorites.length" class="favorites">
-              <li v-for="m in stats.member_favorites" :key="m.member_id">
-                <ColorDot :color="m.color" /><strong>{{ m.name }}</strong>:
-                <template v-for="(g, i) in m.games" :key="g.game_id">
-                  <RouterLink :to="`/games/${g.game_id}`"><GameIcon :src="g.image" />{{ g.name }}</RouterLink>
-                  <span class="muted"> ({{ g.stars }}★)</span><template v-if="i < m.games.length - 1">, </template>
-                </template>
-              </li>
-            </ul>
-            <p v-else class="muted">{{ t('home.noFavorites') }}</p>
-          </article>
         </div>
       </template>
     </div>
@@ -177,6 +152,7 @@ onMounted(async () => {
             </tr>
           </tbody>
         </table>
+        <p><RouterLink to="/sessions">{{ t('home.allSessions') }} →</RouterLink></p>
       </section>
     </div>
   </div>

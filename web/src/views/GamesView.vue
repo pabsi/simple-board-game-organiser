@@ -141,8 +141,19 @@ onMounted(async () => {
 
 <template>
   <header class="page-header">
-    <h1>{{ t('games.title') }}</h1>
-    <RouterLink to="/games/new" role="button">{{ t('games.add') }}</RouterLink>
+    <article class="title-card">
+      <h1>{{ t('games.title') }}</h1>
+      <div class="actions">
+        <RouterLink
+          to="/games/new"
+          role="button"
+          class="icon-button"
+          :aria-label="t('games.add')"
+          :data-tooltip="t('games.add')"
+          data-placement="bottom"
+        >🎲➕</RouterLink>
+      </div>
+    </article>
   </header>
 
   <search>

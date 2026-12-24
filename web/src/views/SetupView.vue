@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { api, ApiError } from '../api'
@@ -24,6 +24,17 @@ const step = ref<1 | 2>(1)
 const fieldErrors = ref<Record<string, string>>({})
 const formError = ref('')
 const saving = ref(false)
+const adminPassword = ref('')
+const adminPasswordConfirm = ref('')
+/** The server's ADMIN_PASSWORD, when set, replaces the password asked for here. */
+const passwordFromEnv = ref(false)
+onMounted(async () => {
+  try {
+    passwordFromEnv.value = (await api.setupStatus()).admin_password_from_env
+  } catch {
+    // Ask for it anyway: the server ignores it if it has its own.
+  }
+})
 
 function addRow() {
   rows.value.push({ key: nextKey++, name: '', color: nextColor(rows.value.map((r) => r.color)) })
@@ -59,16 +70,22 @@ function next() {
 const members = computed(() => rows.value.map((r) => ({ name: r.name.trim(), color: r.color })))
 
 async function finish() {
-  saving.value = true
   formError.value = ''
+  fieldErrors.value = {}
+  if (!passwordFromEnv.value) {
+    if (!adminPassword.value) fieldErrors.value.admin_password = 'required'
+    else if (adminPassword.value !== adminPasswordConfirm.value) fieldErrors.value.admin_password_confirm = 'mismatch'
+    if (Object.keys(fieldErrors.value).length) return
+  }
+  saving.value = true
   try {
-    await api.completeSetup(members.value)
+    await api.completeSetup(members.value, adminPassword.value)
     setupCompleted.value = true
     await router.replace({ name: 'home' })
   } catch (err) {
     if (err instanceof ApiError && err.code === 'validation_failed') {
       fieldErrors.value = err.fields
-      step.value = 1
+      if (Object.keys(err.fields).some((k) => k.startsWith('members'))) step.value = 1
     } else if (err instanceof ApiError && err.code === 'setup_already_completed') {
       setupCompleted.value = true
       await router.replace({ name: 'home' })
@@ -138,6 +155,31 @@ async function finish() {
     <ul>
       <li v-for="m in members" :key="m.name"><ColorDot :color="m.color" />{{ m.name }}</li>
     </ul>
+    <form v-if="!passwordFromEnv" id="setup-password" novalidate @submit.prevent="finish">
+      <p>{{ t('setup.passwordIntro') }}</p>
+      <label>
+        {{ t('admin.newPassword') }}
+        <input
+          v-model="adminPassword"
+          type="password"
+          maxlength="200"
+          autocomplete="new-password"
+          :aria-invalid="fieldErrors.admin_password ? 'true' : undefined"
+        />
+        <small v-if="fieldErrors.admin_password">{{ fieldMessage(fieldErrors.admin_password) }}</small>
+      </label>
+      <label>
+        {{ t('admin.confirmPassword') }}
+        <input
+          v-model="adminPasswordConfirm"
+          type="password"
+          maxlength="200"
+          autocomplete="new-password"
+          :aria-invalid="fieldErrors.admin_password_confirm ? 'true' : undefined"
+        />
+        <small v-if="fieldErrors.admin_password_confirm">{{ fieldMessage(fieldErrors.admin_password_confirm) }}</small>
+      </label>
+    </form>
     <p v-if="formError" role="alert" class="error">{{ formError }}</p>
     <footer class="actions">
       <button type="button" class="secondary" :disabled="saving" @click="step = 1">{{ t('common.back') }}</button>

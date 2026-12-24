@@ -70,8 +70,19 @@ onMounted(async () => {
 
 <template>
   <header class="page-header">
-    <h1>{{ t('sessions.title') }}</h1>
-    <RouterLink to="/sessions/new" role="button">{{ t('sessions.add') }}</RouterLink>
+    <article class="title-card">
+      <h1>{{ t('sessions.title') }}</h1>
+      <div class="actions">
+        <RouterLink
+          to="/sessions/new"
+          role="button"
+          class="icon-button"
+          :aria-label="t('sessions.add')"
+          :data-tooltip="t('sessions.add')"
+          data-placement="bottom"
+        >📝➕</RouterLink>
+      </div>
+    </article>
   </header>
 
   <form class="filters" @submit.prevent>

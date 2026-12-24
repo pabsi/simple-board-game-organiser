@@ -84,7 +84,7 @@ func TestFetchGameImageChallengeWithoutFlareSolverr(t *testing.T) {
 
 func TestFetchGameImageFlareSolverrSetting(t *testing.T) {
 	gotFS := stubFindImage(t)
-	h := NewHandler(dbtest.New(t), stubSPA, "http://env:8191") // as from FLARESOLVERR_URL
+	h := asAdmin(t, newRawHandler(t, dbtest.New(t), "http://env:8191", testAdminPassword)) // as from FLARESOLVERR_URL
 	completeSetup(t, h, "Ana")
 	createGame(t, h, map[string]any{"name": "Catan", "link": "https://boardgamegeek.com/boardgame/1"})
 

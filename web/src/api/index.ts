@@ -1,6 +1,7 @@
 import { request } from './client'
 import type {
   AdminSettings,
+  AdminStatus,
   Game,
   GameInput,
   GameRatings,
@@ -30,10 +31,16 @@ function queryString(params: Record<string, string | number | boolean | string[]
 }
 
 export const api = {
-  setupStatus: () => request<{ completed: boolean }>('GET', '/api/setup/status'),
-  completeSetup: (members: MemberInput[]) =>
-    request<{ completed: boolean; members: Member[] }>('POST', '/api/setup', { members }),
+  setupStatus: () => request<{ completed: boolean; admin_password_from_env: boolean }>('GET', '/api/setup/status'),
+  /** adminPassword is ignored when the server's ADMIN_PASSWORD is set. */
+  completeSetup: (members: MemberInput[], adminPassword: string) =>
+    request<{ completed: boolean; members: Member[] }>('POST', '/api/setup', { members, admin_password: adminPassword }),
 
+  adminStatus: () => request<AdminStatus>('GET', '/api/admin/status'),
+  adminLogin: (password: string) => request<void>('POST', '/api/admin/login', { password }),
+  /** currentPassword is only checked once a password exists. */
+  changeAdminPassword: (currentPassword: string, newPassword: string) =>
+    request<void>('PUT', '/api/admin/password', { current_password: currentPassword, new_password: newPassword }),
   getAdminSettings: () => request<AdminSettings>('GET', '/api/admin/settings'),
   saveAdminSettings: (settings: AdminSettings) => request<AdminSettings>('PUT', '/api/admin/settings', settings),
 

@@ -5,12 +5,12 @@ SELECT * FROM members ORDER BY name;
 SELECT * FROM members WHERE id = ?;
 
 -- name: CreateMember :one
-INSERT INTO members (name, color) VALUES (?, ?)
+INSERT INTO members (name, color, family_member) VALUES (?, ?, ?)
 RETURNING *;
 
 -- name: UpdateMember :one
 UPDATE members
-SET name = ?, color = ?, archived_at = ?
+SET name = ?, color = ?, archived_at = ?, family_member = ?
 WHERE id = ?
 RETURNING *;
 

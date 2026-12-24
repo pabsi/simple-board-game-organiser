@@ -16,27 +16,30 @@ const maxNameLen = 50
 var colorRe = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 type memberJSON struct {
-	ID         int64   `json:"id"`
-	Name       string  `json:"name"`
-	Color      *string `json:"color"`
-	CreatedAt  string  `json:"created_at"`
-	ArchivedAt *string `json:"archived_at"`
+	ID           int64   `json:"id"`
+	Name         string  `json:"name"`
+	Color        *string `json:"color"`
+	CreatedAt    string  `json:"created_at"`
+	ArchivedAt   *string `json:"archived_at"`
+	FamilyMember bool    `json:"family_member"`
 }
 
 func toMemberJSON(m sqlc.Member) memberJSON {
 	return memberJSON{
-		ID:         m.ID,
-		Name:       m.Name,
-		Color:      stringPtr(m.Color),
-		CreatedAt:  m.CreatedAt,
-		ArchivedAt: stringPtr(m.ArchivedAt),
+		ID:           m.ID,
+		Name:         m.Name,
+		Color:        stringPtr(m.Color),
+		CreatedAt:    m.CreatedAt,
+		ArchivedAt:   stringPtr(m.ArchivedAt),
+		FamilyMember: m.FamilyMember == 1,
 	}
 }
 
 // memberInput is the body of POST /api/members and each entry of POST /api/setup.
 type memberInput struct {
-	Name  string  `json:"name"`
-	Color *string `json:"color"`
+	Name         string  `json:"name"`
+	Color        *string `json:"color"`
+	FamilyMember bool    `json:"family_member"`
 }
 
 // validate normalises the input in place and records field errors under prefix.
@@ -109,7 +112,7 @@ func (s *server) createMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	row, err := s.q.CreateMember(r.Context(), sqlc.CreateMemberParams{Name: in.Name, Color: nullString(in.Color)})
+	row, err := s.q.CreateMember(r.Context(), sqlc.CreateMemberParams{Name: in.Name, Color: nullString(in.Color), FamilyMember: boolInt(in.FamilyMember)})
 	switch {
 	case isUniqueViolation(err):
 		writeError(w, http.StatusConflict, "member_name_taken", "a member with that name already exists")
@@ -122,14 +125,15 @@ func (s *server) createMember(w http.ResponseWriter, r *http.Request) {
 
 // memberPatch is the body of PATCH /api/members/{id}. Absent fields are left unchanged.
 type memberPatch struct {
-	Name     *string          `json:"name"`
-	Color    optional[string] `json:"color"`
-	Archived *bool            `json:"archived"`
+	Name         *string          `json:"name"`
+	Color        optional[string] `json:"color"`
+	Archived     *bool            `json:"archived"`
+	FamilyMember *bool            `json:"family_member"`
 }
 
 var errLastActiveMember = errors.New("cannot archive the last active member")
 
-// updateMember renames, recolours, archives or unarchives a member (R2).
+// updateMember renames, recolours, archives or unarchives a member (R2), or moves it in or out of the family.
 // Archiving the last active member is rejected so sessions can still be logged.
 func (s *server) updateMember(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(r)
@@ -171,7 +175,10 @@ func (s *server) updateMember(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 
-		params := sqlc.UpdateMemberParams{ID: id, Name: m.Name, Color: m.Color, ArchivedAt: m.ArchivedAt}
+		params := sqlc.UpdateMemberParams{ID: id, Name: m.Name, Color: m.Color, ArchivedAt: m.ArchivedAt, FamilyMember: m.FamilyMember}
+		if p.FamilyMember != nil {
+			params.FamilyMember = boolInt(*p.FamilyMember)
+		}
 		if p.Name != nil {
 			params.Name = *p.Name
 		}

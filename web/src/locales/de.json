@@ -4,7 +4,6 @@
   },
   "nav": {
     "language": "Sprache",
-    "players": "Spieler",
     "admin": "Verwaltung"
   },
   "common": {
@@ -31,13 +30,10 @@
     "sessions": "gespielte Partie | gespielte Partien",
     "playtime": "Spielzeit insgesamt",
     "mostPlayed": "Am meisten gespielt",
-    "topRated": "Am besten bewertet",
-    "leastRecent": "Länger nicht gespielt",
-    "favorites": "Lieblingsspiele der Spieler",
+    "leastRecent": "Staubfänger",
     "noSessions": "Noch keine Partien erfasst.",
-    "noRatings": "Noch keine Bewertungen.",
-    "noFavorites": "Noch keine Spiele mit 4 oder 5 Sternen bewertet.",
     "recent": "Letzte Partien",
+    "allSessions": "Alle Partien",
     "topWinners": "Top 3 der Gewinner",
     "fullScoreboard": "Vollständige Bestenliste",
     "playerCount": "1 Spieler | {n} Spieler",
@@ -48,14 +44,17 @@
     "title": "Willkommen! Richten wir alles ein",
     "step": "Schritt {step} von {total}",
     "membersHeading": "Wer spielt mit?",
-    "membersIntro": "Füge alle hinzu, die mitspielen. Du kannst Spieler später auf der Seite Spieler hinzufügen, umbenennen oder archivieren.",
+    "membersIntro": "Füge alle hinzu, die mitspielen. Du kannst Spieler später in der Verwaltung hinzufügen, umbenennen oder archivieren.",
     "addMember": "Weiteren Spieler hinzufügen",
     "confirmHeading": "Bereit?",
     "confirmIntro": "Diese Spieler werden angelegt:",
-    "finish": "Einrichtung abschließen"
+    "finish": "Einrichtung abschließen",
+    "passwordIntro": "Wähle das Passwort für die Verwaltung (Spieler und Einstellungen)."
   },
   "players": {
-    "title": "Spieler"
+    "title": "Spieler",
+    "others": "Andere Spieler",
+    "archived": "Archivierte Spieler"
   },
   "admin": {
     "title": "Verwaltung",
@@ -68,9 +67,20 @@
     "fetchNothing": "Alle aktiven Spiele mit BoardGameGeek-Link haben bereits ein Bild.",
     "flareSolverrUrl": "FlareSolverr-URL",
     "flareSolverrHelp": "Wird zum Lesen der BoardGameGeek-Seiten beim Abrufen von Bildern verwendet. Leer lassen, um FLARESOLVERR_URL des Servers zu verwenden.",
+    "scrapers": "Scraper",
     "bggSection": "BoardGameGeek-Einstellungen",
     "zacatrusSection": "Zacatrus-Einstellungen",
-    "zacatrusNote": "Nichts einzurichten: Zacatrus hat keine API, die Bilder werden von den Produktseiten gelesen."
+    "zacatrusNote": "Nichts einzurichten: Zacatrus hat keine API, die Bilder werden von den Produktseiten gelesen.",
+    "password": "Verwaltungspasswort",
+    "login": "Anmelden",
+    "changePassword": "Verwaltungspasswort ändern",
+    "currentPassword": "Aktuelles Passwort",
+    "newPassword": "Neues Passwort",
+    "confirmPassword": "Neues Passwort wiederholen",
+    "passwordMissing": "Es ist kein Verwaltungspasswort gesetzt: Diese Seite bleibt gesperrt, bis du eins festlegst.",
+    "changeNow": "Jetzt ändern",
+    "passwordFromEnv": "Vom Server über ADMIN_PASSWORD festgelegt",
+    "passwordChanged": "Verwaltungspasswort geändert."
   },
   "members": {
     "name": "Name",
@@ -83,7 +93,10 @@
     "unarchive": "Wiederherstellen",
     "archiveHint": "Archivierte Spieler behalten ihren Spielverlauf und ihre Bewertungen, können aber an keinen neuen Partien teilnehmen.",
     "addHeading": "Spieler hinzufügen",
-    "archived": "Archiviert"
+    "archived": "Archiviert",
+    "familyMember": "Familienmitglied",
+    "addToFamily": "Zur Familie hinzufügen",
+    "removeFromFamily": "Aus der Familie entfernen"
   },
   "errors": {
     "unknown": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
@@ -107,7 +120,11 @@
     "image_fetch_failed": "Das Bild konnte nicht von der Website abgerufen werden.",
     "game_has_no_link": "Dieses Spiel hat keinen Link.",
     "unsupported_site": "Bilder können nur von BoardGameGeek- und Zacatrus-Links abgerufen werden.",
-    "game_changed": "Das Spiel wurde geändert, während sein Bild abgerufen wurde; versuche es erneut."
+    "game_changed": "Das Spiel wurde geändert, während sein Bild abgerufen wurde; versuche es erneut.",
+    "admin_login_required": "Melde dich zuerst in der Verwaltung an (deine Sitzung ist evtl. abgelaufen: lade die Seite neu).",
+    "admin_password_not_set": "Lege zuerst ein Verwaltungspasswort fest.",
+    "wrong_password": "Falsches Passwort.",
+    "password_from_env": "Das Verwaltungspasswort wird vom Server über ADMIN_PASSWORD festgelegt."
   },
   "fieldErrors": {
     "required": "Dieses Feld ist erforderlich.",
@@ -122,7 +139,9 @@
     "too_many": "Höchstens 10 Labels.",
     "not_player": "Gewinner müssen Spieler dieser Partie sein.",
     "invalid_https_url": "Muss ein https://-Link sein.",
-    "invalid_http_url": "Muss ein http://- oder https://-Link sein."
+    "invalid_http_url": "Muss ein http://- oder https://-Link sein.",
+    "wrong_password": "Falsches Passwort.",
+    "mismatch": "Die Passwörter stimmen nicht überein."
   },
   "notFound": {
     "heading": "Seite nicht gefunden",

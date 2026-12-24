@@ -2,7 +2,6 @@
 import type { Player } from '../api'
 import { useI18n } from 'vue-i18n'
 import { textOn } from '../colors'
-import ColorDot from './ColorDot.vue'
 
 defineProps<{ players: Player[] }>()
 const { t } = useI18n()
@@ -10,16 +9,15 @@ const { t } = useI18n()
 
 <template>
   <ul class="player-list">
+    <!-- Every name is highlighted in the player's colour; winners also get a trophy. -->
     <li v-for="p in players" :key="p.id" :class="{ muted: p.archived }">
-      <!-- Winners: a trophy instead of the dot, and the name highlighted in their colour. -->
-      <template v-if="p.won">
-        <span class="winner-icon" aria-hidden="true">🏆</span>
-        <mark :title="t('sessions.winner')" :style="p.color ? { background: p.color, color: textOn(p.color) } : undefined">
-          {{ p.name }}
-        </mark>
-        <span class="visually-hidden"> ({{ t('sessions.winner') }})</span>
-      </template>
-      <template v-else><ColorDot :color="p.color" />{{ p.name }}</template>
+      <mark
+        :title="p.won ? t('sessions.winner') : undefined"
+        :style="p.color ? { background: p.color, color: textOn(p.color) } : undefined"
+      >
+        <span v-if="p.won" aria-hidden="true">🏆 </span>{{ p.name }}
+      </mark>
+      <span v-if="p.won" class="visually-hidden"> ({{ t('sessions.winner') }})</span>
     </li>
   </ul>
 </template>

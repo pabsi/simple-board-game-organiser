@@ -18,6 +18,8 @@ type Config struct {
 	// FlareSolverrURL is the FlareSolverr used to read BoardGameGeek pages
 	// (env FLARESOLVERR_URL, e.g. http://192.168.1.3:8191). The admin settings can override it.
 	FlareSolverrURL string
+	// AdminPassword (env ADMIN_PASSWORD) protects the admin page; when empty it is set in the app.
+	AdminPassword string
 	// LogLevel is the minimum log level (env LOG_LEVEL: debug, info, warn, error; default info).
 	LogLevel slog.Level
 }
@@ -28,6 +30,7 @@ func Load() (Config, error) {
 		Port:            getenv("PORT", "8080"),
 		DBPath:          getenv("DB_PATH", "/data/app.db"),
 		FlareSolverrURL: os.Getenv("FLARESOLVERR_URL"),
+		AdminPassword:   os.Getenv("ADMIN_PASSWORD"),
 	}
 	if u, err := url.Parse(cfg.FlareSolverrURL); cfg.FlareSolverrURL != "" && (err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "") {
 		return Config{}, fmt.Errorf("invalid FLARESOLVERR_URL %q: must be an http(s) URL such as http://host:8191", cfg.FlareSolverrURL)

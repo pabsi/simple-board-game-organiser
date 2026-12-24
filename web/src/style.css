@@ -126,7 +126,7 @@ input[type='color'] {
 /* A row of form controls that wraps on narrow screens. */
 /* .button-cell lines a button up with labelled inputs: the ::before spacer
    takes the place of a label's text line (Pico: label margin 0.375 × spacing). */
-/* Denser rows for long lists (Players page). */
+/* Denser rows for long lists (players in Administration). */
 table.compact td {
   padding-block: 0.3rem;
 }
@@ -140,6 +140,36 @@ table.compact input[type='color'] {
 
 table.compact .actions {
   margin: 0;
+}
+
+.players-table th:first-child {
+  width: 35%;
+}
+
+/* Renaming keeps the row's height and the column's width: the field shrinks to fit, as tall as the buttons. */
+table.compact .form-row,
+table.compact .form-row .actions {
+  align-items: center;
+  flex-wrap: nowrap;
+}
+
+table.compact .form-row > .grow {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+table.compact .icon-button {
+  font-size: 1.25rem;
+}
+
+table.compact .form-row > label,
+table.compact input[type='text'] {
+  margin: 0;
+}
+
+table.compact input[type='text'] {
+  height: 2rem;
+  padding-block: 0.15rem;
 }
 
 .button-cell::before {
@@ -235,13 +265,10 @@ tr.is-archived td:not(:last-child) {
 }
 
 .page-header h1,
+.page-header h2,
 .page-header h3,
 .page-header hgroup {
   margin-bottom: 0;
-}
-
-.page-header > [role='button'] {
-  width: auto;
 }
 
 /* « Previous - All games - Next » above the game page's title. */
@@ -269,7 +296,7 @@ tr.is-archived td:not(:last-child) {
   margin-left: auto;
 }
 
-.title-card .icon-button {
+.icon-button {
   --pico-background-color: transparent;
   --pico-border-color: transparent;
   padding: 0.25rem 0.4rem;
@@ -277,7 +304,11 @@ tr.is-archived td:not(:last-child) {
   line-height: 1;
 }
 
-.title-card .icon-button:is(:hover, :focus-visible) {
+.icon-button[aria-disabled='true'] {
+  opacity: 0.5;
+}
+
+.icon-button:is(:hover, :focus-visible):not([aria-disabled='true']) {
   --pico-background-color: var(--pico-muted-border-color);
   --pico-border-color: var(--pico-muted-border-color);
 }
@@ -452,6 +483,21 @@ button.dust:is(:hover, :active, :focus) {
   margin-bottom: var(--pico-spacing);
 }
 
+/* Admin: no password set yet. */
+.danger-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pico-spacing);
+  background: var(--pico-color-red-450);
+  color: #fff;
+}
+
+.danger-banner button {
+  width: auto;
+}
+
 /* Delete buttons. */
 button.danger {
   --pico-background-color: var(--pico-color-red-450);
@@ -599,15 +645,6 @@ dl.details dd {
   list-style: none;
   margin: 0;
   white-space: nowrap;
-}
-
-/* Same footprint as .color-dot, so names stay aligned. */
-.winner-icon {
-  display: inline-block;
-  width: 1rem;
-  margin-right: 0.5rem;
-  font-size: 0.9em;
-  text-align: center;
 }
 
 .player-list mark {
@@ -824,7 +861,7 @@ button.small {
     align-items: start;
   }
 
-  /* 2×2 cards in the narrower left column; 4 in a row only when there is room. */
+  /* The two cards side by side in the narrower left column. */
   .home .dashboard {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -848,12 +885,6 @@ button.small {
   }
 }
 
-@media (min-width: 2400px) {
-  .home .dashboard {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
 .dashboard li .push-right {
   float: right;
 }
@@ -861,14 +892,6 @@ button.small {
 /* Browsers indent lists by 40px; the card's padding is enough, so leave just room for the markers. */
 .dashboard article :is(ol, ul) {
   padding-left: 1.5em;
-}
-
-.dashboard ul.favorites {
-  padding-left: 0;
-}
-
-.dashboard ul.favorites li {
-  list-style: none;
 }
 
 /* Language and theme buttons, top-right on every page. */
@@ -1108,14 +1131,14 @@ button.small {
   }
 }
 
-/* Admin: one bordered accordion per website. */
-.site-settings {
+/* Admin: bordered accordions (one per website, and Other players). */
+.accordion {
   margin-bottom: 0.75rem;
   padding: 0 var(--pico-spacing);
   border: 1px solid var(--pico-muted-border-color);
   border-radius: var(--pico-border-radius);
 }
 
-.site-settings > summary {
+.accordion > summary {
   padding: 0.875rem 0;
 }

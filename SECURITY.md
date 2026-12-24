@@ -6,7 +6,7 @@ Only the latest commit on `main` gets security fixes.
 
 ## Scope
 
-The app is meant for a home network. It has no authentication by design: anyone who can reach it can read and change its data, including the BoardGameGeek API key on the Administration page. Do not expose it to the internet. Reports that only restate this are out of scope.
+The app is meant for a home network. Only the Administration page (players and settings, including the BoardGameGeek API key) is password-protected; anyone who can reach the app can read and change everything else. Do not expose it to the internet. Reports that only restate this are out of scope.
 
 In scope, for example: another website reading or writing data through a visitor's browser, the picture fetcher requesting hosts other than the supported sites, injected script in pages, or data loss.
 

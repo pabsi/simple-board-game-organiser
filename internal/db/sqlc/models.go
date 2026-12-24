@@ -23,11 +23,12 @@ type Game struct {
 }
 
 type Member struct {
-	ID         int64
-	Name       string
-	Color      sql.NullString
-	CreatedAt  string
-	ArchivedAt sql.NullString
+	ID           int64
+	Name         string
+	Color        sql.NullString
+	CreatedAt    string
+	ArchivedAt   sql.NullString
+	FamilyMember int64
 }
 
 type Rating struct {
