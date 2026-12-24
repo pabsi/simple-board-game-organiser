@@ -14,7 +14,7 @@ const countMemberPlays = `-- name: CountMemberPlays :one
 SELECT COUNT(*)
 FROM session_players sp
 JOIN sessions s ON s.id = sp.session_id
-WHERE sp.member_id = ? AND s.game_id = ?
+WHERE sp.member_id = ? AND s.game_id = ? AND s.played_on <= date('now')
 `
 
 type CountMemberPlaysParams struct {
@@ -22,6 +22,7 @@ type CountMemberPlaysParams struct {
 	GameID   int64
 }
 
+// Played sessions only (R13).
 func (q *Queries) CountMemberPlays(ctx context.Context, arg CountMemberPlaysParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countMemberPlays, arg.MemberID, arg.GameID)
 	var count int64
@@ -123,14 +124,14 @@ SELECT
   m.id, m.name, m.color, m.archived_at,
   CAST((
     SELECT COUNT(*) FROM session_players sp JOIN sessions s ON s.id = sp.session_id
-    WHERE sp.member_id = m.id AND s.game_id = ?1
+    WHERE sp.member_id = m.id AND s.game_id = ?1 AND s.played_on <= date('now')
   ) AS INTEGER) AS plays,
   r.stars, r.updated_at
 FROM members m
 LEFT JOIN ratings r ON r.member_id = m.id AND r.game_id = ?1
 WHERE r.member_id IS NOT NULL OR EXISTS (
   SELECT 1 FROM session_players sp JOIN sessions s ON s.id = sp.session_id
-  WHERE sp.member_id = m.id AND s.game_id = ?1
+  WHERE sp.member_id = m.id AND s.game_id = ?1 AND s.played_on <= date('now')
 )
 ORDER BY m.name
 `
@@ -146,6 +147,7 @@ type ListGameRatersRow struct {
 }
 
 // Members who played the game or rated it (a rating can outlive its sessions, R7).
+// Scheduled sessions (future dates, R13) are not plays.
 func (q *Queries) ListGameRaters(ctx context.Context, gameID int64) ([]ListGameRatersRow, error) {
 	rows, err := q.db.QueryContext(ctx, listGameRaters, gameID)
 	if err != nil {

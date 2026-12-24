@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { api, type Score, type Session, type Stats } from '../api'
 import ColorDot from '../components/ColorDot.vue'
 import GameIcon from '../components/GameIcon.vue'
-import { parseDate } from '../dates'
+import { parseDate, todayISO } from '../dates'
 import { useErrorMessages } from '../errors'
 import { useGameFormat } from '../format'
 import { rankScores } from '../scoreboard'
@@ -27,7 +27,7 @@ function playerNames(s: Session) {
 
 onMounted(async () => {
   try {
-    const [s, sessions, board] = await Promise.all([api.getStats(), api.listSessions(), api.getScoreboard()])
+    const [s, sessions, board] = await Promise.all([api.getStats(), api.listSessions({ to: todayISO() }), api.getScoreboard()])
     stats.value = s
     scores.value = board
     recent.value = sessions.slice(0, 10) // newest first

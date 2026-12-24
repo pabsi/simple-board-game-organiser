@@ -5,15 +5,17 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, type Game, type Member, type Session, type SessionListQuery } from '../api'
 import PlayerList from '../components/PlayerList.vue'
 import GameIcon from '../components/GameIcon.vue'
-import { parseDate } from '../dates'
+import { parseDate, todayISO } from '../dates'
 import { useErrorMessages } from '../errors'
 import { useGameFormat } from '../format'
+import { useSessionIcs } from '../ics'
 
 const { t, d } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { errorMessage } = useErrorMessages()
 const fmt = useGameFormat()
+const downloadIcs = useSessionIcs()
 
 const sessions = ref<Session[]>([])
 const games = ref<Game[]>([])
@@ -28,7 +30,10 @@ const query = computed<SessionListQuery>(() => {
   return { game_id: num(route.query.game_id), member_id: num(route.query.member_id), from: date(route.query.from), to: date(route.query.to) }
 })
 const hasFilters = computed(() => Object.values(query.value).some((v) => v !== undefined))
-const totalMinutes = computed(() => sessions.value.reduce((sum, s) => sum + s.duration_minutes, 0))
+const today = todayISO()
+/** Scheduled sessions (future dates, R13) are listed but not counted. */
+const played = computed(() => sessions.value.filter((s) => s.played_on <= today))
+const totalMinutes = computed(() => played.value.reduce((sum, s) => sum + s.duration_minutes, 0))
 
 function update(patch: Partial<SessionListQuery>) {
   const q: Record<string, string> = {}
@@ -114,7 +119,7 @@ onMounted(async () => {
     <RouterLink v-if="!hasFilters" to="/sessions/new" role="button">{{ t('sessions.addFirst') }}</RouterLink>
   </article>
   <template v-else>
-    <p class="muted">{{ t('sessions.summary', { n: sessions.length, time: fmt.duration(totalMinutes) }, sessions.length) }}</p>
+    <p class="muted">{{ t('sessions.summary', { n: played.length, time: fmt.duration(totalMinutes) }, played.length) }}</p>
     <table class="responsive striped">
       <thead>
         <tr>
@@ -128,13 +133,30 @@ onMounted(async () => {
       </thead>
       <tbody>
         <tr v-for="s in sessions" :key="s.id">
-          <td>{{ d(parseDate(s.played_on), 'short') }}</td>
+          <td>
+            {{ d(parseDate(s.played_on), 'short') }}
+            <template v-if="s.played_on > today"><br /><small class="muted">{{ t('sessions.scheduled') }}</small></template>
+          </td>
           <td><RouterLink :to="`/games/${s.game_id}`"><GameIcon :src="s.game_image" />{{ s.game_name }}</RouterLink></td>
           <td><PlayerList :players="s.players" /></td>
           <td><span class="cell-label">{{ t('sessions.fields.duration') }}: </span>{{ fmt.duration(s.duration_minutes) }}</td>
           <td class="notes-cell">{{ s.notes ?? '' }}</td>
           <td>
-            <RouterLink :to="{ path: `/sessions/${s.id}/edit`, query: { return: route.fullPath } }">{{ t('common.edit') }}</RouterLink>
+            <button
+              v-if="s.played_on > today"
+              type="button"
+              class="icon-button"
+              :aria-label="t('sessions.addToCalendar')"
+              :data-tooltip="t('sessions.addToCalendar')"
+              @click="downloadIcs(s)"
+            >📅</button>
+            <RouterLink
+              :to="{ path: `/sessions/${s.id}/edit`, query: { return: route.fullPath } }"
+              role="button"
+              class="icon-button"
+              :aria-label="t('common.edit')"
+              :data-tooltip="t('common.edit')"
+            >✏️</RouterLink>
           </td>
         </tr>
       </tbody>

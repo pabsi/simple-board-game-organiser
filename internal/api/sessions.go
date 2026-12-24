@@ -114,14 +114,15 @@ func validateSessionFields(v sessionValues, today time.Time) map[string]string {
 		fields["game_id"] = "required"
 	}
 
+	// Future dates are allowed: the session is scheduled (R13).
 	switch d, err := time.Parse(dateLayout, v.playedOn); {
 	case v.playedOn == "":
 		fields["played_on"] = "required"
 	case err != nil:
 		fields["played_on"] = "invalid"
 	// One day of slack: the browser's "today" may be ahead of the server's UTC date.
-	case d.After(today.Truncate(24*time.Hour).AddDate(0, 0, 1)):
-		fields["played_on"] = "in_future"
+	case len(v.winnerIDs) > 0 && d.After(today.Truncate(24*time.Hour).AddDate(0, 0, 1)):
+		fields["winner_ids"] = "scheduled" // R13: nobody has won a game not played yet
 	}
 
 	if v.minutes < 1 || v.minutes > maxSessionMinutes {

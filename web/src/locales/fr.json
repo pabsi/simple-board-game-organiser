@@ -38,7 +38,8 @@
     "fullScoreboard": "Classement complet",
     "playerCount": "1 joueur | {n} joueurs",
     "randomGame": "Jeu au hasard !",
-    "cleanDust": "Dépoussière !"
+    "cleanDust": "Dépoussière !",
+    "scheduleSession": "Planifier une partie"
   },
   "setup": {
     "title": "Bienvenue ! Configurons tout ça",
@@ -133,7 +134,7 @@
     "invalid": "Cette valeur n'est pas valide.",
     "out_of_range": "Cette valeur est hors limites.",
     "less_than_min": "Doit être au moins égal au nombre minimum de joueurs.",
-    "in_future": "La date ne peut pas être dans le futur.",
+    "scheduled": "Une partie planifiée ne peut pas encore avoir de gagnants.",
     "not_found": "Cela n'existe plus.",
     "archived": "Les éléments archivés ne peuvent pas être utilisés ici.",
     "too_many": "10 étiquettes au maximum.",
@@ -219,6 +220,7 @@
     "addFirst": "Enregistre ta première partie",
     "newTitle": "Enregistrer une partie",
     "editTitle": "Modifier la partie",
+    "scheduleTitle": "Planifier une partie",
     "allGames": "Tous les jeux",
     "allPlayers": "Tous les joueurs",
     "from": "Du",
@@ -233,6 +235,8 @@
     "winner": "Gagnant",
     "winnersHelp": "Facultatif. Coche-en plusieurs pour une victoire partagée, ou aucun pour les jeux coopératifs et les égalités.",
     "winnersPickPlayers": "Choisis d'abord les joueurs.",
+    "scheduled": "La partie est planifiée et n'a pas encore été jouée",
+    "addToCalendar": "Ajouter au calendrier (.ics)",
     "fields": {
       "game": "Jeu",
       "player": "Joueur",

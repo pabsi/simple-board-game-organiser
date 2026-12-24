@@ -38,7 +38,8 @@
     "fullScoreboard": "Full scoreboard",
     "playerCount": "1 player | {n} players",
     "randomGame": "Random game!",
-    "cleanDust": "Clean the dust!"
+    "cleanDust": "Clean the dust!",
+    "scheduleSession": "Schedule session"
   },
   "setup": {
     "title": "Welcome! Let's set things up",
@@ -133,7 +134,7 @@
     "invalid": "This value is not valid.",
     "out_of_range": "This value is out of range.",
     "less_than_min": "Must be at least the minimum number of players.",
-    "in_future": "The date cannot be in the future.",
+    "scheduled": "A scheduled session cannot have winners yet.",
     "not_found": "It no longer exists.",
     "archived": "Archived items cannot be used here.",
     "too_many": "At most 10 labels.",
@@ -219,6 +220,7 @@
     "addFirst": "Log your first session",
     "newTitle": "Log a session",
     "editTitle": "Edit session",
+    "scheduleTitle": "Schedule a session",
     "allGames": "All games",
     "allPlayers": "All players",
     "from": "From",
@@ -233,6 +235,8 @@
     "winner": "Winner",
     "winnersHelp": "Optional. Tick several for a shared win, or none for co-op games and ties.",
     "winnersPickPlayers": "Pick the players first.",
+    "scheduled": "The session is scheduled and yet to be played",
+    "addToCalendar": "Add to calendar (.ics)",
     "fields": {
       "game": "Game",
       "player": "Player",

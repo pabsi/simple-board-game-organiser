@@ -25,6 +25,9 @@ const route = useRoute()
         <ul class="nav-links">
           <!-- Games, Sessions and Scoreboards are reached from the home page; Players from the toolbar. -->
           <GamePicker />
+          <li>
+            <RouterLink to="/sessions/new?scheduled=1" role="button">{{ t('home.scheduleSession') }}</RouterLink>
+          </li>
         </ul>
       </nav>
     </aside>

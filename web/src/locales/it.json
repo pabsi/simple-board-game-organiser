@@ -38,7 +38,8 @@
     "fullScoreboard": "Classifica completa",
     "playerCount": "1 giocatore | {n} giocatori",
     "randomGame": "Gioco a caso!",
-    "cleanDust": "Togli la polvere!"
+    "cleanDust": "Togli la polvere!",
+    "scheduleSession": "Pianifica partita"
   },
   "setup": {
     "title": "Benvenuti! Configuriamo tutto",
@@ -133,7 +134,7 @@
     "invalid": "Questo valore non è valido.",
     "out_of_range": "Questo valore è fuori intervallo.",
     "less_than_min": "Deve essere almeno il numero minimo di giocatori.",
-    "in_future": "La data non può essere nel futuro.",
+    "scheduled": "Una partita pianificata non può ancora avere vincitori.",
     "not_found": "Non esiste più.",
     "archived": "Gli elementi archiviati non si possono usare qui.",
     "too_many": "Al massimo 10 etichette.",
@@ -219,6 +220,7 @@
     "addFirst": "Registra la tua prima partita",
     "newTitle": "Registra una partita",
     "editTitle": "Modifica partita",
+    "scheduleTitle": "Pianifica una partita",
     "allGames": "Tutti i giochi",
     "allPlayers": "Tutti i giocatori",
     "from": "Dal",
@@ -233,6 +235,8 @@
     "winner": "Vincitore",
     "winnersHelp": "Facoltativo. Selezionane più di uno per una vittoria condivisa, o nessuno per giochi cooperativi e pareggi.",
     "winnersPickPlayers": "Scegli prima i giocatori.",
+    "scheduled": "La partita è pianificata e non è ancora stata giocata",
+    "addToCalendar": "Aggiungi al calendario (.ics)",
     "fields": {
       "game": "Gioco",
       "player": "Giocatore",

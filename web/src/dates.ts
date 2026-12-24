@@ -4,9 +4,10 @@
  * would be UTC midnight, which is the previous day west of Greenwich.
  */
 
-/** Today's local date as YYYY-MM-DD. */
-export function todayISO(): string {
+/** Today's local date as YYYY-MM-DD, or the date `days` from today. */
+export function todayISO(days = 0): string {
   const d = new Date()
+  d.setDate(d.getDate() + days)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 

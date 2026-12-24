@@ -8,7 +8,7 @@ import ColorDot from '../components/ColorDot.vue'
 import PlayerList from '../components/PlayerList.vue'
 import StarDisplay from '../components/StarDisplay.vue'
 import StarRating from '../components/StarRating.vue'
-import { parseDate } from '../dates'
+import { parseDate, todayISO } from '../dates'
 import { useErrorMessages } from '../errors'
 import { useGameFormat } from '../format'
 
@@ -56,7 +56,7 @@ onMounted(async () => {
   try {
     ;[game.value, sessions.value, ratings.value, members.value] = await Promise.all([
       api.getGame(Number(props.id)),
-      api.listSessions({ game_id: Number(props.id) }),
+      api.listSessions({ game_id: Number(props.id), to: todayISO() }), // played only (R13)
       api.getGameRatings(Number(props.id)),
       api.listMembers(),
     ])

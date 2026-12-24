@@ -75,7 +75,7 @@ func TestCreateSession(t *testing.T) {
 func TestSessionValidation(t *testing.T) {
 	f := newSessionFixture(t)
 	tomorrow := time.Now().UTC().AddDate(0, 0, 1).Format(time.DateOnly)
-	farFuture := time.Now().UTC().AddDate(0, 0, 2).Format(time.DateOnly) // the first rejected day
+	farFuture := time.Now().UTC().AddDate(0, 0, 2).Format(time.DateOnly) // the first day counted as scheduled
 
 	valid := func(override map[string]any) map[string]any {
 		body := map[string]any{"game_id": f.catan.ID, "played_on": "2026-11-30", "duration_minutes": 60, "member_ids": []int64{f.ana.ID}}
@@ -103,7 +103,7 @@ func TestSessionValidation(t *testing.T) {
 		{"date missing", valid(map[string]any{"played_on": nil}), "played_on", "required"},
 		{"date malformed", valid(map[string]any{"played_on": "30/11/2026"}), "played_on", "invalid"},
 		{"date impossible", valid(map[string]any{"played_on": "2026-02-30"}), "played_on", "invalid"},
-		{"date in the future", valid(map[string]any{"played_on": farFuture}), "played_on", "in_future"},
+		{"winners of a scheduled session (R13)", valid(map[string]any{"played_on": farFuture, "winner_ids": []int64{f.ana.ID}}), "winner_ids", "scheduled"},
 		{"duration missing", valid(map[string]any{"duration_minutes": nil}), "duration_minutes", "out_of_range"},
 		{"duration too long", valid(map[string]any{"duration_minutes": 1441}), "duration_minutes", "out_of_range"},
 	}
@@ -116,11 +116,13 @@ func TestSessionValidation(t *testing.T) {
 		})
 	}
 
-	// Tomorrow is accepted: the browser's local date may be ahead of the server's UTC date.
-	expect(t, f.create(t, valid(map[string]any{"played_on": tomorrow})), http.StatusCreated)
+	// R13: a future date schedules the session. Winners tomorrow are accepted:
+	// the browser's local date may be ahead of the server's UTC date.
+	expect(t, f.create(t, valid(map[string]any{"played_on": farFuture})), http.StatusCreated)
+	expect(t, f.create(t, valid(map[string]any{"played_on": tomorrow, "winner_ids": []int64{f.ana.ID}})), http.StatusCreated)
 
-	if got := decode[[]sessionJSON](t, do(t, f.h, http.MethodGet, "/api/sessions", nil)); len(got) != 1 {
-		t.Errorf("sessions stored = %d, want only the valid one", len(got))
+	if got := decode[[]sessionJSON](t, do(t, f.h, http.MethodGet, "/api/sessions", nil)); len(got) != 2 {
+		t.Errorf("sessions stored = %d, want only the 2 valid ones", len(got))
 	}
 }
 
