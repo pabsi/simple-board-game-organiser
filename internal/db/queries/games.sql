@@ -30,16 +30,19 @@ DELETE FROM ratings WHERE game_id = ?;
 SELECT COUNT(*) FROM sessions WHERE game_id = ?;
 
 -- name: GameSessionStats :many
+-- Played sessions only: scheduled ones (future dates, R13) do not count.
 SELECT game_id, COUNT(*) AS session_count, CAST(COALESCE(MAX(played_on), '') AS TEXT) AS last_played_on,
        CAST(COALESCE(ROUND(AVG(duration_minutes)), 0) AS INTEGER) AS avg_minutes
 FROM sessions
+WHERE played_on <= date('now')
 GROUP BY game_id;
 
 -- name: GetGameSessionStats :one
+-- Played sessions only (R13).
 SELECT COUNT(*) AS session_count, CAST(COALESCE(MAX(played_on), '') AS TEXT) AS last_played_on,
        CAST(COALESCE(ROUND(AVG(duration_minutes)), 0) AS INTEGER) AS avg_minutes
 FROM sessions
-WHERE game_id = ?;
+WHERE game_id = ? AND played_on <= date('now');
 
 -- name: ListGameLabels :many
 -- The labels of every game except exclude_id (R8), comma-separated.

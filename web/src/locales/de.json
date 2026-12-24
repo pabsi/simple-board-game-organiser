@@ -38,7 +38,8 @@
     "fullScoreboard": "Vollständige Bestenliste",
     "playerCount": "1 Spieler | {n} Spieler",
     "randomGame": "Zufallsspiel!",
-    "cleanDust": "Staub wischen!"
+    "cleanDust": "Staub wischen!",
+    "scheduleSession": "Partie planen"
   },
   "setup": {
     "title": "Willkommen! Richten wir alles ein",
@@ -133,7 +134,7 @@
     "invalid": "Dieser Wert ist ungültig.",
     "out_of_range": "Dieser Wert liegt außerhalb des zulässigen Bereichs.",
     "less_than_min": "Muss mindestens der minimalen Spielerzahl entsprechen.",
-    "in_future": "Das Datum darf nicht in der Zukunft liegen.",
+    "scheduled": "Eine geplante Partie kann noch keine Gewinner haben.",
     "not_found": "Das gibt es nicht mehr.",
     "archived": "Archivierte Einträge können hier nicht verwendet werden.",
     "too_many": "Höchstens 10 Labels.",
@@ -219,6 +220,7 @@
     "addFirst": "Erfasse deine erste Partie",
     "newTitle": "Partie erfassen",
     "editTitle": "Partie bearbeiten",
+    "scheduleTitle": "Partie planen",
     "allGames": "Alle Spiele",
     "allPlayers": "Alle Spieler",
     "from": "Von",
@@ -233,6 +235,8 @@
     "winner": "Gewinner",
     "winnersHelp": "Optional. Markiere mehrere für einen geteilten Sieg oder keinen bei kooperativen Spielen und Unentschieden.",
     "winnersPickPlayers": "Wähle zuerst die Spieler aus.",
+    "scheduled": "Die Partie ist geplant und wurde noch nicht gespielt",
+    "addToCalendar": "Zum Kalender hinzufügen (.ics)",
     "fields": {
       "game": "Spiel",
       "player": "Spieler",

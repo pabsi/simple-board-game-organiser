@@ -126,7 +126,7 @@ Indexes: `sessions(game_id, played_on)`, `session_players(member_id)`.
 | R1 | Setup is complete when `settings.setup_completed = 'true'`. It requires ≥ 1 member. Until then every UI route redirects to `/setup` and non-setup API writes return `409 setup_required`. | API + router guard |
 | R2 | Members are never deleted, only archived. Archived members cannot be added to new sessions. Their existing sessions and ratings stay and count in stats. The last active member cannot be archived (`409 last_active_member`). | API |
 | R3 | A game with sessions cannot be deleted (`409 game_has_sessions`); it can be archived. Archived games are hidden from "new session" pickers. | FK `RESTRICT` + API |
-| R4 | A session has ≥ 1 player, all active members, and an active game. When an existing session is edited, archived members already in it and its game (even if since archived) may stay. `played_on` is a valid date, at most one day after the server's UTC today, to allow for time zones. Duration is 1–1440 minutes. | API |
+| R4 | A session has ≥ 1 player, all active members, and an active game. When an existing session is edited, archived members already in it and its game (even if since archived) may stay. `played_on` is a valid date; a future one schedules the session (R13). Duration is 1–1440 minutes. | API |
 | R5 | A member may rate a game only if they appear in ≥ 1 session of that game (`409 rating_requires_play`). A SQLite `CHECK` cannot contain a subquery (https://www.sqlite.org/lang_createtable.html), so this rule is checked in the API, with a `BEFORE INSERT`/`BEFORE UPDATE` trigger on `ratings` as backstop. | API + trigger |
 | R6 | One rating per (member, game); rating again overwrites (upsert). | PK |
 | R7 | If deleting a session removes a member's only play of a game, their existing rating is kept and still counts. It is read-only until they play the game again, and it can still be removed. | API + DB |
@@ -135,6 +135,7 @@ Indexes: `sessions(game_id, played_on)`, `session_players(member_id)`.
 | R10 | `min_players ≤ max_players`, positive durations, stars 1–5. | CHECK + API |
 | R11 | Timestamps are stored in UTC (RFC 3339) and shown in browser local time. `played_on` is a plain date. | API + UI |
 | R12 | A session has zero or more winners, all of them players of that session (`winner_ids ⊆ member_ids`, else `winner_ids: not_player`). None means co-op, a tie or not recorded; several means a shared win. The scoreboard ranks members by wins, then win rate, then name. Plays count only sessions with at least one winner, so sessions without a result do not lower anyone's win rate. Equal wins and win rate share a rank. | API + UI |
+| R13 | A session dated after today is scheduled: it is listed on the Sessions page with a notice and an .ics export, and counts nowhere else (stats, plays, last played, ratings, scoreboard, home and game pages) until its day comes. "Today" is the server's UTC date in the API and the browser's local date in the UI. It has no winners (`winner_ids: scheduled`; one day of slack for time zones). | API + UI |
 
 ## 6. REST API
 

@@ -51,22 +51,23 @@ DELETE FROM session_players WHERE session_id = ?;
 
 -- name: Scoreboard :many
 -- R12: per member, sessions won and sessions played that have at least one
--- winner (sessions without a winner do not count). Best first.
+-- winner (sessions without a winner do not count). Best first. Played sessions only (R13).
 SELECT m.id, m.name, m.color, m.archived_at,
        CAST(SUM(sp.won) AS INTEGER) AS wins, COUNT(*) AS plays
 FROM session_players sp
 JOIN members m ON m.id = sp.member_id
-WHERE EXISTS (SELECT 1 FROM session_players w WHERE w.session_id = sp.session_id AND w.won = 1)
+JOIN sessions s ON s.id = sp.session_id
+WHERE s.played_on <= date('now') AND EXISTS (SELECT 1 FROM session_players w WHERE w.session_id = sp.session_id AND w.won = 1)
 GROUP BY m.id
 ORDER BY wins DESC, CAST(SUM(sp.won) AS REAL) / COUNT(*) DESC, m.name;
 
 -- name: ScoreboardTopGames :many
--- R12: per member, the game(s) they have won most often; ties return each game.
+-- R12: per member, the game(s) they have won most often; ties return each game. Played sessions only (R13).
 WITH per_game AS (
   SELECT sp.member_id, s.game_id, COUNT(*) AS wins
   FROM session_players sp
   JOIN sessions s ON s.id = sp.session_id
-  WHERE sp.won = 1
+  WHERE sp.won = 1 AND s.played_on <= date('now')
   GROUP BY sp.member_id, s.game_id
 )
 SELECT pg.member_id, g.id AS game_id, g.name AS game_name, g.image AS game_image

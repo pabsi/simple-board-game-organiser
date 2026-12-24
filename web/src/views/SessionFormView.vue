@@ -7,12 +7,14 @@ import ColorDot from '../components/ColorDot.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import { todayISO } from '../dates'
 import { useErrorMessages } from '../errors'
+import { useSessionIcs } from '../ics'
 
 const props = defineProps<{ id?: string }>()
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { errorMessage, fieldMessage } = useErrorMessages()
+const downloadIcs = useSessionIcs()
 
 const sessionId = computed(() => (props.id ? Number(props.id) : null))
 /** Where to go after saving or deleting; only same-app paths are followed. */
@@ -33,12 +35,15 @@ const errors = ref<Record<string, string>>({})
 
 const form = reactive({
   game_id: '' as number | '',
-  played_on: todayISO(),
+  played_on: todayISO(route.query.scheduled ? 1 : 0),
   duration_minutes: '' as number | '',
   notes: '',
   member_ids: [] as number[],
   winner_ids: [] as number[],
 })
+/** A future date schedules the session (R13): it has no winners yet. */
+const scheduled = computed(() => form.played_on > todayISO())
+
 /** Whether the user typed a duration, so picking a game does not overwrite it. */
 let durationTouched = false
 
@@ -120,7 +125,7 @@ async function save() {
     duration_minutes: Number(form.duration_minutes),
     notes: form.notes.trim() || null,
     member_ids: form.member_ids,
-    winner_ids: form.winner_ids,
+    winner_ids: scheduled.value ? [] : form.winner_ids,
   }
   try {
     if (sessionId.value === null) await api.createSession(input)
@@ -149,13 +154,24 @@ async function remove() {
   }
 }
 
+function exportIcs() {
+  downloadIcs({
+    id: sessionId.value ?? undefined,
+    game_name: games.value.find((g) => g.id === form.game_id)?.name ?? '',
+    played_on: form.played_on,
+    duration_minutes: Number(form.duration_minutes),
+    notes: form.notes.trim() || null,
+    players: memberOptions.value.filter((m) => form.member_ids.includes(m.id)),
+  })
+}
+
 function invalid(field: string) {
   return errors.value[field] ? 'true' : undefined
 }
 </script>
 
 <template>
-  <h1>{{ sessionId === null ? t('sessions.newTitle') : t('sessions.editTitle') }}</h1>
+  <h1>{{ sessionId !== null ? t('sessions.editTitle') : scheduled ? t('sessions.scheduleTitle') : t('sessions.newTitle') }}</h1>
   <p v-if="loading" aria-busy="true">{{ t('common.loading') }}</p>
   <form v-else class="game-form" novalidate @submit.prevent="save">
     <p v-if="formError" role="alert" class="error">{{ formError }}</p>
@@ -175,7 +191,7 @@ function invalid(field: string) {
     <div class="grid">
       <label>
         {{ t('sessions.fields.playedOn') }} *
-        <input v-model="form.played_on" type="date" :max="todayISO()" :aria-invalid="invalid('played_on')" />
+        <input v-model="form.played_on" type="date" :aria-invalid="invalid('played_on')" />
         <small v-if="errors.played_on">{{ fieldMessage(errors.played_on) }}</small>
       </label>
       <label>
@@ -205,7 +221,7 @@ function invalid(field: string) {
         <small v-if="errors.member_ids" class="error">{{ fieldMessage(errors.member_ids) }}</small>
       </fieldset>
 
-      <fieldset :aria-invalid="invalid('winner_ids')" aria-describedby="winners-help">
+      <fieldset v-if="!scheduled" :aria-invalid="invalid('winner_ids')" aria-describedby="winners-help">
         <legend>{{ t('sessions.fields.winners') }}</legend>
         <label v-for="m in winnerOptions" :key="m.id">
           <input v-model="form.winner_ids" type="checkbox" :value="m.id" />
@@ -225,6 +241,9 @@ function invalid(field: string) {
 
     <div class="actions">
       <button type="submit" :aria-busy="saving" :disabled="saving">{{ t('common.save') }}</button>
+      <button v-if="scheduled" type="button" class="secondary outline" :disabled="form.game_id === ''" @click="exportIcs">
+        📅 {{ t('sessions.addToCalendar') }}
+      </button>
       <RouterLink :to="returnTo" role="button" class="secondary outline">{{ t('common.cancel') }}</RouterLink>
       <button v-if="sessionId !== null" type="button" class="danger push-right" @click="confirmDelete = true">
         {{ t('common.delete') }}
