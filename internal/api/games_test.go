@@ -307,6 +307,13 @@ func TestGameAverageDuration(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	addSession(t, conn, createGame(t, h, map[string]any{"name": "Hive"}).ID) // 30 minutes
+	// Unplayed games sort last in both directions.
+	for q, want := range map[string]string{"?sort=avg_duration": "[Hive Catan Azul]", "?sort=avg_duration&order=desc": "[Catan Hive Azul]"} {
+		if got := fmt.Sprint(listGames(t, h, q)); got != want {
+			t.Errorf("GET /api/games%s = %s, want %s", q, got, want)
+		}
+	}
 	// Sessions of archived games count too.
 	expect(t, do(t, h, http.MethodPatch, fmt.Sprintf("/api/games/%d", played.ID), map[string]any{"archived": true}), http.StatusOK)
 

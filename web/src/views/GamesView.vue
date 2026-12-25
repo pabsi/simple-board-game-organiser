@@ -24,7 +24,8 @@ onUnmounted(() => narrowQuery.removeEventListener('change', onNarrow))
 /** dd/mm/yyyy on phones whatever the language (en-GB's numeric order), the short localized date otherwise. */
 const date = (x: Date) => (narrow.value ? x.toLocaleDateString('en-GB') : d(x, 'short'))
 
-const games = ref<Game[]>([])
+const owned = ref<Game[]>([])
+const notOwned = ref<Game[]>([])
 const labels = ref<string[]>([])
 const loading = ref(true)
 const error = ref('')
@@ -53,7 +54,7 @@ const COLUMNS: { label: string; sort?: GameSort }[] = [
   { label: 'games.fields.name', sort: 'name' },
   { label: 'games.fields.players', sort: 'players' },
   { label: 'games.fields.estMinutes', sort: 'duration' },
-  { label: 'games.avgDuration' },
+  { label: 'games.avgDuration', sort: 'avg_duration' },
   { label: 'games.sorts.plays', sort: 'plays' },
   { label: 'games.lastPlayed', sort: 'last_played' },
   { label: 'ratings.title', sort: 'rating' },
@@ -122,8 +123,13 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const found = await api.listGames(query.value)
-    if (mine === loadSeq) games.value = found
+    // The filters narrow only your games; games you do not own always all show, in the same sort.
+    const { sort, order } = query.value
+    const [filtered, all] = await Promise.all([api.listGames(query.value), api.listGames({ sort, order })])
+    if (mine === loadSeq) {
+      owned.value = filtered.filter((g) => g.owned_by === null)
+      notOwned.value = all.filter((g) => g.owned_by !== null)
+    }
   } catch (err) {
     if (mine === loadSeq) error.value = errorMessage(err)
   } finally {
@@ -207,60 +213,66 @@ onMounted(async () => {
   </form>
   </search>
 
-  <p v-if="loading && games.length === 0" aria-busy="true">{{ t('common.loading') }}</p>
+  <p v-if="loading && owned.length + notOwned.length === 0" aria-busy="true">{{ t('common.loading') }}</p>
   <p v-else-if="error" role="alert" class="error">{{ error }}</p>
-  <template v-else-if="games.length === 0">
-    <article v-if="hasFilters">
-      <p>{{ t('games.noMatches') }}</p>
-      <button type="button" class="secondary" @click="clearFilters">{{ t('games.clearFilters') }}</button>
-    </article>
-    <article v-else>
-      <p>{{ t('games.empty') }}</p>
-      <RouterLink to="/games/new" role="button">{{ t('games.addFirst') }}</RouterLink>
-    </article>
+  <template v-else>
+    <section v-for="list in [{ title: 'games.myGames', games: owned }, { title: 'games.notOwned', games: notOwned }]" v-show="list.games.length || list.title === 'games.myGames'" :key="list.title">
+      <header class="page-header">
+        <article class="title-card"><h2>{{ t(list.title) }}</h2></article>
+      </header>
+      <template v-if="list.games.length === 0">
+        <article v-if="hasFilters">
+          <p>{{ t('games.noMatches') }}</p>
+          <button type="button" class="secondary" @click="clearFilters">{{ t('games.clearFilters') }}</button>
+        </article>
+        <article v-else>
+          <p>{{ t('games.empty') }}</p>
+          <RouterLink to="/games/new" role="button">{{ t('games.addFirst') }}</RouterLink>
+        </article>
+      </template>
+      <!-- Scrolls sideways on its own when ten columns do not fit, instead of widening the page. -->
+      <div v-else class="overflow-auto">
+        <table class="responsive striped games-table">
+          <thead>
+            <tr>
+              <th v-for="c in COLUMNS" :key="c.label" scope="col" :aria-sort="ariaSort(c.sort)">
+                <button v-if="c.sort" type="button" class="sort-header" @click="sortBy(c.sort)">
+                  {{ t(c.label) }}<span v-if="ariaSort(c.sort)" aria-hidden="true">{{ query.order === 'asc' ? '\u00a0↑' : '\u00a0↓' }}</span>
+                </button>
+                <template v-else>{{ t(c.label) }}</template>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="g in list.games" :key="g.id" :class="{ 'is-archived': g.archived_at }">
+              <td>
+                <RouterLink :to="{ path: `/games/${g.id}`, query: route.query }"><GameIcon :src="g.image" /><strong>{{ g.name }}</strong></RouterLink>
+                <span v-if="g.archived_at" class="badge muted">{{ t('games.archived') }}</span>
+              </td>
+              <td><span class="cell-label"><span aria-hidden="true">👥</span><span class="visually-hidden">{{ t('games.fields.players') }}</span></span>{{ fmt.players(g.min_players, g.max_players) }}</td>
+              <td><span class="cell-label"><span aria-hidden="true">🕒</span><span class="visually-hidden">{{ t('games.fields.estMinutes') }}</span></span>{{ fmt.duration(g.est_minutes) }}</td>
+              <td><span class="cell-label"><span aria-hidden="true">⏱️</span><span class="visually-hidden">{{ t('games.avgDuration') }}</span></span>{{ fmt.duration(g.avg_minutes) }}</td>
+              <td><span class="cell-label"><span aria-hidden="true">🎲</span><span class="visually-hidden">{{ t('games.sorts.plays') }}</span></span>{{ g.session_count }}</td>
+              <td>
+                <span class="cell-label"><span aria-hidden="true">📅</span><span class="visually-hidden">{{ t('games.lastPlayed') }}</span></span>
+                {{ g.last_played_on ? date(parseDate(g.last_played_on)) : t('games.never') }}
+              </td>
+              <td>
+                <span class="cell-label"><span aria-hidden="true">⭐</span><span class="visually-hidden">{{ t('ratings.title') }}</span></span>
+                <template v-if="g.avg_rating === null">—</template>
+                <StarDisplay v-else :avg="g.avg_rating" :count="g.rating_count" />
+              </td>
+              <td>
+                <span class="cell-label visually-hidden">{{ t('games.fields.labels') }}: </span>
+                <ul v-if="g.labels.length" class="label-chips">
+                  <li v-for="l in g.labels" :key="l"><RouterLink :to="labelLink(l)">{{ l }}</RouterLink></li>
+                </ul>
+                <template v-else>—</template>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </template>
-  <!-- Scrolls sideways on its own when ten columns do not fit, instead of widening the page. -->
-  <div v-else class="overflow-auto">
-    <table class="responsive striped games-table">
-      <thead>
-        <tr>
-          <th v-for="c in COLUMNS" :key="c.label" scope="col" :aria-sort="ariaSort(c.sort)">
-            <button v-if="c.sort" type="button" class="sort-header" @click="sortBy(c.sort)">
-              {{ t(c.label) }}<span v-if="ariaSort(c.sort)" aria-hidden="true">{{ query.order === 'asc' ? '\u00a0↑' : '\u00a0↓' }}</span>
-            </button>
-            <template v-else>{{ t(c.label) }}</template>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="g in games" :key="g.id" :class="{ 'is-archived': g.archived_at }">
-          <td>
-            <RouterLink :to="{ path: `/games/${g.id}`, query: route.query }"><GameIcon :src="g.image" /><strong>{{ g.name }}</strong></RouterLink>
-            <span v-if="g.owned_by !== null" class="badge">{{ t('games.notOwned') }}</span>
-            <span v-if="g.archived_at" class="badge muted">{{ t('games.archived') }}</span>
-          </td>
-          <td><span class="cell-label"><span aria-hidden="true">👥</span><span class="visually-hidden">{{ t('games.fields.players') }}</span></span>{{ fmt.players(g.min_players, g.max_players) }}</td>
-          <td><span class="cell-label"><span aria-hidden="true">🕒</span><span class="visually-hidden">{{ t('games.fields.estMinutes') }}</span></span>{{ fmt.duration(g.est_minutes) }}</td>
-          <td><span class="cell-label"><span aria-hidden="true">⏱️</span><span class="visually-hidden">{{ t('games.avgDuration') }}</span></span>{{ fmt.duration(g.avg_minutes) }}</td>
-          <td><span class="cell-label"><span aria-hidden="true">🎲</span><span class="visually-hidden">{{ t('games.sorts.plays') }}</span></span>{{ g.session_count }}</td>
-          <td>
-            <span class="cell-label"><span aria-hidden="true">📅</span><span class="visually-hidden">{{ t('games.lastPlayed') }}</span></span>
-            {{ g.last_played_on ? date(parseDate(g.last_played_on)) : t('games.never') }}
-          </td>
-          <td>
-            <span class="cell-label"><span aria-hidden="true">⭐</span><span class="visually-hidden">{{ t('ratings.title') }}</span></span>
-            <template v-if="g.avg_rating === null">—</template>
-            <StarDisplay v-else :avg="g.avg_rating" :count="g.rating_count" />
-          </td>
-          <td>
-            <span class="cell-label visually-hidden">{{ t('games.fields.labels') }}: </span>
-            <ul v-if="g.labels.length" class="label-chips">
-              <li v-for="l in g.labels" :key="l"><RouterLink :to="labelLink(l)">{{ l }}</RouterLink></li>
-            </ul>
-            <template v-else>—</template>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
 </template>

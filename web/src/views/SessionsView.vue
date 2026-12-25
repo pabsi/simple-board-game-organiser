@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, type Game, type Member, type Session, type SessionListQuery } from '../api'
 import PlayerList from '../components/PlayerList.vue'
 import GameIcon from '../components/GameIcon.vue'
+import ShareMenu from '../components/ShareMenu.vue'
 import { parseDate, todayISO } from '../dates'
 import { useErrorMessages } from '../errors'
 import { useGameFormat } from '../format'
@@ -21,6 +22,13 @@ const sessions = ref<Session[]>([])
 const games = ref<Game[]>([])
 const members = ref<Member[]>([])
 const loading = ref(true)
+/** The session whose notes the notes dialog shows. */
+const notesOf = ref<Session | null>(null)
+const notesDialog = ref<HTMLDialogElement>()
+function showNotes(s: Session) {
+  notesOf.value = s
+  notesDialog.value?.showModal()
+}
 const error = ref('')
 
 /** Filters live in the URL so reload and back/forward keep them. */
@@ -123,25 +131,45 @@ onMounted(async () => {
     <table class="responsive striped">
       <thead>
         <tr>
-          <th scope="col">{{ t('sessions.fields.playedOn') }}</th>
+          <th scope="col" class="date-cell">{{ t('sessions.fields.playedOn') }}</th>
           <th scope="col">{{ t('sessions.fields.game') }}</th>
           <th scope="col">{{ t('sessions.fields.players') }}</th>
           <th scope="col">{{ t('sessions.fields.duration') }}</th>
-          <th scope="col">{{ t('sessions.fields.notes') }}</th>
-          <th scope="col"><span class="visually-hidden">{{ t('common.actions') }}</span></th>
+          <th scope="col" class="notes-icon">{{ t('sessions.fields.notes') }}</th>
+          <th scope="col">{{ t('common.actions') }}</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="s in sessions" :key="s.id">
-          <td>
+          <td class="date-cell">
             {{ d(parseDate(s.played_on), 'short') }}
-            <template v-if="s.played_on > today"><br /><small class="muted">{{ t('sessions.scheduled') }}</small></template>
+            <!-- Focusable so keyboard users get the tooltip too; the hidden text is for screen readers. -->
+            <span v-if="s.played_on > today" tabindex="0" :data-tooltip="t('sessions.scheduled')" data-placement="right">
+              <span aria-hidden="true">ℹ️</span><span class="visually-hidden">{{ t('sessions.scheduled') }}</span>
+            </span>
           </td>
           <td><RouterLink :to="`/games/${s.game_id}`"><GameIcon :src="s.game_image" />{{ s.game_name }}</RouterLink></td>
           <td><PlayerList :players="s.players" /></td>
           <td><span class="cell-label">{{ t('sessions.fields.duration') }}: </span>{{ fmt.duration(s.duration_minutes) }}</td>
-          <td class="notes-cell">{{ s.notes ?? '' }}</td>
+          <td class="notes-icon">
+            <button
+              v-if="s.notes"
+              type="button"
+              class="icon-button"
+              aria-haspopup="dialog"
+              :aria-label="t('sessions.fields.notes')"
+              :data-tooltip="t('sessions.fields.notes')"
+              @click="showNotes(s)"
+            >📄</button>
+          </td>
           <td>
+            <RouterLink
+              :to="{ path: `/sessions/${s.id}/edit`, query: { return: route.fullPath } }"
+              role="button"
+              class="icon-button"
+              :aria-label="t('common.edit')"
+              :data-tooltip="t('common.edit')"
+            >✏️</RouterLink>
             <button
               v-if="s.played_on > today"
               type="button"
@@ -150,16 +178,21 @@ onMounted(async () => {
               :data-tooltip="t('sessions.addToCalendar')"
               @click="downloadIcs(s)"
             >📅</button>
-            <RouterLink
-              :to="{ path: `/sessions/${s.id}/edit`, query: { return: route.fullPath } }"
-              role="button"
-              class="icon-button"
-              :aria-label="t('common.edit')"
-              :data-tooltip="t('common.edit')"
-            >✏️</RouterLink>
+            <ShareMenu v-if="s.played_on > today" :session="s" :game-link="games.find((g) => g.id === s.game_id)?.link" icon-only />
           </td>
         </tr>
       </tbody>
     </table>
   </template>
+
+  <!-- Native <dialog>: focus trap and Escape for free; a click on the backdrop closes it. -->
+  <dialog ref="notesDialog" class="notes-dialog" aria-labelledby="notes-dialog-title" @click.self="notesDialog?.close()">
+    <article v-if="notesOf">
+      <header>
+        <button type="button" rel="prev" :aria-label="t('common.close')" @click="notesDialog?.close()"></button>
+        <strong id="notes-dialog-title">{{ notesOf.game_name }}, {{ d(parseDate(notesOf.played_on), 'short') }}</strong>
+      </header>
+      <p>{{ notesOf.notes }}</p>
+    </article>
+  </dialog>
 </template>

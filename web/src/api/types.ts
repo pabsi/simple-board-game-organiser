@@ -59,7 +59,7 @@ export interface GameInput {
   archived?: boolean
 }
 
-export const GAME_SORTS = ['name', 'duration', 'players', 'plays', 'last_played', 'rating'] as const
+export const GAME_SORTS = ['name', 'duration', 'avg_duration', 'players', 'plays', 'last_played', 'rating'] as const
 export type GameSort = (typeof GAME_SORTS)[number]
 export type SortOrder = 'asc' | 'desc'
 

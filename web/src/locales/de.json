@@ -167,6 +167,7 @@
     "sorts": {
       "name": "Name",
       "duration": "Spieldauer",
+      "avg_duration": "Durchschn. Dauer",
       "players": "Max. Spieler",
       "plays": "Anzahl Partien",
       "last_played": "Zuletzt gespielt",
@@ -204,6 +205,7 @@
     "noSessions": "Noch nicht gespielt.",
     "coverOf": "Cover von {name}",
     "ownedByMe": "Ich",
+    "myGames": "Meine Spiele",
     "notOwned": "Nicht meins"
   },
   "format": {
@@ -233,10 +235,12 @@
     "deleteTitle": "Partie löschen?",
     "deleteMessage": "Diese Partie wird endgültig gelöscht. Die Bewertungen bleiben erhalten.",
     "winner": "Gewinner",
+    "durationLocked": "Diese Partie liegt in der Zukunft, daher gilt die Standarddauer des Spiels und sie kann nicht bearbeitet werden.",
     "winnersHelp": "Optional. Markiere mehrere für einen geteilten Sieg oder keinen bei kooperativen Spielen und Unentschieden.",
     "winnersPickPlayers": "Wähle zuerst die Spieler aus.",
     "scheduled": "Die Partie ist geplant und wurde noch nicht gespielt",
     "addToCalendar": "Zum Kalender hinzufügen (.ics)",
+    "share": "Teilen",
     "fields": {
       "game": "Spiel",
       "player": "Spieler",
