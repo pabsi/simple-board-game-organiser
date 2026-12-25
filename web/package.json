@@ -10,13 +10,13 @@
   },
   "dependencies": {
     "@picocss/pico": "^2.1.1",
-    "vue": "^3.5.47",
+    "vue": "^3.5.48",
     "vue-i18n": "^11.5.2",
-    "vue-router": "^5.7.2"
+    "vue-router": "^5.7.5"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "@vitejs/plugin-vue": "^6.1.1",
+    "@vitejs/plugin-vue": "^6.1.2",
     "@vue/tsconfig": "^0.9.1",
     "typescript": "^6.0.3",
     "vite": "^8.4.4",
