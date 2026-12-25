@@ -167,6 +167,7 @@
     "sorts": {
       "name": "Nom",
       "duration": "Durée",
+      "avg_duration": "Durée moyenne",
       "players": "Joueurs max",
       "plays": "Nombre de parties",
       "last_played": "Dernière partie",
@@ -204,6 +205,7 @@
     "noSessions": "Pas encore joué.",
     "coverOf": "Couverture de {name}",
     "ownedByMe": "Moi",
+    "myGames": "Mes jeux",
     "notOwned": "Pas à moi"
   },
   "format": {
@@ -233,10 +235,12 @@
     "deleteTitle": "Supprimer la partie ?",
     "deleteMessage": "Cette partie sera supprimée définitivement. Les notes sont conservées.",
     "winner": "Gagnant",
+    "durationLocked": "Cette partie est dans le futur : sa durée est celle du jeu par défaut et ne peut pas être modifiée.",
     "winnersHelp": "Facultatif. Coche-en plusieurs pour une victoire partagée, ou aucun pour les jeux coopératifs et les égalités.",
     "winnersPickPlayers": "Choisis d'abord les joueurs.",
     "scheduled": "La partie est planifiée et n'a pas encore été jouée",
     "addToCalendar": "Ajouter au calendrier (.ics)",
+    "share": "Partager",
     "fields": {
       "game": "Jeu",
       "player": "Joueur",

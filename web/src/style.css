@@ -373,15 +373,9 @@ tr.is-archived td:not(:last-child) {
   color: var(--pico-muted-color);
 }
 
-/* Badges after a game's name in the games list. Not owned is sand (Archived is .muted):
-   sand is light, so dark text, as on the Clean the dust! button. */
+/* The Archived badge after a game's name in the games list. */
 .games-table td:first-child .badge {
   margin-left: 0.5em;
-}
-
-.games-table td:first-child .badge:not(.muted) {
-  background: var(--pico-color-sand-100);
-  color: #373c44;
 }
 
 /* Field names shown inside table cells only in the phone card layout. */
@@ -654,6 +648,22 @@ dl.details dd {
 
 .notes-cell {
   max-width: 24rem;
+  white-space: pre-wrap;
+}
+
+/* The sessions list's date column is as narrow as its dates. */
+.date-cell {
+  width: 1%;
+  white-space: nowrap;
+}
+
+/* The sessions list shows notes as an icon that opens them in a dialog: a narrow column. */
+.notes-icon {
+  width: 1%;
+  text-align: center;
+}
+
+.notes-dialog p {
   white-space: pre-wrap;
 }
 
@@ -1141,4 +1151,26 @@ button.small {
 
 .accordion > summary {
   padding: 0.875rem 0;
+}
+
+/* A dropdown at the bottom of a form opens upwards, so its options show without scrolling. */
+details.dropdown.drop-up > summary + ul {
+  bottom: 100%;
+  margin-top: 0;
+  margin-bottom: var(--pico-outline-width);
+}
+
+/* The share menu in a table row: an icon beside the others, no chevron, options kept inside the page's right edge. */
+details.dropdown.icon-menu {
+  display: inline-block;
+  margin: 0;
+}
+
+details.dropdown.icon-menu > summary::after {
+  display: none;
+}
+
+details.dropdown.icon-menu > summary + ul {
+  left: auto;
+  right: 0;
 }

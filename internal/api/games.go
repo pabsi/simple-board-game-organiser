@@ -287,20 +287,22 @@ type gameRow struct {
 
 // Sort keys for GET /api/games. Values that are not set always sort last.
 var gameSorts = map[string]func(a, b gameRow) int{
-	"name":        func(a, b gameRow) int { return 0 }, // name is the tie-breaker for every sort
-	"duration":    func(a, b gameRow) int { return cmp.Compare(a.EstMinutes.Int64, b.EstMinutes.Int64) },
-	"players":     func(a, b gameRow) int { return cmp.Compare(a.MaxPlayers.Int64, b.MaxPlayers.Int64) },
-	"plays":       func(a, b gameRow) int { return cmp.Compare(a.sessions, b.sessions) },
-	"last_played": func(a, b gameRow) int { return cmp.Compare(a.lastPlayed, b.lastPlayed) },
-	"rating":      func(a, b gameRow) int { return cmp.Compare(a.ratings.avg, b.ratings.avg) },
+	"name":         func(a, b gameRow) int { return 0 }, // name is the tie-breaker for every sort
+	"duration":     func(a, b gameRow) int { return cmp.Compare(a.EstMinutes.Int64, b.EstMinutes.Int64) },
+	"avg_duration": func(a, b gameRow) int { return cmp.Compare(a.avgMinutes, b.avgMinutes) },
+	"players":      func(a, b gameRow) int { return cmp.Compare(a.MaxPlayers.Int64, b.MaxPlayers.Int64) },
+	"plays":        func(a, b gameRow) int { return cmp.Compare(a.sessions, b.sessions) },
+	"last_played":  func(a, b gameRow) int { return cmp.Compare(a.lastPlayed, b.lastPlayed) },
+	"rating":       func(a, b gameRow) int { return cmp.Compare(a.ratings.avg, b.ratings.avg) },
 }
 
 // gameSortIsNull reports, per sort key, whether a game has no value to sort by.
 var gameSortIsNull = map[string]func(g gameRow) bool{
-	"duration":    func(g gameRow) bool { return !g.EstMinutes.Valid },
-	"players":     func(g gameRow) bool { return !g.MaxPlayers.Valid },
-	"last_played": func(g gameRow) bool { return g.lastPlayed == "" },
-	"rating":      func(g gameRow) bool { return g.ratings.count == 0 },
+	"duration":     func(g gameRow) bool { return !g.EstMinutes.Valid },
+	"avg_duration": func(g gameRow) bool { return g.avgMinutes == 0 },
+	"players":      func(g gameRow) bool { return !g.MaxPlayers.Valid },
+	"last_played":  func(g gameRow) bool { return g.lastPlayed == "" },
+	"rating":       func(g gameRow) bool { return g.ratings.count == 0 },
 }
 
 type gameListParams struct {
@@ -366,7 +368,7 @@ func (p gameListParams) match(g sqlc.Game) bool {
 
 // listGames returns games filtered by q (name contains), label (repeatable; all must match)
 // and archived (default: active only; true: archived only; all), sorted
-// by sort (name, duration, players, plays, last_played, rating) and
+// by sort (name, duration, avg_duration, players, plays, last_played, rating) and
 // order (asc, desc).
 // Names compare with Unicode collation, so accents sort next to their base letter.
 func (s *server) listGames(w http.ResponseWriter, r *http.Request) {

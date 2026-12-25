@@ -167,6 +167,7 @@
     "sorts": {
       "name": "Name",
       "duration": "Play time",
+      "avg_duration": "Avg. duration",
       "players": "Max players",
       "plays": "Times played",
       "last_played": "Last played",
@@ -204,6 +205,7 @@
     "noSessions": "Not played yet.",
     "coverOf": "Cover of {name}",
     "ownedByMe": "Me",
+    "myGames": "My games",
     "notOwned": "Not owned"
   },
   "format": {
@@ -233,10 +235,12 @@
     "deleteTitle": "Delete session?",
     "deleteMessage": "This session will be permanently deleted. Ratings are kept.",
     "winner": "Winner",
+    "durationLocked": "This session is in the future, so its duration is the game's default play time and cannot be edited.",
     "winnersHelp": "Optional. Tick several for a shared win, or none for co-op games and ties.",
     "winnersPickPlayers": "Pick the players first.",
     "scheduled": "The session is scheduled and yet to be played",
     "addToCalendar": "Add to calendar (.ics)",
+    "share": "Share",
     "fields": {
       "game": "Game",
       "player": "Player",

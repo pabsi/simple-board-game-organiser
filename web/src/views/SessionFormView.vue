@@ -7,7 +7,8 @@ import ColorDot from '../components/ColorDot.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import { todayISO } from '../dates'
 import { useErrorMessages } from '../errors'
-import { useSessionIcs } from '../ics'
+import { type IcsSession, useSessionIcs } from '../ics'
+import ShareMenu from '../components/ShareMenu.vue'
 
 const props = defineProps<{ id?: string }>()
 const { t } = useI18n()
@@ -68,6 +69,16 @@ watch(
   (id) => {
     const g = games.value.find((g) => g.id === id)
     if (g?.est_minutes && !durationTouched) form.duration_minutes = g.est_minutes
+  },
+)
+
+/** A scheduled session lasts the game's default duration; editable only when the game has none. */
+const gameMinutes = computed(() => games.value.find((g) => g.id === form.game_id)?.est_minutes ?? null)
+const durationLocked = computed(() => scheduled.value && gameMinutes.value !== null)
+watch(
+  () => durationLocked.value && gameMinutes.value,
+  (m) => {
+    if (m) form.duration_minutes = m
   },
 )
 
@@ -154,15 +165,18 @@ async function remove() {
   }
 }
 
+/** The session as the form has it now, for the calendar export and the share links. */
+const current = computed<IcsSession>(() => ({
+  id: sessionId.value ?? undefined,
+  game_name: games.value.find((g) => g.id === form.game_id)?.name ?? '',
+  played_on: form.played_on,
+  duration_minutes: Number(form.duration_minutes),
+  notes: form.notes.trim() || null,
+  players: memberOptions.value.filter((m) => form.member_ids.includes(m.id)),
+}))
+
 function exportIcs() {
-  downloadIcs({
-    id: sessionId.value ?? undefined,
-    game_name: games.value.find((g) => g.id === form.game_id)?.name ?? '',
-    played_on: form.played_on,
-    duration_minutes: Number(form.duration_minutes),
-    notes: form.notes.trim() || null,
-    players: memberOptions.value.filter((m) => form.member_ids.includes(m.id)),
-  })
+  downloadIcs(current.value)
 }
 
 function invalid(field: string) {
@@ -203,6 +217,8 @@ function invalid(field: string) {
           max="1440"
           step="1"
           :aria-invalid="invalid('duration_minutes')"
+          :disabled="durationLocked"
+          :aria-describedby="durationLocked ? 'duration-locked' : undefined"
           @input="durationTouched = true"
         />
         <small v-if="errors.duration_minutes">{{ fieldMessage(errors.duration_minutes) }}</small>
@@ -231,6 +247,8 @@ function invalid(field: string) {
           {{ errors.winner_ids ? fieldMessage(errors.winner_ids) : winnerOptions.length ? t('sessions.winnersHelp') : t('sessions.winnersPickPlayers') }}
         </small>
       </fieldset>
+      <!-- A scheduled session has no winners yet: their place explains the locked duration. -->
+      <p v-else-if="durationLocked" id="duration-locked" class="muted"><small>{{ t('sessions.durationLocked') }}</small></p>
     </div>
 
     <label>
@@ -244,6 +262,12 @@ function invalid(field: string) {
       <button v-if="scheduled" type="button" class="secondary outline" :disabled="form.game_id === ''" @click="exportIcs">
         📅 {{ t('sessions.addToCalendar') }}
       </button>
+      <ShareMenu
+        v-if="scheduled && form.game_id !== ''"
+        :session="current"
+        :game-link="games.find((g) => g.id === form.game_id)?.link"
+        class="drop-up"
+      />
       <RouterLink :to="returnTo" role="button" class="secondary outline">{{ t('common.cancel') }}</RouterLink>
       <button v-if="sessionId !== null" type="button" class="danger push-right" @click="confirmDelete = true">
         {{ t('common.delete') }}

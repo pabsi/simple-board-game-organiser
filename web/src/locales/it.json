@@ -167,6 +167,7 @@
     "sorts": {
       "name": "Nome",
       "duration": "Durata",
+      "avg_duration": "Durata media",
       "players": "Giocatori max",
       "plays": "Volte giocato",
       "last_played": "Ultima partita",
@@ -204,6 +205,7 @@
     "noSessions": "Non ancora giocato.",
     "coverOf": "Copertina di {name}",
     "ownedByMe": "Io",
+    "myGames": "I miei giochi",
     "notOwned": "Non mio"
   },
   "format": {
@@ -233,10 +235,12 @@
     "deleteTitle": "Eliminare la partita?",
     "deleteMessage": "Questa partita verrà eliminata definitivamente. Le valutazioni vengono conservate.",
     "winner": "Vincitore",
+    "durationLocked": "Questa partita è nel futuro, quindi la durata è quella predefinita del gioco e non si può modificare.",
     "winnersHelp": "Facoltativo. Selezionane più di uno per una vittoria condivisa, o nessuno per giochi cooperativi e pareggi.",
     "winnersPickPlayers": "Scegli prima i giocatori.",
     "scheduled": "La partita è pianificata e non è ancora stata giocata",
     "addToCalendar": "Aggiungi al calendario (.ics)",
+    "share": "Condividi",
     "fields": {
       "game": "Gioco",
       "player": "Giocatore",
