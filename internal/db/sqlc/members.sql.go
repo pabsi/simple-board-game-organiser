@@ -46,6 +46,15 @@ func (q *Queries) CreateMember(ctx context.Context, arg CreateMemberParams) (Mem
 	return i, err
 }
 
+const deleteMember = `-- name: DeleteMember :exec
+DELETE FROM members WHERE id = ?
+`
+
+func (q *Queries) DeleteMember(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, deleteMember, id)
+	return err
+}
+
 const getMember = `-- name: GetMember :one
 SELECT id, name, color, created_at, archived_at, family_member FROM members WHERE id = ?
 `

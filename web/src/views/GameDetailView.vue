@@ -44,6 +44,13 @@ const logSession = computed(() => ({ path: '/sessions/new', query: { game_id: pr
 const loading = ref(true)
 const error = ref('')
 const actionError = ref('')
+/** The session whose notes the notes dialog shows. */
+const notesOf = ref<Session | null>(null)
+const notesDialog = ref<HTMLDialogElement>()
+function showNotes(s: Session) {
+  notesOf.value = s
+  notesDialog.value?.showModal()
+}
 const confirmDelete = ref(false)
 const deleting = ref(false)
 /** Set by the game form after creating this game; cleared so reload or Back don't show it again. */
@@ -168,7 +175,7 @@ async function remove() {
             :data-tooltip="game.archived_at ? t('games.restore') : t('games.archive')"
             data-placement="bottom"
             @click="setArchived(!game.archived_at)"
-          >📦</button>
+          >{{ game.archived_at ? '📤' : '📥' }}</button>
           <button
             v-if="game.session_count === 0"
             type="button"
@@ -232,7 +239,10 @@ async function remove() {
     <section>
       <header class="page-header">
         <article class="title-card">
-          <h3>{{ t('sessions.title') }}</h3>
+          <hgroup>
+            <h3>{{ t('sessions.title') }}</h3>
+            <p v-if="sessions.length > 0">{{ t('sessions.summary', { n: sessions.length, time: fmt.duration(totalMinutes) }, sessions.length) }}</p>
+          </hgroup>
           <div v-if="!game.archived_at && sessions.length > 0" class="actions">
             <RouterLink
             :to="logSession"
@@ -250,25 +260,42 @@ async function remove() {
         <RouterLink v-if="!game.archived_at" :to="logSession">{{ t('games.logFirstSession') }}</RouterLink>
       </p>
       <template v-else>
-        <p class="muted">{{ t('sessions.summary', { n: sessions.length, time: fmt.duration(totalMinutes) }, sessions.length) }}</p>
-        <table class="responsive striped">
+        <table class="responsive striped game-sessions">
           <thead>
             <tr>
               <th scope="col">{{ t('sessions.fields.playedOn') }}</th>
               <th scope="col">{{ t('sessions.fields.players') }}</th>
               <th scope="col">{{ t('sessions.fields.duration') }}</th>
-              <th scope="col">{{ t('sessions.fields.notes') }}</th>
-              <th scope="col"><span class="visually-hidden">{{ t('common.actions') }}</span></th>
+              <th scope="col" class="notes-icon">{{ t('sessions.fields.notes') }}</th>
+              <th scope="col">{{ t('common.actions') }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="s in sessions" :key="s.id">
-              <td>{{ d(parseDate(s.played_on), 'short') }}</td>
-              <td><PlayerList :players="s.players" /></td>
-              <td><span class="cell-label">{{ t('sessions.fields.duration') }}: </span>{{ fmt.duration(s.duration_minutes) }}</td>
-              <td class="notes-cell">{{ s.notes ?? '' }}</td>
               <td>
-                <RouterLink :to="{ path: `/sessions/${s.id}/edit`, query: { return: here } }">{{ t('common.edit') }}</RouterLink>
+                {{ d(parseDate(s.played_on), 'short') }}<span class="narrow-only"> ({{ fmt.duration(s.duration_minutes) }})</span>
+              </td>
+              <td><PlayerList :players="s.players" /></td>
+              <td>{{ fmt.duration(s.duration_minutes) }}</td>
+              <td class="notes-icon">
+                <button
+                  v-if="s.notes"
+                  type="button"
+                  class="icon-button"
+                  aria-haspopup="dialog"
+                  :aria-label="t('sessions.fields.notes')"
+                  :data-tooltip="t('sessions.fields.notes')"
+                  @click="showNotes(s)"
+                >📄</button>
+              </td>
+              <td>
+                <RouterLink
+                  :to="{ path: `/sessions/${s.id}/edit`, query: { return: here } }"
+                  role="button"
+                  class="icon-button"
+                  :aria-label="t('common.edit')"
+                  :data-tooltip="t('common.edit')"
+                >✏️</RouterLink>
               </td>
             </tr>
           </tbody>
@@ -279,15 +306,17 @@ async function remove() {
     <section v-if="ratings">
       <header class="page-header">
         <article class="title-card">
-          <h3>{{ t('ratings.title') }}</h3>
+          <hgroup>
+            <h3>{{ t('ratings.title') }}</h3>
+            <p>
+              <StarDisplay :avg="ratings.avg_rating" :count="ratings.rating_count" />
+              <span v-if="ratings.rating_count" class="muted">
+                · {{ t('ratings.count', { n: ratings.rating_count }, ratings.rating_count) }}
+              </span>
+            </p>
+          </hgroup>
         </article>
       </header>
-      <p>
-        <StarDisplay :avg="ratings.avg_rating" :count="ratings.rating_count" />
-        <span v-if="ratings.rating_count" class="muted">
-          · {{ t('ratings.count', { n: ratings.rating_count }, ratings.rating_count) }}
-        </span>
-      </p>
       <p v-if="ratingError" role="alert" class="error">{{ ratingError }}</p>
       <p v-if="ratings.members.length === 0" class="muted">{{ t('ratings.playFirst') }}</p>
       <table v-else class="responsive ratings-table">
@@ -302,7 +331,10 @@ async function remove() {
         <tbody>
           <tr v-for="r in ratings.members" :key="r.member_id" :class="{ 'is-archived': r.archived }">
             <td><ColorDot :color="r.color" />{{ r.name }}</td>
-            <td><span class="cell-label">{{ t('ratings.plays') }}: </span>{{ r.plays }}</td>
+            <td>
+              <span class="wide-only">{{ r.plays }}</span>
+              <span class="narrow-only muted">({{ t('ratings.playedTimes', { n: r.plays }, r.plays) }})</span>
+            </td>
             <td>
               <StarRating
                 :id="`rating-${r.member_id}`"
@@ -314,14 +346,30 @@ async function remove() {
               <small v-if="!r.can_rate" class="muted">{{ t('ratings.keptHint') }}</small>
             </td>
             <td>
-              <button v-if="r.stars !== null" type="button" class="secondary outline small" @click="clearStars(r)">
-                {{ t('ratings.clear') }}
-              </button>
+              <button
+                v-if="r.stars !== null"
+                type="button"
+                class="icon-button"
+                :aria-label="t('ratings.clear')"
+                :data-tooltip="t('ratings.clear')"
+                @click="clearStars(r)"
+              >🗑️</button>
             </td>
           </tr>
         </tbody>
       </table>
     </section>
+
+    <!-- Native <dialog>: focus trap and Escape for free; a click on the backdrop closes it. -->
+    <dialog ref="notesDialog" class="notes-dialog" aria-labelledby="notes-dialog-title" @click.self="notesDialog?.close()">
+      <article v-if="notesOf">
+        <header>
+          <button type="button" rel="prev" :aria-label="t('common.close')" @click="notesDialog?.close()"></button>
+          <strong id="notes-dialog-title">{{ notesOf.game_name }}, {{ d(parseDate(notesOf.played_on), 'short') }}</strong>
+        </header>
+        <p>{{ notesOf.notes }}</p>
+      </article>
+    </dialog>
 
     <ConfirmDialog
       :open="confirmDelete"

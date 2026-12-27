@@ -47,6 +47,7 @@ export const api = {
   listMembers: (archived?: boolean) => request<Member[]>('GET', `/api/members${queryString({ archived })}`),
   createMember: (input: MemberInput) => request<Member>('POST', '/api/members', input),
   updateMember: (id: number, patch: MemberPatch) => request<Member>('PATCH', `/api/members/${id}`, patch),
+  deleteMember: (id: number) => request<void>('DELETE', `/api/members/${id}`),
 
   listGames: (query: GameListQuery = {}) => request<Game[]>('GET', `/api/games${queryString({ ...query })}`),
   getGame: (id: number) => request<Game>('GET', `/api/games/${id}`),

@@ -52,6 +52,7 @@ func TestAdminPasswordFromSetup(t *testing.T) {
 	expectError(t, do(t, h, http.MethodGet, "/api/admin/settings", nil), http.StatusUnauthorized, "admin_login_required")
 	expectError(t, do(t, h, http.MethodPost, "/api/members", map[string]any{"name": "Eva"}), http.StatusUnauthorized, "admin_login_required")
 	expectError(t, do(t, h, http.MethodPatch, "/api/members/1", map[string]any{"name": "Eva"}), http.StatusUnauthorized, "admin_login_required")
+	expectError(t, do(t, h, http.MethodDelete, "/api/members/1", nil), http.StatusUnauthorized, "admin_login_required")
 	expectError(t, do(t, h, http.MethodPost, "/api/games/1/fetch-image", nil), http.StatusUnauthorized, "admin_login_required")
 	expectError(t, do(t, h, http.MethodPost, "/api/admin/login", map[string]any{"password": "nope"}), http.StatusUnauthorized, "wrong_password")
 	// Reading players stays open: the session form needs them.

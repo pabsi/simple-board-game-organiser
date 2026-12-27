@@ -97,7 +97,9 @@
     "archived": "Archived",
     "familyMember": "Family member",
     "addToFamily": "Add to family",
-    "removeFromFamily": "Remove from family"
+    "removeFromFamily": "Remove from family",
+    "deleteTitle": "Delete player?",
+    "deleteMessage": "“{name}” will be permanently deleted. This cannot be undone."
   },
   "errors": {
     "unknown": "Something went wrong. Please try again.",
@@ -111,6 +113,8 @@
     "member_not_found": "That player no longer exists.",
     "member_name_taken": "There is already a player with that name (it may be archived).",
     "last_active_member": "At least one player must stay active.",
+    "member_not_archived": "Only archived players can be deleted.",
+    "member_has_history": "Players who have played, rated or own a game cannot be deleted; they can stay archived.",
     "game_not_found": "That game no longer exists.",
     "game_name_taken": "There is already a game with that name (it may be archived).",
     "game_has_sessions": "This game has been played, so it can be archived but not deleted.",
@@ -268,6 +272,7 @@
     "member": "Player",
     "plays": "Times played",
     "stars": "Stars",
+    "playedTimes": "Played once | Played {n} times",
     "clear": "Remove",
     "none": "Not rated",
     "nStars": "1 star | {n} stars",

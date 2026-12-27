@@ -158,6 +158,13 @@ table.compact .form-row > .grow {
   min-width: 0;
 }
 
+/* Row actions at the text's size; the admin players table (compact) keeps them a bit bigger.
+   No Pico button margin-bottom: it lifts the icons above the row's centre. */
+table .icon-button {
+  font-size: 1rem;
+  margin-bottom: 0;
+}
+
 table.compact .icon-button {
   font-size: 1.25rem;
 }
@@ -383,6 +390,11 @@ tr.is-archived td:not(:last-child) {
   display: none;
 }
 
+/* Shown only in the phone card layout, or only outside it. */
+.narrow-only {
+  display: none;
+}
+
 @media (max-width: 900px) {
   .filters .sort,
   .labels-filter,
@@ -400,6 +412,40 @@ tr.is-archived td:not(:last-child) {
     display: inline;
     color: var(--pico-muted-color);
   }
+
+  .narrow-only {
+    display: inline;
+  }
+
+  .wide-only {
+    display: none;
+  }
+
+  /* Game page sessions card: "date (duration)", then notes and edit on the right; players below. */
+  table.game-sessions tr {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+  }
+
+  .game-sessions td:nth-child(2) {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+
+  .game-sessions td:nth-child(3) {
+    display: none;
+  }
+
+  /* Game page ratings: "• name (played n times)", then the stars and 🗑️ on the right, one line. */
+  table.ratings-table tr {
+    display: grid;
+    /* The 🗑️ column has a fixed width, so the stars line up whether or not a row has one. */
+    grid-template-columns: auto minmax(0, 1fr) auto 2rem;
+    align-items: center;
+    column-gap: 0.35rem;
+  }
+
 
   /* Games list card: name on top, then a one-row table of emoji-headed cells, then the labels line. */
   table.games-table tr {
@@ -644,11 +690,6 @@ dl.details dd {
 .player-list mark {
   padding: 0.1em 0.45em;
   border-radius: 0.4em;
-}
-
-.notes-cell {
-  max-width: 24rem;
-  white-space: pre-wrap;
 }
 
 /* The sessions list's date column is as narrow as its dates. */

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
@@ -81,6 +82,17 @@ func pathID(r *http.Request) (id int64, ok bool) {
 func isUniqueViolation(err error) bool {
 	var se *sqlite.Error
 	return errors.As(err, &se) && se.Code() == sqlite3.SQLITE_CONSTRAINT_UNIQUE
+}
+
+// isForeignKeyViolation: SQLite reports ON DELETE RESTRICT as SQLITE_CONSTRAINT_TRIGGER, which
+// RAISE() in our own triggers also uses, so the message tells them apart.
+func isForeignKeyViolation(err error) bool {
+	var se *sqlite.Error
+	if !errors.As(err, &se) {
+		return false
+	}
+	return se.Code() == sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY ||
+		se.Code() == sqlite3.SQLITE_CONSTRAINT_TRIGGER && strings.Contains(se.Error(), "FOREIGN KEY constraint failed")
 }
 
 // optional distinguishes an absent JSON field (Set == false) from an explicit

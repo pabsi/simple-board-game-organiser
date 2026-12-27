@@ -147,3 +147,52 @@ func TestListMembersInvalidFilter(t *testing.T) {
 	rec := do(t, newTestHandler(t), http.MethodGet, "/api/members?archived=maybe", nil)
 	expectError(t, rec, http.StatusBadRequest, "validation_failed")
 }
+
+func TestDeleteMember(t *testing.T) {
+	f := newSessionFixture(t)
+	path := func(id int64) string { return fmt.Sprintf("/api/members/%d", id) }
+	// newArchived adds a member, lets setup give it history, then archives it.
+	newArchived := func(name string, setup func(m memberJSON)) memberJSON {
+		rec := do(t, f.h, http.MethodPost, "/api/members", map[string]any{"name": name})
+		expect(t, rec, http.StatusCreated)
+		m := decode[memberJSON](t, rec)
+		setup(m)
+		expect(t, do(t, f.h, http.MethodPatch, path(m.ID), map[string]any{"archived": true}), http.StatusOK)
+		return m
+	}
+
+	t.Run("active members cannot be deleted", func(t *testing.T) {
+		expectError(t, do(t, f.h, http.MethodDelete, path(f.ana.ID), nil), http.StatusConflict, "member_not_archived")
+	})
+
+	t.Run("archived member without history", func(t *testing.T) {
+		m := newArchived("Pepe", func(memberJSON) {})
+		expect(t, do(t, f.h, http.MethodDelete, path(m.ID), nil), http.StatusNoContent)
+		if got := fmt.Sprint(names(listMembers(t, f.h, ""))); got != "[Ana Luis]" {
+			t.Errorf("members = %s, want [Ana Luis]", got)
+		}
+		expectError(t, do(t, f.h, http.MethodDelete, path(m.ID), nil), http.StatusNotFound, "member_not_found")
+	})
+
+	for name, setup := range map[string]func(m memberJSON){
+		"played a session": func(m memberJSON) { f.mustCreate(t, f.catan.ID, "2026-12-01", m.ID) },
+		// R7: the rating outlives the session it came from.
+		"rated a game": func(m memberJSON) {
+			s := f.mustCreate(t, f.azul.ID, "2026-12-01", m.ID)
+			rate(t, f.h, f.azul.ID, m.ID, 4)
+			expect(t, do(t, f.h, http.MethodDelete, fmt.Sprintf("/api/sessions/%d", s.ID), nil), http.StatusNoContent)
+		},
+		"owns a game": func(m memberJSON) { createGame(t, f.h, map[string]any{"name": "Owned by " + m.Name, "owned_by": m.ID}) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := newArchived(name, setup)
+			expectError(t, do(t, f.h, http.MethodDelete, path(m.ID), nil), http.StatusConflict, "member_has_history")
+		})
+	}
+
+	t.Run("unknown member", func(t *testing.T) {
+		for _, p := range []string{"/api/members/999", "/api/members/abc"} {
+			expectError(t, do(t, f.h, http.MethodDelete, p, nil), http.StatusNotFound, "member_not_found")
+		}
+	})
+}

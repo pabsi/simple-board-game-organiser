@@ -84,7 +84,10 @@ onMounted(async () => {
 <template>
   <header class="page-header">
     <article class="title-card">
-      <h1>{{ t('sessions.title') }}</h1>
+      <hgroup>
+        <h1>{{ t('sessions.title') }}</h1>
+        <p v-if="sessions.length > 0 && !error">{{ t('sessions.summary', { n: played.length, time: fmt.duration(totalMinutes) }, played.length) }}</p>
+      </hgroup>
       <div class="actions">
         <RouterLink
           to="/sessions/new"
@@ -127,7 +130,6 @@ onMounted(async () => {
     <RouterLink v-if="!hasFilters" to="/sessions/new" role="button">{{ t('sessions.addFirst') }}</RouterLink>
   </article>
   <template v-else>
-    <p class="muted">{{ t('sessions.summary', { n: played.length, time: fmt.duration(totalMinutes) }, played.length) }}</p>
     <table class="responsive striped">
       <thead>
         <tr>
