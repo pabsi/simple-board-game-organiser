@@ -14,5 +14,8 @@ SET name = ?, color = ?, archived_at = ?, family_member = ?
 WHERE id = ?
 RETURNING *;
 
+-- name: DeleteMember :exec
+DELETE FROM members WHERE id = ?;
+
 -- name: CountActiveMembers :one
 SELECT COUNT(*) FROM members WHERE archived_at IS NULL;

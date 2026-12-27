@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, ApiError, type Member, type MemberPatch } from '../api'
 import ColorDot from './ColorDot.vue'
+import ConfirmDialog from './ConfirmDialog.vue'
 import { nextColor } from '../colors'
 import { useErrorMessages } from '../errors'
 
@@ -24,6 +25,10 @@ const newFamily = ref(false)
 const newError = ref('')
 const adding = ref(false)
 const addDialog = ref<HTMLDialogElement>()
+
+/** The archived player the delete dialog asks about. */
+const toDelete = ref<Member | null>(null)
+const deleting = ref(false)
 
 const activeCount = computed(() => members.value.filter((m) => !m.archived_at).length)
 /** Active family first, then active others, then everyone archived; each table only when it has players. */
@@ -113,6 +118,21 @@ async function addMember() {
       err instanceof ApiError && err.code === 'validation_failed' ? fieldMessage(err.fields.name) : errorMessage(err)
   } finally {
     adding.value = false
+  }
+}
+
+/** Only archived players with no sessions, ratings or owned games; the API says which (409 member_has_history). */
+async function remove(member: Member) {
+  actionError.value = ''
+  deleting.value = true
+  try {
+    await api.deleteMember(member.id)
+    members.value = members.value.filter((m) => m.id !== member.id)
+  } catch (err) {
+    actionError.value = errorMessage(err)
+  } finally {
+    deleting.value = false
+    toDelete.value = null
   }
 }
 
@@ -209,7 +229,7 @@ onMounted(load)
                     :data-tooltip="activeCount <= 1 ? t('errors.last_active_member') : t('members.archive')"
                     :aria-disabled="activeCount <= 1 ? 'true' : undefined"
                     @click="activeCount <= 1 || patch(m, { archived: true })"
-                  >📦</button>
+                  >📥</button>
                   <button
                     v-else
                     type="button"
@@ -217,7 +237,15 @@ onMounted(load)
                     :aria-label="t('members.unarchive')"
                     :data-tooltip="t('members.unarchive')"
                     @click="patch(m, { archived: false })"
-                  >↩️</button>
+                  >📤</button>
+                  <button
+                    v-if="m.archived_at"
+                    type="button"
+                    class="icon-button"
+                    :aria-label="t('common.delete')"
+                    :data-tooltip="t('common.delete')"
+                    @click="toDelete = m"
+                  >🗑️</button>
                   <button
                     type="button"
                     class="icon-button"
@@ -232,6 +260,15 @@ onMounted(load)
         </table>
       </component>
       <p class="muted"><small>{{ t('members.archiveHint') }}</small></p>
+      <ConfirmDialog
+        :open="toDelete !== null"
+        :title="t('members.deleteTitle')"
+        :message="t('members.deleteMessage', { name: toDelete?.name ?? '' })"
+        :confirm-label="t('common.delete')"
+        :busy="deleting"
+        @cancel="toDelete = null"
+        @confirm="toDelete && remove(toDelete)"
+      />
 
     </template>
 

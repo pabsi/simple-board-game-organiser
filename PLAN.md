@@ -7,7 +7,7 @@ A self-hosted web app for a group of players to keep a catalogue of board games,
 ### In scope (v1)
 
 - One-time **setup wizard** to add the first players. The UI calls members "players"; the code and API keep the name `members`.
-- **Members**: add, rename, archive (no deletion, history is preserved).
+- **Members**: add, rename, archive; delete only if archived and with no history (sessions, ratings or owned games), so history is preserved.
 - **Games catalogue**: create, edit, archive; delete only if the game has no sessions.
 - **Play sessions**: date, duration, participating members, notes.
 - **Ratings**: 1–5 stars, one per member per game, updatable, allowed only after that member has played that game.
@@ -124,7 +124,7 @@ Indexes: `sessions(game_id, played_on)`, `session_players(member_id)`.
 | ID | Rule | Enforced in |
 |---|---|---|
 | R1 | Setup is complete when `settings.setup_completed = 'true'`. It requires ≥ 1 member. Until then every UI route redirects to `/setup` and non-setup API writes return `409 setup_required`. | API + router guard |
-| R2 | Members are never deleted, only archived. Archived members cannot be added to new sessions. Their existing sessions and ratings stay and count in stats. The last active member cannot be archived (`409 last_active_member`). | API |
+| R2 | Members are archived, not deleted. Only an archived member with no sessions, ratings or owned games can be deleted (`409 member_not_archived` / `409 member_has_history`; the `ON DELETE RESTRICT` foreign keys are the check). Archived members cannot be added to new sessions. Their existing sessions and ratings stay and count in stats. The last active member cannot be archived (`409 last_active_member`). | API |
 | R3 | A game with sessions cannot be deleted (`409 game_has_sessions`); it can be archived. Archived games are hidden from "new session" pickers. | FK `RESTRICT` + API |
 | R4 | A session has ≥ 1 player, all active members, and an active game. When an existing session is edited, archived members already in it and its game (even if since archived) may stay. `played_on` is a valid date; a future one schedules the session (R13). Duration is 1–1440 minutes. | API |
 | R5 | A member may rate a game only if they appear in ≥ 1 session of that game (`409 rating_requires_play`). A SQLite `CHECK` cannot contain a subquery (https://www.sqlite.org/lang_createtable.html), so this rule is checked in the API, with a `BEFORE INSERT`/`BEFORE UPDATE` trigger on `ratings` as backstop. | API + trigger |
@@ -155,6 +155,7 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 | GET | `/api/members?archived=` | List members by name: all by default, `true` for archived only, `false` for active only |
 | POST | `/api/members` (admin) | Add member (`name`, `color`, `family_member`) |
 | PATCH | `/api/members/{id}` (admin) | `name`, `color` (`null` clears it), `archived` and `family_member` (true/false); fields left out are unchanged |
+| DELETE | `/api/members/{id}` (admin) | Delete an archived member with no history (R2) |
 | GET | `/api/games?archived=&label=&q=&sort=&order=` | List/filter games. `label` can be repeated; games must have all the given labels. `archived`: active only by default, `true` for archived only, `all` for both. `sort`: `name` (default, Unicode collation), `duration`, `avg_duration` (`avg_minutes`), `players` (max), `plays`, `last_played` or `rating` (average). `order`: `asc` (default) or `desc`. Unset values sort last; ties are broken by name. Each game includes `session_count`, `last_played_on`, `avg_minutes` (average session duration, rounded; null if never played, archived games included), `avg_rating` and `rating_count`. |
 | POST | `/api/games` | Create game. With the BGG API enabled and a key set, a new game with a BGG game, expansion or accessory link and no `image` gets its picture from the API, as `fetch-image` does; if that fails (10 s limit) the game is still created, without a picture. |
 | GET | `/api/games/{id}` | Game detail (+ ratings, session summary) |
@@ -180,7 +181,7 @@ All JSON, with snake_case field names. Errors: `{"error": {"code": "rating_requi
 - `/games`, `/games/new`, `/games/:id`, `/games/:id/edit`: catalogue with filters (labels as a checkbox dropdown, archived). The detail page shows ratings and a star widget per member, enabled only for members who have played (R5).
 - `/sessions`, `/sessions/new`, `/sessions/:id/edit`. The session form ticks winners from the session's players.
 - `/scoreboards`: all-time winners (R12).
-- `/admin`: administration (cog icon in the toolbar; `/settings` redirects there). Locked until an admin password is set (red banner with "Change now") and then behind a login. 🔑 changes the password (disabled when `ADMIN_PASSWORD` sets it), 💾 saves. "Players" (👤➕ adds one): active family members shown; "Other players" and "Archived players" in accordions. Row actions are icons: ✏️ rename, 📦 archive, ↩️ restore, 👪➕/👪➖ in or out of the family. "Scrapers": accordions per website: "BoardGameGeek Settings" (a switch to use the BGG API and its API key, editable only while the switch is on; with both set, BGG pictures come from the API) and "Zacatrus Settings" (nothing to set). Outside them: the FlareSolverr URL and "Fetch games pictures", which fetches, one at a time, the picture of every active game with a link and no picture, with a progress bar pinned to the bottom of the page.
+- `/admin`: administration (cog icon in the toolbar; `/settings` redirects there). Locked until an admin password is set (red banner with "Change now") and then behind a login. 🔑 changes the password (disabled when `ADMIN_PASSWORD` sets it), 💾 saves. "Players" (👤➕ adds one): active family members shown; "Other players" and "Archived players" in accordions. Row actions are icons: ✏️ rename, 📥 archive, 📤 restore, 🗑️ delete (archived players with no history), 👪➕/👪➖ in or out of the family. "Scrapers": accordions per website: "BoardGameGeek Settings" (a switch to use the BGG API and its API key, editable only while the switch is on; with both set, BGG pictures come from the API) and "Zacatrus Settings" (nothing to set). Outside them: the FlareSolverr URL and "Fetch games pictures", which fetches, one at a time, the picture of every active game with a link and no picture, with a progress bar pinned to the bottom of the page.
 
 ### Labels autocomplete
 

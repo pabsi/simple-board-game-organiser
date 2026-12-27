@@ -55,6 +55,7 @@ func NewHandler(db *sql.DB, spa http.Handler, flareSolverrURL, adminPassword str
 	mux.HandleFunc("GET /api/members", s.listMembers)
 	mux.Handle("POST /api/members", s.requireSetup(s.requireAdmin(s.createMember)))
 	mux.Handle("PATCH /api/members/{id}", s.requireSetup(s.requireAdmin(s.updateMember)))
+	mux.Handle("DELETE /api/members/{id}", s.requireSetup(s.requireAdmin(s.deleteMember)))
 
 	mux.HandleFunc("GET /api/games", s.listGames)
 	mux.Handle("POST /api/games", s.requireSetup(s.createGame))

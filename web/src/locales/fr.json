@@ -97,7 +97,9 @@
     "archived": "Archivé",
     "familyMember": "Membre de la famille",
     "addToFamily": "Ajouter à la famille",
-    "removeFromFamily": "Retirer de la famille"
+    "removeFromFamily": "Retirer de la famille",
+    "deleteTitle": "Supprimer le joueur ?",
+    "deleteMessage": "« {name} » sera supprimé définitivement. Cette action est irréversible."
   },
   "errors": {
     "unknown": "Un problème est survenu. Réessaie.",
@@ -111,6 +113,8 @@
     "member_not_found": "Ce joueur n'existe plus.",
     "member_name_taken": "Il existe déjà un joueur avec ce nom (il est peut-être archivé).",
     "last_active_member": "Au moins un joueur doit rester actif.",
+    "member_not_archived": "Seuls les joueurs archivés peuvent être supprimés.",
+    "member_has_history": "Les joueurs qui ont joué, noté ou possèdent un jeu ne peuvent pas être supprimés ; ils peuvent rester archivés.",
     "game_not_found": "Ce jeu n'existe plus.",
     "game_name_taken": "Il existe déjà un jeu avec ce nom (il est peut-être archivé).",
     "game_has_sessions": "Ce jeu a déjà été joué : il peut être archivé, mais pas supprimé.",
@@ -268,6 +272,7 @@
     "member": "Joueur",
     "plays": "Nombre de parties",
     "stars": "Étoiles",
+    "playedTimes": "Joué une fois | Joué {n} fois",
     "clear": "Retirer",
     "none": "Pas noté",
     "nStars": "1 étoile | {n} étoiles",

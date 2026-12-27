@@ -220,3 +220,41 @@ func (s *server) updateMember(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, toMemberJSON(updated))
 	}
 }
+
+var errMemberNotArchived = errors.New("member is not archived")
+
+// deleteMember deletes an archived member with no history (R2). The foreign keys
+// (ON DELETE RESTRICT) do the history check: SQLite refuses the delete while the
+// member is in a session, has a rating or owns a game.
+func (s *server) deleteMember(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		writeError(w, http.StatusNotFound, "member_not_found", "member not found")
+		return
+	}
+	err := s.inTx(r.Context(), func(q *sqlc.Queries) error {
+		m, err := q.GetMember(r.Context(), id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return errNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if !m.ArchivedAt.Valid {
+			return errMemberNotArchived
+		}
+		return q.DeleteMember(r.Context(), id)
+	})
+	switch {
+	case errors.Is(err, errNotFound):
+		writeError(w, http.StatusNotFound, "member_not_found", "member not found")
+	case errors.Is(err, errMemberNotArchived):
+		writeError(w, http.StatusConflict, "member_not_archived", "only archived members can be deleted")
+	case isForeignKeyViolation(err):
+		writeError(w, http.StatusConflict, "member_has_history", "members with sessions, ratings or owned games cannot be deleted")
+	case err != nil:
+		writeInternal(w, r, err)
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
