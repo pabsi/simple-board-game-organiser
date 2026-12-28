@@ -1,5 +1,5 @@
 // Package scrape finds a game's picture by reading its page on a supported
-// website: BoardGameGeek or Zacatrus, or BoardGameGeek's XML API2 when given
+// website: BoardGameGeek, Zacatrus or Board Game Arena, or BoardGameGeek's XML API2 when given
 // an API key. Pages behind a Cloudflare challenge are
 // read through FlareSolverr (https://github.com/FlareSolverr/FlareSolverr).
 package scrape
@@ -17,35 +17,46 @@ var ErrUnsupportedSite = errors.New("unsupported website")
 
 const bggHost = "boardgamegeek.com"
 
-// sites maps each supported host to the function that finds the picture in its pages.
-var sites = map[string]func(page string) (string, error){
-	bggHost:           bggImage,
-	"www." + bggHost:  bggImage,
-	"zacatrus.es":     zacatrusImage,
-	"www.zacatrus.es": zacatrusImage,
+// The websites pictures can be fetched from, as Source names them.
+const (
+	SourceBGG      = "bgg"
+	SourceZacatrus = "zacatrus"
+	SourceBGA      = "bga"
+)
+
+// finders maps each source to the function that finds the picture in its pages.
+var finders = map[string]func(page string) (string, error){
+	SourceBGG:      bggImage,
+	SourceZacatrus: zacatrusImage,
+	SourceBGA:      bgaImage,
+}
+
+// Source returns which supported website link is on, or "" if none.
+func Source(link string) string {
+	u, err := url.Parse(link)
+	if err != nil {
+		return ""
+	}
+	switch host := strings.ToLower(u.Hostname()); {
+	case host == bggHost || host == "www."+bggHost:
+		return SourceBGG
+	case host == "zacatrus.es" || host == "www.zacatrus.es":
+		return SourceZacatrus
+	case isBGAHost(host):
+		return SourceBGA
+	}
+	return ""
 }
 
 // Supported reports whether ImageURL knows the website of link.
-func Supported(link string) bool {
-	_, ok := siteOf(link)
-	return ok
-}
-
-func siteOf(link string) (func(string) (string, error), bool) {
-	u, err := url.Parse(link)
-	if err != nil {
-		return nil, false
-	}
-	find, ok := sites[strings.ToLower(u.Hostname())]
-	return find, ok
-}
+func Supported(link string) bool { return Source(link) != "" }
 
 // ImageURL returns the picture of the game whose page is link. flareSolverrURL
 // may be empty: pages behind a Cloudflare challenge then fail with ErrChallenge.
 // With a bggAPIKey, BGG game pictures come from the XML API2 instead of the page.
 func ImageURL(ctx context.Context, link, flareSolverrURL, bggAPIKey string) (string, error) {
-	find, ok := siteOf(link)
-	if !ok {
+	find := finders[Source(link)]
+	if find == nil {
 		return "", ErrUnsupportedSite
 	}
 	var image string

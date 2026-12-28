@@ -5,11 +5,18 @@ import { api, ApiError, type AdminSettings, type AdminStatus } from '../api'
 import AdminPasswordDialog from '../components/AdminPasswordDialog.vue'
 import AdminPlayers from '../components/AdminPlayers.vue'
 import { useErrorMessages } from '../errors'
+import { isAdmin } from '../setup'
 
 const { t } = useI18n()
 const { errorMessage, fieldMessage } = useErrorMessages()
 
-const form = ref<AdminSettings>({ bgg_enabled: false, bgg_api_key: '', flaresolverr_url: '' })
+const form = ref<AdminSettings>({
+  bgg_enabled: false,
+  bgg_api_key: '',
+  flaresolverr_url: '',
+  zacatrus_fetch_metadata: true,
+  bga_fetch_metadata: true,
+})
 const status = ref<AdminStatus | null>(null)
 const loginPassword = ref('')
 const loginError = ref('')
@@ -45,6 +52,7 @@ async function load() {
   loadError.value = ''
   try {
     status.value = await api.adminStatus()
+    isAdmin.value = status.value.logged_in
     if (status.value.logged_in) form.value = await api.getAdminSettings()
   } catch (err) {
     loadError.value = errorMessage(err)
@@ -53,6 +61,16 @@ async function load() {
   }
 }
 onMounted(load)
+
+async function logout() {
+  loadError.value = ''
+  try {
+    await api.adminLogout()
+    await load()
+  } catch (err) {
+    loadError.value = errorMessage(err)
+  }
+}
 
 async function login() {
   loggingIn.value = true
@@ -91,30 +109,34 @@ async function save(quiet = false): Promise<boolean> {
   }
 }
 
-/** Fetches the picture of every active game that has a link and no picture, one at a time. */
+/** Fetches the picture of every active game that has a link or online game link and no picture, one at a time. */
 async function fetchPictures() {
   // The server reads the saved FlareSolverr URL, so save what is on screen first.
   if (!(await save(true))) return
   fetchError.value = ''
   let failed = 0
+  let skipped = 0
   let needsFlareSolverr = false
   try {
-    const games = (await api.listGames()).filter((g) => g.link && !g.image)
+    const games = (await api.listGames()).filter((g) => (g.link || g.online_game_url) && !g.image)
     progress.value = { done: 0, total: games.length }
     for (const g of games) {
       if (!alive) return
       try {
         await api.fetchGameImage(g.id)
       } catch (err) {
-        // Keep going: other websites may not need FlareSolverr.
-        if (err instanceof ApiError && err.code === 'image_fetch_unavailable') needsFlareSolverr = true
-        failed++
+        // Keep going: other websites may not need FlareSolverr. Websites turned off are not failures.
+        if (err instanceof ApiError && err.code === 'fetch_disabled') skipped++
+        else {
+          if (err instanceof ApiError && err.code === 'image_fetch_unavailable') needsFlareSolverr = true
+          failed++
+        }
       }
       progress.value.done++
     }
     if (needsFlareSolverr) fetchError.value = t('errors.image_fetch_unavailable')
     notify(games.length
-      ? t('admin.fetchDone', { ok: games.length - failed, failed })
+      ? t('admin.fetchDone', { ok: games.length - failed - skipped, failed })
       : t('admin.fetchNothing'))
   } catch (err) {
     fetchError.value = errorMessage(err)
@@ -130,6 +152,14 @@ async function fetchPictures() {
       <h1>{{ t('admin.title') }}</h1>
       <!-- Shown once logged in. Save is outside the form, so form= ties it to it. -->
       <div v-if="status?.logged_in" class="actions">
+        <button
+          type="button"
+          class="icon-button"
+          :aria-label="t('admin.logout')"
+          :data-tooltip="t('admin.logout')"
+          data-placement="bottom"
+          @click="logout"
+        >👋</button>
         <!-- aria-disabled, not disabled: Pico turns off hover on disabled buttons, which hides the tooltip. -->
         <button
           type="button"
@@ -183,7 +213,7 @@ async function fetchPictures() {
     <form id="admin-form" novalidate @submit.prevent="save()">
       <header class="page-header">
         <article class="title-card">
-          <h2>{{ t('admin.scrapers') }}</h2>
+          <h2>{{ t('admin.sources') }}</h2>
         </article>
       </header>
       <!-- Pico accordions: one per website pictures can be fetched from. -->
@@ -211,7 +241,23 @@ async function fetchPictures() {
       </details>
       <details class="accordion">
         <summary>{{ t('admin.zacatrusSection') }}</summary>
+        <fieldset>
+          <label>
+            <input v-model="form.zacatrus_fetch_metadata" type="checkbox" role="switch" />
+            {{ t('admin.fetchMetadata') }}
+          </label>
+        </fieldset>
         <p class="muted">{{ t('admin.zacatrusNote') }}</p>
+      </details>
+      <details class="accordion">
+        <summary>{{ t('admin.bgaSection') }}</summary>
+        <fieldset>
+          <label>
+            <input v-model="form.bga_fetch_metadata" type="checkbox" role="switch" />
+            {{ t('admin.fetchMetadata') }}
+          </label>
+        </fieldset>
+        <p class="muted">{{ t('admin.bgaNote') }}</p>
       </details>
       <hr />
       <label class="half-width">

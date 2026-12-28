@@ -7,6 +7,9 @@ WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
+# Shown in the sidebar: "X.Y.Z+<commit>" for releases (publish.yml), "dev" otherwise.
+ARG VERSION=dev
+ENV VITE_APP_VERSION=$VERSION
 # vite.config.ts writes to ../internal/web/dist
 RUN npm run build
 

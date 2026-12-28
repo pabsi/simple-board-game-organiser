@@ -87,6 +87,8 @@ jobs:
           )
           if [[ -n $VERSION ]]; then
             args+=(--label "org.opencontainers.image.version=$VERSION" -t "$image:$VERSION" -t "$image:stable")
+            # Shown under the sidebar icons: the release and its commit. Other builds show the Dockerfile's "dev".
+            args+=(--build-arg "VERSION=$VERSION+${GITHUB_SHA::7}")
           fi
           docker build "${args[@]}" .
           docker push --all-tags "$image"

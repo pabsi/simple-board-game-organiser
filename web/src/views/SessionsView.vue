@@ -10,6 +10,7 @@ import { parseDate, todayISO } from '../dates'
 import { useErrorMessages } from '../errors'
 import { useGameFormat } from '../format'
 import { useSessionIcs } from '../ics'
+import { isAdmin } from '../setup'
 
 const { t, d } = useI18n()
 const route = useRoute()
@@ -88,7 +89,7 @@ onMounted(async () => {
         <h1>{{ t('sessions.title') }}</h1>
         <p v-if="sessions.length > 0 && !error">{{ t('sessions.summary', { n: played.length, time: fmt.duration(totalMinutes) }, played.length) }}</p>
       </hgroup>
-      <div class="actions">
+      <div v-if="isAdmin" class="actions">
         <RouterLink
           to="/sessions/new"
           role="button"
@@ -127,7 +128,7 @@ onMounted(async () => {
   <p v-else-if="error" role="alert" class="error">{{ error }}</p>
   <article v-else-if="sessions.length === 0">
     <p>{{ hasFilters ? t('sessions.noMatches') : t('sessions.empty') }}</p>
-    <RouterLink v-if="!hasFilters" to="/sessions/new" role="button">{{ t('sessions.addFirst') }}</RouterLink>
+    <RouterLink v-if="isAdmin && !hasFilters" to="/sessions/new" role="button">{{ t('sessions.addFirst') }}</RouterLink>
   </article>
   <template v-else>
     <table class="responsive striped">
@@ -166,6 +167,7 @@ onMounted(async () => {
           </td>
           <td>
             <RouterLink
+              v-if="isAdmin"
               :to="{ path: `/sessions/${s.id}/edit`, query: { return: route.fullPath } }"
               role="button"
               class="icon-button"

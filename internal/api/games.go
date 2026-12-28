@@ -39,6 +39,7 @@ type gameJSON struct {
 	MaxPlayers   *int64   `json:"max_players"`
 	EstMinutes   *int64   `json:"est_minutes"`
 	Link         *string  `json:"link"`
+	OnlineURL    *string  `json:"online_game_url"` // where the game is played online, e.g. Board Game Arena
 	Image        *string  `json:"image"`
 	Notes        *string  `json:"notes"`
 	OwnedBy      *int64   `json:"owned_by"` // a member's id; null when the game is yours
@@ -74,6 +75,7 @@ func toGameJSON(g sqlc.Game, st gameStats, rs ratingStats) gameJSON {
 		MaxPlayers:   int64Ptr(g.MaxPlayers),
 		EstMinutes:   int64Ptr(g.EstMinutes),
 		Link:         stringPtr(g.Link),
+		OnlineURL:    stringPtr(g.OnlineGameUrl),
 		Image:        stringPtr(g.Image),
 		Notes:        stringPtr(g.Notes),
 		OwnedBy:      int64Ptr(g.OwnedBy),
@@ -96,6 +98,7 @@ type gameInput struct {
 	MaxPlayers optional[int64]    `json:"max_players"`
 	EstMinutes optional[int64]    `json:"est_minutes"`
 	Link       optional[string]   `json:"link"`
+	OnlineURL  optional[string]   `json:"online_game_url"`
 	Image      optional[string]   `json:"image"`
 	Notes      optional[string]   `json:"notes"`
 	OwnedBy    optional[int64]    `json:"owned_by"`
@@ -114,6 +117,7 @@ func (in gameInput) apply(v *sqlc.UpdateGameParams) {
 	applyInt(&v.MaxPlayers, in.MaxPlayers)
 	applyInt(&v.EstMinutes, in.EstMinutes)
 	applyString(&v.Link, in.Link)
+	applyString(&v.OnlineGameUrl, in.OnlineURL)
 	applyString(&v.Image, in.Image)
 	applyString(&v.Notes, in.Notes)
 	applyInt(&v.OwnedBy, in.OwnedBy)
@@ -214,6 +218,7 @@ func validateGame(v sqlc.UpdateGameParams) map[string]string {
 		}
 	}
 	httpsURL("link", v.Link)
+	httpsURL("online_game_url", v.OnlineGameUrl)
 	httpsURL("image", v.Image)
 	return fields
 }
@@ -503,7 +508,7 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 		var err error
 		created, err = q.CreateGame(r.Context(), sqlc.CreateGameParams{
 			Name: v.Name, Labels: v.Labels, MinPlayers: v.MinPlayers, MaxPlayers: v.MaxPlayers,
-			EstMinutes: v.EstMinutes, Link: v.Link, Image: v.Image, Notes: v.Notes, OwnedBy: v.OwnedBy,
+			EstMinutes: v.EstMinutes, Link: v.Link, OnlineGameUrl: v.OnlineGameUrl, Image: v.Image, Notes: v.Notes, OwnedBy: v.OwnedBy,
 		})
 		if err != nil || !v.ArchivedAt.Valid {
 			return err
@@ -552,7 +557,7 @@ func (s *server) updateGame(w http.ResponseWriter, r *http.Request) {
 		}
 		v := sqlc.UpdateGameParams{
 			ID: g.ID, Name: g.Name, Labels: g.Labels, MinPlayers: g.MinPlayers, MaxPlayers: g.MaxPlayers,
-			EstMinutes: g.EstMinutes, Link: g.Link, Image: g.Image, Notes: g.Notes, OwnedBy: g.OwnedBy, ArchivedAt: g.ArchivedAt,
+			EstMinutes: g.EstMinutes, Link: g.Link, OnlineGameUrl: g.OnlineGameUrl, Image: g.Image, Notes: g.Notes, OwnedBy: g.OwnedBy, ArchivedAt: g.ArchivedAt,
 		}
 		in.apply(&v)
 		fields = validateGame(v)
@@ -654,9 +659,11 @@ const fetchImageTimeout = 90 * time.Second
 var findImage = scrape.ImageURL
 
 // fetchGameImage sets a game's picture from its page on a supported website
-// (BoardGameGeek, Zacatrus). Pages behind a Cloudflare challenge are read through
-// FlareSolverr: the admin setting, else FLARESOLVERR_URL. With the BGG API
-// enabled and a key set in the admin settings, BGG pictures come from its API.
+// (BoardGameGeek, Zacatrus, Board Game Arena), found in its link or online game URL.
+// A BGG page wins; otherwise the other sites are tried in that order, each only
+// while its "Fetch metadata if possible" setting is on. Pages behind a Cloudflare
+// challenge are read through FlareSolverr: the admin setting, else FLARESOLVERR_URL.
+// With the BGG API enabled and a key set in the admin settings, BGG pictures come from its API.
 func (s *server) fetchGameImage(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(r)
 	if !ok {
@@ -672,13 +679,19 @@ func (s *server) fetchGameImage(w http.ResponseWriter, r *http.Request) {
 		writeInternal(w, r, err)
 		return
 	}
-	if !g.Link.Valid {
-		writeError(w, http.StatusConflict, "game_has_no_link", "the game has no link")
+	links, code, err := s.fetchLinks(r.Context(), g)
+	switch {
+	case err != nil:
+		writeInternal(w, r, err)
 		return
-	}
-	// Checked before anything is fetched: only known sites are ever requested.
-	if !scrape.Supported(g.Link.String) {
-		writeError(w, http.StatusUnprocessableEntity, "unsupported_site", "pictures cannot be fetched from this website")
+	case code == "game_has_no_link":
+		writeError(w, http.StatusConflict, code, "the game has no link")
+		return
+	case code == "unsupported_site":
+		writeError(w, http.StatusUnprocessableEntity, code, "pictures cannot be fetched from this website")
+		return
+	case code == "fetch_disabled":
+		writeError(w, http.StatusUnprocessableEntity, code, "fetching from this website is turned off in the admin settings")
 		return
 	}
 	fsURL, err := getSetting(r.Context(), s.q, settingFlareSolverrURL)
@@ -696,22 +709,29 @@ func (s *server) fetchGameImage(w http.ResponseWriter, r *http.Request) {
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(fetchImageTimeout + 5*time.Second))
 	ctx, cancel := context.WithTimeout(r.Context(), fetchImageTimeout)
 	defer cancel()
-	image, err := findImage(ctx, g.Link.String, cmp.Or(fsURL, s.flareSolverrURL), bggKey)
+	var image string
+	challenged := false
+	for _, link := range links {
+		img, err := findImage(ctx, link, cmp.Or(fsURL, s.flareSolverrURL), bggKey)
+		if err == nil && !validFetchedImage(img) {
+			err = errors.New("invalid picture URL " + img)
+		}
+		if err == nil {
+			image = img
+			break
+		}
+		challenged = challenged || errors.Is(err, scrape.ErrChallenge)
+		slog.Warn("fetch game image", "game_id", id, "link", link, "err", err)
+	}
 	switch {
-	case errors.Is(err, scrape.ErrChallenge):
+	case image == "" && challenged:
 		writeError(w, http.StatusServiceUnavailable, "image_fetch_unavailable", "the website needs FlareSolverr: set its URL in the admin settings or FLARESOLVERR_URL")
 		return
-	case err != nil:
-		slog.Warn("fetch game image", "game_id", id, "link", g.Link.String, "err", err)
+	case image == "":
 		writeError(w, http.StatusBadGateway, "image_fetch_failed", "could not get the picture from the website")
 		return
 	}
-	if !validFetchedImage(image) {
-		slog.Warn("fetch game image: invalid picture URL", "game_id", id, "link", g.Link.String, "image", image)
-		writeError(w, http.StatusBadGateway, "image_fetch_failed", "could not get the picture from the website")
-		return
-	}
-	n, err := s.q.SetGameImage(r.Context(), sqlc.SetGameImageParams{Image: sql.NullString{String: image, Valid: true}, ID: id, Link: g.Link})
+	n, err := s.q.SetGameImage(r.Context(), sqlc.SetGameImageParams{Image: sql.NullString{String: image, Valid: true}, ID: id, Link: g.Link, OnlineGameUrl: g.OnlineGameUrl})
 	if err != nil {
 		writeInternal(w, r, err)
 		return
@@ -721,6 +741,61 @@ func (s *server) fetchGameImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"image": image})
+}
+
+// fetchLinks returns the game's links to fetch its picture from, in order, or the
+// error code saying why there are none. Only known sites are ever requested.
+func (s *server) fetchLinks(ctx context.Context, g sqlc.Game) (links []string, code string, err error) {
+	var all []string
+	for _, l := range []sql.NullString{g.Link, g.OnlineGameUrl} {
+		if l.Valid {
+			all = append(all, l.String)
+		}
+	}
+	if len(all) == 0 {
+		return nil, "game_has_no_link", nil
+	}
+	if bgg := bggLink(g); bgg != "" {
+		return []string{bgg}, "", nil
+	}
+	supported := false
+	for _, l := range all {
+		src := scrape.Source(l)
+		if src == "" {
+			continue
+		}
+		supported = true
+		on, err := s.fetchMetadataOn(ctx, src)
+		if err != nil {
+			return nil, "", err
+		}
+		if on {
+			links = append(links, l)
+		}
+	}
+	switch {
+	case !supported:
+		return nil, "unsupported_site", nil
+	case len(links) == 0:
+		return nil, "fetch_disabled", nil
+	}
+	return links, "", nil
+}
+
+// bggLink returns the game's first link to BoardGameGeek, or "".
+func bggLink(g sqlc.Game) string {
+	for _, l := range []sql.NullString{g.Link, g.OnlineGameUrl} {
+		if l.Valid && scrape.Source(l.String) == scrape.SourceBGG {
+			return l.String
+		}
+	}
+	return ""
+}
+
+// fetchMetadataOn reports whether pictures may be fetched from source: on unless turned off.
+func (s *server) fetchMetadataOn(ctx context.Context, source string) (bool, error) {
+	v, err := getSetting(ctx, s.q, fetchMetadataSetting(source))
+	return v != "false", err
 }
 
 // bggAPIKey returns the BGG API key, or "" when the API is disabled: the key is kept while disabled.
@@ -741,10 +816,11 @@ func validFetchedImage(image string) bool {
 const autoFetchImageTimeout = 10 * time.Second
 
 // autoFetchImage sets a new game's picture from the BGG API when the API is enabled
-// with a key, the link is a BGG game page and no picture was given. Failures only
+// with a key, a link is a BGG game page and no picture was given. Failures only
 // log: the game is already created, and its picture can still be fetched by hand.
 func (s *server) autoFetchImage(r *http.Request, g sqlc.Game) sqlc.Game {
-	if g.Image.Valid || !g.Link.Valid || !scrape.IsBGGThing(g.Link.String) {
+	link := bggLink(g)
+	if g.Image.Valid || !scrape.IsBGGThing(link) {
 		return g
 	}
 	key, err := s.bggAPIKey(r.Context())
@@ -756,16 +832,16 @@ func (s *server) autoFetchImage(r *http.Request, g sqlc.Game) sqlc.Game {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), autoFetchImageTimeout)
 	defer cancel()
-	image, err := findImage(ctx, g.Link.String, "", key) // with a key, BGG game pages go through the API: no FlareSolverr
+	image, err := findImage(ctx, link, "", key) // with a key, BGG game pages go through the API: no FlareSolverr
 	if err == nil && !validFetchedImage(image) {
 		err = errors.New("invalid picture URL " + image)
 	}
 	if err != nil {
-		slog.Warn("auto fetch game image", "game_id", g.ID, "link", g.Link.String, "err", err)
+		slog.Warn("auto fetch game image", "game_id", g.ID, "link", link, "err", err)
 		return g
 	}
 	img := sql.NullString{String: image, Valid: true}
-	if n, err := s.q.SetGameImage(r.Context(), sqlc.SetGameImageParams{Image: img, ID: g.ID, Link: g.Link}); err != nil || n == 0 {
+	if n, err := s.q.SetGameImage(r.Context(), sqlc.SetGameImageParams{Image: img, ID: g.ID, Link: g.Link, OnlineGameUrl: g.OnlineGameUrl}); err != nil || n == 0 {
 		slog.Warn("auto fetch game image: save", "game_id", g.ID, "err", err)
 		return g
 	}

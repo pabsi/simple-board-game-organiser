@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
@@ -70,6 +71,51 @@ func TestFetchGameImage(t *testing.T) {
 	expectError(t, do(t, h, http.MethodPost, "/api/games/3/fetch-image", nil), http.StatusConflict, "game_has_no_link")
 	expectError(t, do(t, h, http.MethodPost, "/api/games/4/fetch-image", nil), http.StatusUnprocessableEntity, "unsupported_site")
 	expectError(t, do(t, h, http.MethodPost, "/api/games/99/fetch-image", nil), http.StatusNotFound, "game_not_found")
+}
+
+// BGG wins over the other sites; the others are tried link first, each only while its switch is on.
+func TestFetchGameImageSources(t *testing.T) {
+	var tried []string
+	orig := findImage
+	findImage = func(_ context.Context, link, _, _ string) (string, error) {
+		tried = append(tried, link)
+		if strings.Contains(link, "fail") {
+			return "", errors.New("page not found")
+		}
+		return testImage, nil
+	}
+	t.Cleanup(func() { findImage = orig })
+	h := newTestHandler(t)
+	completeSetup(t, h, "Ana")
+	const (
+		bgg      = "https://boardgamegeek.com/boardgame/1"
+		zacatrus = "https://zacatrus.es/fail.html"
+		bga      = "https://en.boardgamearena.com/gamepanel?game=catan"
+	)
+	createGame(t, h, map[string]any{"name": "A", "link": zacatrus, "online_game_url": bgg})
+	createGame(t, h, map[string]any{"name": "B", "link": zacatrus, "online_game_url": bga})
+	createGame(t, h, map[string]any{"name": "C", "online_game_url": bga})
+	createGame(t, h, map[string]any{"name": "D", "link": "https://example.com/d", "online_game_url": "https://example.com/play"})
+
+	fetch := func(id int) *httptest.ResponseRecorder {
+		tried = nil
+		return do(t, h, http.MethodPost, "/api/games/"+strconv.Itoa(id)+"/fetch-image", nil)
+	}
+	expect(t, fetch(1), http.StatusOK)
+	if len(tried) != 1 || tried[0] != bgg {
+		t.Errorf("BGG online URL: tried %v, want only %s", tried, bgg)
+	}
+	expect(t, fetch(2), http.StatusOK)
+	if len(tried) != 2 || tried[0] != zacatrus || tried[1] != bga {
+		t.Errorf("failing link: tried %v, want %s then %s", tried, zacatrus, bga)
+	}
+	expectError(t, fetch(4), http.StatusUnprocessableEntity, "unsupported_site")
+
+	expect(t, do(t, h, http.MethodPut, "/api/admin/settings", adminSettings{ZacatrusFetchMetadata: true}), http.StatusOK)
+	expectError(t, fetch(3), http.StatusUnprocessableEntity, "fetch_disabled")
+	if len(tried) != 0 {
+		t.Errorf("BGA off: tried %v, want nothing", tried)
+	}
 }
 
 func TestFetchGameImageChallengeWithoutFlareSolverr(t *testing.T) {

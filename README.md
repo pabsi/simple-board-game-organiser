@@ -6,8 +6,8 @@ A small self-hosted web app for a group of players (family, friends, a club) to 
 
 ## What it does (v1)
 
-- **Setup wizard** on first run to add the first players. More players can be added later in Administration, which is the only password-protected part (the password is chosen in the wizard, or set with `ADMIN_PASSWORD`).
-- **Games catalogue** with player count, estimated duration, labels (for example deck building and roleplay; several per game, with autocomplete and filtering), co-op and travel-friendly flags, a link to the game's page on any website (BoardGameGeek, a shop, …) and a picture, which can be fetched from BoardGameGeek and Zacatrus links.
+- **Setup wizard** on first run to add the first players. More players can be added later in Administration. Everyone can browse; adding, editing, deleting and rating games and sessions needs an admin login on the Administration page (the password is chosen in the wizard, or set with `ADMIN_PASSWORD`).
+- **Games catalogue** with player count, estimated duration, labels (for example deck building and roleplay; several per game, with autocomplete and filtering), co-op and travel-friendly flags, a link to the game's page on any website (BoardGameGeek, a shop, …), a link to play it online (for example Board Game Arena) and a picture, which can be fetched from BoardGameGeek, Zacatrus and Board Game Arena links.
 - **Play sessions**: date, duration, who played, who won (optional, several for a shared win), and notes.
 - **Scoreboards**: all-time winners, with wins, plays and win rate.
 - **Ratings** of 1–5 stars, one per member per game. A member can only rate a game after playing it, and can change their rating later.
@@ -22,7 +22,7 @@ A small self-hosted web app for a group of players (family, friends, a club) to 
 
 ## Intended use
 
-The app runs on a home network. **Only Administration is password-protected: do not expose it to the internet.**
+The app runs on a home network. **Only changes need the admin password; everything is readable without it: do not expose it to the internet.**
 
 ## Running it
 

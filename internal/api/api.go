@@ -48,6 +48,7 @@ func NewHandler(db *sql.DB, spa http.Handler, flareSolverrURL, adminPassword str
 
 	mux.HandleFunc("GET /api/admin/status", s.adminStatus)
 	mux.HandleFunc("POST /api/admin/login", s.adminLogin)
+	mux.HandleFunc("POST /api/admin/logout", s.adminLogout)
 	mux.Handle("PUT /api/admin/password", s.requireSetup(s.changeAdminPassword))
 	mux.HandleFunc("GET /api/admin/settings", s.requireAdmin(s.getAdminSettings))
 	mux.Handle("PUT /api/admin/settings", s.requireSetup(s.requireAdmin(s.putAdminSettings)))
@@ -58,25 +59,25 @@ func NewHandler(db *sql.DB, spa http.Handler, flareSolverrURL, adminPassword str
 	mux.Handle("DELETE /api/members/{id}", s.requireSetup(s.requireAdmin(s.deleteMember)))
 
 	mux.HandleFunc("GET /api/games", s.listGames)
-	mux.Handle("POST /api/games", s.requireSetup(s.createGame))
+	mux.Handle("POST /api/games", s.requireSetup(s.requireAdmin(s.createGame)))
 	mux.HandleFunc("GET /api/games/{id}", s.getGame)
-	mux.Handle("PATCH /api/games/{id}", s.requireSetup(s.updateGame))
-	mux.Handle("DELETE /api/games/{id}", s.requireSetup(s.deleteGame))
+	mux.Handle("PATCH /api/games/{id}", s.requireSetup(s.requireAdmin(s.updateGame)))
+	mux.Handle("DELETE /api/games/{id}", s.requireSetup(s.requireAdmin(s.deleteGame)))
 	mux.Handle("POST /api/games/{id}/fetch-image", s.requireSetup(s.requireAdmin(s.fetchGameImage)))
 	mux.HandleFunc("GET /api/game-labels", s.listGameLabels)
 
 	mux.HandleFunc("GET /api/games/{id}/ratings", s.listGameRatings)
-	mux.Handle("PUT /api/games/{id}/ratings/{memberId}", s.requireSetup(s.putRating))
-	mux.Handle("DELETE /api/games/{id}/ratings/{memberId}", s.requireSetup(s.deleteRating))
+	mux.Handle("PUT /api/games/{id}/ratings/{memberId}", s.requireSetup(s.requireAdmin(s.putRating)))
+	mux.Handle("DELETE /api/games/{id}/ratings/{memberId}", s.requireSetup(s.requireAdmin(s.deleteRating)))
 
 	mux.HandleFunc("GET /api/stats", s.getStats)
 	mux.HandleFunc("GET /api/scoreboard", s.scoreboard)
 
 	mux.HandleFunc("GET /api/sessions", s.listSessions)
-	mux.Handle("POST /api/sessions", s.requireSetup(s.createSession))
+	mux.Handle("POST /api/sessions", s.requireSetup(s.requireAdmin(s.createSession)))
 	mux.HandleFunc("GET /api/sessions/{id}", s.getSession)
-	mux.Handle("PATCH /api/sessions/{id}", s.requireSetup(s.updateSession))
-	mux.Handle("DELETE /api/sessions/{id}", s.requireSetup(s.deleteSession))
+	mux.Handle("PATCH /api/sessions/{id}", s.requireSetup(s.requireAdmin(s.updateSession)))
+	mux.Handle("DELETE /api/sessions/{id}", s.requireSetup(s.requireAdmin(s.deleteSession)))
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "endpoint not found")

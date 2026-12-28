@@ -29,6 +29,8 @@ export interface Game {
   est_minutes: number | null
   /** The game's page on any website (BoardGameGeek, a shop such as Zacatrus, …). */
   link: string | null
+  /** Where the game is played online, usually its Board Game Arena page. */
+  online_game_url: string | null
   /** Picture URL (https), usually from BoardGameGeek; shown from the remote site. */
   image: string | null
   notes: string | null
@@ -53,6 +55,7 @@ export interface GameInput {
   max_players?: number | null
   est_minutes?: number | null
   link?: string | null
+  online_game_url?: string | null
   image?: string | null
   notes?: string | null
   owned_by?: number | null
@@ -167,4 +170,7 @@ export interface AdminSettings {
   bgg_api_key: string
   /** Overrides the server's FLARESOLVERR_URL when set. */
   flaresolverr_url: string
+  /** "Fetch metadata if possible" per website; BGG has none, as it always wins. */
+  zacatrus_fetch_metadata: boolean
+  bga_fetch_metadata: boolean
 }

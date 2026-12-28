@@ -5,20 +5,20 @@ SELECT * FROM games ORDER BY name;
 SELECT * FROM games WHERE id = ?;
 
 -- name: CreateGame :one
-INSERT INTO games (name, labels, min_players, max_players, est_minutes, link, image, notes, owned_by)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO games (name, labels, min_players, max_players, est_minutes, link, online_game_url, image, notes, owned_by)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: UpdateGame :one
 UPDATE games
 SET name = ?, labels = ?, min_players = ?, max_players = ?, est_minutes = ?,
-    link = ?, image = ?, notes = ?, owned_by = ?, archived_at = ?
+    link = ?, online_game_url = ?, image = ?, notes = ?, owned_by = ?, archived_at = ?
 WHERE id = ?
 RETURNING *;
 
 -- name: SetGameImage :execrows
--- Only while the link is the one the picture was fetched from.
-UPDATE games SET image = ? WHERE id = ? AND link IS ?;
+-- Only while the links are the ones the picture was fetched from.
+UPDATE games SET image = ? WHERE id = ? AND link IS ? AND online_game_url IS ?;
 
 -- name: DeleteGame :exec
 DELETE FROM games WHERE id = ?;

@@ -9,17 +9,18 @@ import (
 )
 
 type Game struct {
-	ID         int64
-	Name       string
-	Labels     sql.NullString
-	MinPlayers sql.NullInt64
-	MaxPlayers sql.NullInt64
-	EstMinutes sql.NullInt64
-	Link       sql.NullString
-	Notes      sql.NullString
-	ArchivedAt sql.NullString
-	Image      sql.NullString
-	OwnedBy    sql.NullInt64
+	ID            int64
+	Name          string
+	Labels        sql.NullString
+	MinPlayers    sql.NullInt64
+	MaxPlayers    sql.NullInt64
+	EstMinutes    sql.NullInt64
+	Link          sql.NullString
+	Notes         sql.NullString
+	ArchivedAt    sql.NullString
+	Image         sql.NullString
+	OwnedBy       sql.NullInt64
+	OnlineGameUrl sql.NullString
 }
 
 type Member struct {
