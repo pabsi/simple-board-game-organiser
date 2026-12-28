@@ -19,6 +19,8 @@
 }
 
 .app-nav nav {
+  display: flex;
+  justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.25rem 1rem;
   align-items: center;
@@ -69,16 +71,34 @@
     grid-template-columns: 240px 1fr;
   }
 
+  /* As tall as the window and kept in view, so the toolbar stays at its bottom. */
   .app-nav {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
     border-bottom: none;
     border-right: var(--pico-border-width) solid var(--pico-muted-border-color);
   }
 
   .app-nav nav {
-    position: sticky;
-    top: var(--pico-spacing);
+    flex: 1;
     flex-direction: column;
     align-items: stretch;
+  }
+
+  /* The menu fills the rest of the sidebar, so the toolbar sits at its bottom. */
+  .app-menu,
+  .app-menu-inner {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .app-nav .menu-toggle {
+    display: none;
   }
 
   .app-nav nav ul {
@@ -945,7 +965,86 @@ button.small {
   padding-left: 1.5em;
 }
 
-/* Language and theme buttons, top-right on every page. */
+/* The running version, under the sidebar icons. */
+.app-version {
+  display: block;
+  padding-top: 0.25rem;
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--pico-muted-color);
+}
+
+.app-version a {
+  color: inherit;
+}
+
+/* Narrow screens: the ☰ button, top-right, slides the menu down below the logo and back up. */
+@media (max-width: 1023.98px) {
+  .app-menu {
+    flex-basis: 100%;
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.25s ease;
+  }
+
+  .app-menu.open {
+    grid-template-rows: 1fr;
+  }
+
+  /* Hidden once collapsed, so its buttons leave the tab order and screen readers. */
+  .app-menu-inner {
+    min-height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    transition: visibility 0s 0.25s;
+  }
+
+  .app-menu.open .app-menu-inner {
+    visibility: visible;
+    transition: visibility 0s;
+  }
+
+  .app-nav .nav-links {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .app-nav .nav-links :is([role='button'], button) {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-menu,
+  .app-menu-inner {
+    transition: none;
+  }
+}
+
+.menu-toggle {
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 2px solid transparent;
+  /* Not --pico-color: Pico redefines it inside buttons as the (white) button text. */
+  color: var(--pico-contrast);
+}
+
+.menu-toggle:focus {
+  --pico-box-shadow: none;
+}
+
+.menu-toggle:focus-visible {
+  outline: 2px solid var(--pico-primary);
+  outline-offset: 1px;
+}
+
+/* Admin, language, theme and GitHub buttons: centred at the bottom of the sidebar; top-right in the setup wizard. */
 .app-toolbar {
   position: absolute;
   top: 0.75rem;
@@ -954,6 +1053,13 @@ button.small {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+.app-nav .app-toolbar {
+  position: static;
+  justify-content: center;
+  margin-top: auto;
+  padding-top: var(--pico-spacing);
 }
 
 .app-toolbar :is(button, .toolbar-link) {
@@ -1037,13 +1143,6 @@ button.small {
 .language-flag {
   font-size: 1.5em;
   line-height: 1;
-}
-
-/* Room for the toolbar above page headers on wide screens. */
-@media (min-width: 1024px) {
-  .app-main {
-    padding-top: 3.5rem;
-  }
 }
 
 /* Rank holds a number or two: as narrow as its content. */
@@ -1132,7 +1231,7 @@ button.small {
   }
 }
 
-/* Short-lived confirmation (Admin page; .success: game added): a pop-up under the toolbar, top-right, over the page so nothing moves. */
+/* Short-lived confirmation (Admin page; .success: game added): a pop-up top-right, over the page so nothing moves. */
 .notice {
   position: fixed;
   top: 4rem;

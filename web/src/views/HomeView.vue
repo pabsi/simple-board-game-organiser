@@ -8,6 +8,7 @@ import { parseDate, todayISO } from '../dates'
 import { useErrorMessages } from '../errors'
 import { useGameFormat } from '../format'
 import { rankScores } from '../scoreboard'
+import { isAdmin } from '../setup'
 
 const { t, d, n } = useI18n()
 const { errorMessage } = useErrorMessages()
@@ -48,7 +49,7 @@ onMounted(async () => {
       <p v-else-if="!stats" aria-busy="true">{{ t('common.loading') }}</p>
       <article v-else-if="isEmpty">
         <p>{{ t('home.noGames') }}</p>
-        <RouterLink to="/games/new" role="button">{{ t('games.addFirst') }}</RouterLink>
+        <RouterLink v-if="isAdmin" to="/games/new" role="button">{{ t('games.addFirst') }}</RouterLink>
       </article>
       <template v-else>
         <div class="stat-tiles">

@@ -157,6 +157,13 @@ func (s *server) adminLogin(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// adminLogout deletes this browser's session cookie.
+// The cookie is stateless, so a copy of it stays valid until it expires or the password changes.
+func (s *server) adminLogout(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{Name: adminCookie, Path: "/api/", MaxAge: -1, HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode})
+	w.WriteHeader(http.StatusNoContent)
+}
+
 var (
 	errPasswordFromEnv = errors.New("password set by ADMIN_PASSWORD")
 	errLoginRequired   = errors.New("admin login required")

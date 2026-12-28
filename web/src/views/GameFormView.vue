@@ -28,6 +28,7 @@ const form = reactive({
   max_players: '' as string | number,
   est_minutes: '' as string | number,
   link: '',
+  online_game_url: '',
   image: '',
   notes: '',
   owned_by: null as number | null,
@@ -47,6 +48,7 @@ onMounted(async () => {
       max_players: g.max_players ?? '',
       est_minutes: g.est_minutes ?? '',
       link: g.link ?? '',
+      online_game_url: g.online_game_url ?? '',
       image: g.image ?? '',
       notes: g.notes ?? '',
       owned_by: g.owned_by,
@@ -65,6 +67,7 @@ function toInput(): GameInput | null {
     name: form.name.trim(),
     labels: form.labels,
     link: form.link.trim() || null,
+    online_game_url: form.online_game_url.trim() || null,
     image: form.image.trim() || null,
     notes: form.notes.trim() || null,
     owned_by: form.owned_by,
@@ -170,6 +173,18 @@ function cancel() {
         :aria-invalid="invalid('link')"
       />
       <small v-if="errors.link">{{ fieldMessage(errors.link) }}</small>
+    </label>
+
+    <label>
+      {{ t('games.fields.onlineGameUrl') }}
+      <input
+        v-model="form.online_game_url"
+        type="url"
+        maxlength="500"
+        placeholder="https://boardgamearena.com/gamepanel?game=…"
+        :aria-invalid="invalid('online_game_url')"
+      />
+      <small v-if="errors.online_game_url">{{ fieldMessage(errors.online_game_url) }}</small>
     </label>
 
     <label>

@@ -6,6 +6,7 @@ import ColorDot from '../components/ColorDot.vue'
 import GameIcon from '../components/GameIcon.vue'
 import { useErrorMessages } from '../errors'
 import { rankScores } from '../scoreboard'
+import { isAdmin } from '../setup'
 
 const { t, locale } = useI18n()
 const { errorMessage } = useErrorMessages()
@@ -38,7 +39,7 @@ onMounted(async () => {
   <p v-else-if="error" role="alert" class="error">{{ error }}</p>
   <article v-else-if="scores.length === 0">
     <p>{{ t('scoreboard.empty') }}</p>
-    <RouterLink to="/sessions/new" role="button">{{ t('sessions.add') }}</RouterLink>
+    <RouterLink v-if="isAdmin" to="/sessions/new" role="button">{{ t('sessions.add') }}</RouterLink>
   </article>
   <template v-else>
     <div class="overflow-auto">

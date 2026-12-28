@@ -11,6 +11,7 @@ import StarRating from '../components/StarRating.vue'
 import { parseDate, todayISO } from '../dates'
 import { useErrorMessages } from '../errors'
 import { useGameFormat } from '../format'
+import { isAdmin } from '../setup'
 
 const props = defineProps<{ id: string }>()
 const { t, d } = useI18n()
@@ -20,13 +21,12 @@ const { errorMessage } = useErrorMessages()
 const fmt = useGameFormat()
 
 const game = ref<Game | null>(null)
-/** The link's website, e.g. "boardgamegeek.com" (the link is validated as https by the API). */
+/** A link's website, e.g. "boardgamegeek.com" (links are validated as https by the API). */
 // canParse: Go accepts links the browser rejects (e.g. port 99999), and new URL() would throw.
-const linkSite = computed(() => {
-  const link = game.value?.link
-  if (!link) return ''
-  return URL.canParse(link) ? new URL(link).hostname.replace(/^www\./, '') : link
-})
+const siteOf = (link: string | null | undefined) =>
+  !link ? '' : URL.canParse(link) ? new URL(link).hostname.replace(/^www\./, '') : link
+const linkSite = computed(() => siteOf(game.value?.link))
+const onlineSite = computed(() => siteOf(game.value?.online_game_url))
 const sessions = ref<Session[]>([])
 const ratings = ref<GameRatings | null>(null)
 const members = ref<Member[]>([])
@@ -151,7 +151,7 @@ async function remove() {
       <Transition name="fade" appear>
         <article v-if="added" class="notice success" role="status">
           <span>{{ t('games.added') }}</span>
-          <RouterLink to="/games/new" role="button">{{ t('games.addAnother') }}</RouterLink>
+          <RouterLink v-if="isAdmin" to="/games/new" role="button">{{ t('games.addAnother') }}</RouterLink>
         </article>
       </Transition>
       <article class="title-card">
@@ -159,7 +159,7 @@ async function remove() {
           <h1>{{ game.name }}</h1>
           <p v-if="game.archived_at"><span class="badge muted">{{ t('games.archived') }}</span></p>
         </hgroup>
-        <div class="actions">
+        <div v-if="isAdmin" class="actions">
           <RouterLink
             :to="{ path: `/games/${game.id}/edit`, query: route.query }"
             role="button"
@@ -222,6 +222,13 @@ async function remove() {
         </a>
         <template v-else>—</template>
       </dd>
+      <dt>{{ t('games.playOnline') }}</dt>
+      <dd>
+        <a v-if="game.online_game_url" :href="game.online_game_url" target="_blank" rel="noopener noreferrer">
+          {{ t('games.playOn', { site: onlineSite }) }} ↗
+        </a>
+        <template v-else>—</template>
+      </dd>
       <dt>{{ t('ratings.title') }}</dt>
       <dd><StarDisplay :avg="game.avg_rating" :count="game.rating_count" /></dd>
       <dt>{{ t('games.lastPlayed') }}</dt>
@@ -243,7 +250,7 @@ async function remove() {
             <h3>{{ t('sessions.title') }}</h3>
             <p v-if="sessions.length > 0">{{ t('sessions.summary', { n: sessions.length, time: fmt.duration(totalMinutes) }, sessions.length) }}</p>
           </hgroup>
-          <div v-if="!game.archived_at && sessions.length > 0" class="actions">
+          <div v-if="isAdmin && !game.archived_at && sessions.length > 0" class="actions">
             <RouterLink
             :to="logSession"
             role="button"
@@ -257,7 +264,7 @@ async function remove() {
       </header>
       <p v-if="sessions.length === 0" class="muted">
         {{ t('games.noSessions') }}
-        <RouterLink v-if="!game.archived_at" :to="logSession">{{ t('games.logFirstSession') }}</RouterLink>
+        <RouterLink v-if="isAdmin && !game.archived_at" :to="logSession">{{ t('games.logFirstSession') }}</RouterLink>
       </p>
       <template v-else>
         <table class="responsive striped game-sessions">
@@ -267,7 +274,7 @@ async function remove() {
               <th scope="col">{{ t('sessions.fields.players') }}</th>
               <th scope="col">{{ t('sessions.fields.duration') }}</th>
               <th scope="col" class="notes-icon">{{ t('sessions.fields.notes') }}</th>
-              <th scope="col">{{ t('common.actions') }}</th>
+              <th v-if="isAdmin" scope="col">{{ t('common.actions') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -288,7 +295,7 @@ async function remove() {
                   @click="showNotes(s)"
                 >📄</button>
               </td>
-              <td>
+              <td v-if="isAdmin">
                 <RouterLink
                   :to="{ path: `/sessions/${s.id}/edit`, query: { return: here } }"
                   role="button"
@@ -308,9 +315,9 @@ async function remove() {
         <article class="title-card">
           <hgroup>
             <h3>{{ t('ratings.title') }}</h3>
-            <p>
+            <p v-if="ratings.avg_rating !== null">
               <StarDisplay :avg="ratings.avg_rating" :count="ratings.rating_count" />
-              <span v-if="ratings.rating_count" class="muted">
+              <span class="muted">
                 · {{ t('ratings.count', { n: ratings.rating_count }, ratings.rating_count) }}
               </span>
             </p>
@@ -325,7 +332,7 @@ async function remove() {
             <th scope="col">{{ t('ratings.member') }}</th>
             <th scope="col">{{ t('ratings.plays') }}</th>
             <th scope="col">{{ t('ratings.stars') }}</th>
-            <th scope="col"><span class="visually-hidden">{{ t('common.actions') }}</span></th>
+            <th v-if="isAdmin" scope="col"><span class="visually-hidden">{{ t('common.actions') }}</span></th>
           </tr>
         </thead>
         <tbody>
@@ -340,12 +347,12 @@ async function remove() {
                 :id="`rating-${r.member_id}`"
                 :model-value="r.stars"
                 :label="t('ratings.ratingBy', { name: r.name })"
-                :disabled="!r.can_rate"
+                :disabled="!isAdmin || !r.can_rate"
                 @update:model-value="setStars(r, $event)"
               />
               <small v-if="!r.can_rate" class="muted">{{ t('ratings.keptHint') }}</small>
             </td>
-            <td>
+            <td v-if="isAdmin">
               <button
                 v-if="r.stars !== null"
                 type="button"

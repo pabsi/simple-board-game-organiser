@@ -38,6 +38,7 @@ export const api = {
 
   adminStatus: () => request<AdminStatus>('GET', '/api/admin/status'),
   adminLogin: (password: string) => request<void>('POST', '/api/admin/login', { password }),
+  adminLogout: () => request<void>('POST', '/api/admin/logout'),
   /** currentPassword is only checked once a password exists. */
   changeAdminPassword: (currentPassword: string, newPassword: string) =>
     request<void>('PUT', '/api/admin/password', { current_password: currentPassword, new_password: newPassword }),

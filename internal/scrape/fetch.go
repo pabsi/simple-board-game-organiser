@@ -21,7 +21,19 @@ const (
 	maxPageBytes = 8 << 20
 )
 
-var client = &http.Client{Timeout: solveTimeout + 15*time.Second}
+var client = &http.Client{Timeout: solveTimeout + 15*time.Second, CheckRedirect: checkRedirect}
+
+// checkRedirect follows redirects only to supported sites over https (e.g. Board Game Arena's
+// language subdomains), so a page cannot send the server to another host, such as one on the home network.
+func checkRedirect(req *http.Request, via []*http.Request) error {
+	if req.URL.Scheme != "https" || !Supported(req.URL.String()) {
+		return fmt.Errorf("redirect to %s refused: not a supported site", req.URL.Redacted())
+	}
+	if len(via) >= 10 { // net/http's default limit
+		return errors.New("stopped after 10 redirects")
+	}
+	return nil
+}
 
 // getPage returns the HTML at pageURL. It asks the site directly and only goes
 // through FlareSolverr when Cloudflare answers with a challenge.

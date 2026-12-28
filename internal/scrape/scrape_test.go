@@ -49,8 +49,23 @@ func TestZacatrusImage(t *testing.T) {
 	}
 }
 
+func TestBGAImage(t *testing.T) {
+	// Trimmed from https://en.boardgamearena.com/gamepanel?game=catan.
+	page := `<meta property="og:image" content="https://x.boardgamearena.net/data/gamemedia/catan/box/en.png?h=1751536970" />`
+	if got, err := bgaImage(page); err != nil || got != "https://x.boardgamearena.net/data/gamemedia/catan/box/en.png?h=1751536970" {
+		t.Fatalf("bgaImage = %q, %v", got, err)
+	}
+	// Pages other than a game panel (home, game list) show the site banner.
+	banner := `<meta property="og:image" content="https://x.boardgamearena.net/data/themereleases/261224-1011/img/mainsite/hero-banner.png" />`
+	if _, err := bgaImage(banner); !errors.Is(err, errNoImage) {
+		t.Fatalf("banner: err = %v, want errNoImage", err)
+	}
+}
+
 func TestImageURLUnsupportedSite(t *testing.T) {
-	if Supported("https://example.com/game") || !Supported("https://www.zacatrus.es/x.html") || !Supported("https://boardgamegeek.com/boardgame/1") {
+	if Supported("https://example.com/game") || !Supported("https://www.zacatrus.es/x.html") || !Supported("https://boardgamegeek.com/boardgame/1") ||
+		!Supported("https://boardgamearena.com/gamepanel?game=catan") || !Supported("https://es.boardgamearena.com/gamepanel?game=catan") ||
+		Supported("https://notboardgamearena.com/gamepanel?game=catan") {
 		t.Fatal("Supported() disagrees with the site list")
 	}
 	if _, err := ImageURL(context.Background(), "https://example.com/game", "", ""); !errors.Is(err, ErrUnsupportedSite) {
@@ -135,5 +150,19 @@ func TestImageURLBGGAPI(t *testing.T) {
 	}
 	if _, err := ImageURL(ctx, "https://boardgamegeek.com/boardgame/15", "", "bad"); err == nil {
 		t.Error("HTTP 401: want an error")
+	}
+}
+
+func TestCheckRedirect(t *testing.T) {
+	for target, ok := range map[string]bool{
+		"https://en.boardgamearena.com/gamepanel?game=catan": true,
+		"http://en.boardgamearena.com/gamepanel?game=catan":  false,
+		"https://192.168.1.1/admin":                          false,
+		"https://example.com/":                               false,
+	} {
+		req, _ := http.NewRequest(http.MethodGet, target, nil)
+		if err := checkRedirect(req, nil); (err == nil) != ok {
+			t.Errorf("%s: err = %v, want allowed %v", target, err, ok)
+		}
 	}
 }

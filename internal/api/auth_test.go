@@ -54,6 +54,13 @@ func TestAdminPasswordFromSetup(t *testing.T) {
 	expectError(t, do(t, h, http.MethodPatch, "/api/members/1", map[string]any{"name": "Eva"}), http.StatusUnauthorized, "admin_login_required")
 	expectError(t, do(t, h, http.MethodDelete, "/api/members/1", nil), http.StatusUnauthorized, "admin_login_required")
 	expectError(t, do(t, h, http.MethodPost, "/api/games/1/fetch-image", nil), http.StatusUnauthorized, "admin_login_required")
+	for _, r := range []struct{ method, path string }{
+		{http.MethodPost, "/api/games"}, {http.MethodPatch, "/api/games/1"}, {http.MethodDelete, "/api/games/1"},
+		{http.MethodPut, "/api/games/1/ratings/1"}, {http.MethodDelete, "/api/games/1/ratings/1"},
+		{http.MethodPost, "/api/sessions"}, {http.MethodPatch, "/api/sessions/1"}, {http.MethodDelete, "/api/sessions/1"},
+	} {
+		expectError(t, do(t, h, r.method, r.path, map[string]any{}), http.StatusUnauthorized, "admin_login_required")
+	}
 	expectError(t, do(t, h, http.MethodPost, "/api/admin/login", map[string]any{"password": "nope"}), http.StatusUnauthorized, "wrong_password")
 	// Reading players stays open: the session form needs them.
 	expect(t, do(t, h, http.MethodGet, "/api/members", nil), http.StatusOK)
@@ -137,5 +144,15 @@ func TestAdminSessionExpires(t *testing.T) {
 	other, _ := hashPassword("pw")
 	if loggedIn(req(time.Now()), other) {
 		t.Error("session accepted after the password changed")
+	}
+}
+
+func TestAdminLogout(t *testing.T) {
+	h := newRawHandler(t, dbtest.New(t), "", testAdminPassword)
+	completeSetup(t, h, "Ana")
+	rec := do(t, asAdmin(t, h), http.MethodPost, "/api/admin/logout", nil)
+	expect(t, rec, http.StatusNoContent)
+	if c := sessionCookie(t, rec); c.MaxAge >= 0 || c.Path != "/api/" {
+		t.Errorf("cookie = %+v, want deleted on /api/", c)
 	}
 }

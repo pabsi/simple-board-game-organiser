@@ -3,10 +3,12 @@ package api
 import (
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/pabsi/simple-board-game-organiser/internal/db/sqlc"
+	"github.com/pabsi/simple-board-game-organiser/internal/scrape"
 )
 
 const (
@@ -18,10 +20,16 @@ const (
 	maxFlareSolverrURLLen  = 200
 )
 
+// fetchMetadataSetting is the key of a source's "Fetch metadata if possible" switch: on unless stored "false".
+func fetchMetadataSetting(source string) string { return "fetch_metadata_" + source }
+
 type adminSettings struct {
 	BGGEnabled      bool   `json:"bgg_enabled"`
 	BGGAPIKey       string `json:"bgg_api_key"`
 	FlareSolverrURL string `json:"flaresolverr_url"`
+	// "Fetch metadata if possible" per website; BGG has none, as it always wins.
+	ZacatrusFetchMetadata bool `json:"zacatrus_fetch_metadata"`
+	BGAFetchMetadata      bool `json:"bga_fetch_metadata"`
 }
 
 func (s *server) getAdminSettings(w http.ResponseWriter, r *http.Request) {
@@ -40,7 +48,17 @@ func (s *server) getAdminSettings(w http.ResponseWriter, r *http.Request) {
 		writeInternal(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, adminSettings{BGGEnabled: enabled == "true", BGGAPIKey: key, FlareSolverrURL: fs})
+	zacatrus, err := s.fetchMetadataOn(r.Context(), scrape.SourceZacatrus)
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+	bga, err := s.fetchMetadataOn(r.Context(), scrape.SourceBGA)
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, adminSettings{BGGEnabled: enabled == "true", BGGAPIKey: key, FlareSolverrURL: fs, ZacatrusFetchMetadata: zacatrus, BGAFetchMetadata: bga})
 }
 
 // putAdminSettings replaces all admin settings. The key is kept when BGG is disabled.
@@ -65,18 +83,19 @@ func (s *server) putAdminSettings(w http.ResponseWriter, r *http.Request) {
 		writeValidation(w, fields)
 		return
 	}
-	enabled := "false"
-	if req.BGGEnabled {
-		enabled = "true"
-	}
 	err := s.inTx(r.Context(), func(q *sqlc.Queries) error {
-		if err := q.SetSetting(r.Context(), sqlc.SetSettingParams{Key: settingBGGEnabled, Value: enabled}); err != nil {
-			return err
+		for key, value := range map[string]string{
+			settingBGGEnabled:                           strconv.FormatBool(req.BGGEnabled),
+			settingBGGAPIKey:                            req.BGGAPIKey,
+			settingFlareSolverrURL:                      req.FlareSolverrURL,
+			fetchMetadataSetting(scrape.SourceZacatrus): strconv.FormatBool(req.ZacatrusFetchMetadata),
+			fetchMetadataSetting(scrape.SourceBGA):      strconv.FormatBool(req.BGAFetchMetadata),
+		} {
+			if err := q.SetSetting(r.Context(), sqlc.SetSettingParams{Key: key, Value: value}); err != nil {
+				return err
+			}
 		}
-		if err := q.SetSetting(r.Context(), sqlc.SetSettingParams{Key: settingBGGAPIKey, Value: req.BGGAPIKey}); err != nil {
-			return err
-		}
-		return q.SetSetting(r.Context(), sqlc.SetSettingParams{Key: settingFlareSolverrURL, Value: req.FlareSolverrURL})
+		return nil
 	})
 	if err != nil {
 		writeInternal(w, r, err)

@@ -85,6 +85,7 @@ func TestGameValidation(t *testing.T) {
 		{"link with credentials (R9)", map[string]any{"name": "X", "link": "https://u:p@boardgamegeek.com/"}, "link", "invalid_https_url"},
 		{"link not a URL (R9)", map[string]any{"name": "X", "link": "catan"}, "link", "invalid_https_url"},
 		{"image http", map[string]any{"name": "X", "image": "http://example.com/a.jpg"}, "image", "invalid_https_url"},
+		{"online game URL http (R9)", map[string]any{"name": "X", "online_game_url": "http://boardgamearena.com/gamepanel?game=catan"}, "online_game_url", "invalid_https_url"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

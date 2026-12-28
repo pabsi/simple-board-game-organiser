@@ -6,6 +6,7 @@ import { api, GAME_SORTS, type Game, type GameListQuery, type GameSort, type Sor
 import { useErrorMessages } from '../errors'
 import { parseDate } from '../dates'
 import { useGameFormat } from '../format'
+import { isAdmin } from '../setup'
 import StarDisplay from '../components/StarDisplay.vue'
 import GameIcon from '../components/GameIcon.vue'
 
@@ -149,7 +150,7 @@ onMounted(async () => {
   <header class="page-header">
     <article class="title-card">
       <h1>{{ t('games.title') }}</h1>
-      <div class="actions">
+      <div v-if="isAdmin" class="actions">
         <RouterLink
           to="/games/new"
           role="button"
@@ -227,7 +228,7 @@ onMounted(async () => {
         </article>
         <article v-else>
           <p>{{ t('games.empty') }}</p>
-          <RouterLink to="/games/new" role="button">{{ t('games.addFirst') }}</RouterLink>
+          <RouterLink v-if="isAdmin" to="/games/new" role="button">{{ t('games.addFirst') }}</RouterLink>
         </article>
       </template>
       <!-- Scrolls sideways on its own when ten columns do not fit, instead of widening the page. -->

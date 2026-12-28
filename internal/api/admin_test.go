@@ -9,19 +9,19 @@ import (
 func TestAdminSettings(t *testing.T) {
 	h := newTestHandler(t)
 
-	// Writes need setup (R1); BGG is disabled by default.
+	// Writes need setup (R1); BGG is disabled by default, fetching from the other sites on.
 	expectError(t, do(t, h, http.MethodPut, "/api/admin/settings", adminSettings{BGGEnabled: true}), http.StatusConflict, "setup_required")
 	completeSetup(t, h, "Ana")
 	rec := do(t, h, http.MethodGet, "/api/admin/settings", nil)
 	expect(t, rec, http.StatusOK)
-	if got := decode[adminSettings](t, rec); got != (adminSettings{}) {
-		t.Fatalf("defaults = %+v, want disabled with no key", got)
+	if got := decode[adminSettings](t, rec); got != (adminSettings{ZacatrusFetchMetadata: true, BGAFetchMetadata: true}) {
+		t.Fatalf("defaults = %+v, want BGG disabled with no key, other sources on", got)
 	}
 
-	expect(t, do(t, h, http.MethodPut, "/api/admin/settings", adminSettings{BGGEnabled: true, BGGAPIKey: "  abc  "}), http.StatusOK)
+	expect(t, do(t, h, http.MethodPut, "/api/admin/settings", adminSettings{BGGEnabled: true, BGGAPIKey: "  abc  ", BGAFetchMetadata: true}), http.StatusOK)
 	rec = do(t, h, http.MethodGet, "/api/admin/settings", nil)
 	expect(t, rec, http.StatusOK)
-	if got, want := decode[adminSettings](t, rec), (adminSettings{BGGEnabled: true, BGGAPIKey: "abc"}); got != want {
+	if got, want := decode[adminSettings](t, rec), (adminSettings{BGGEnabled: true, BGGAPIKey: "abc", BGAFetchMetadata: true}); got != want {
 		t.Fatalf("after save = %+v, want %+v", got, want)
 	}
 
