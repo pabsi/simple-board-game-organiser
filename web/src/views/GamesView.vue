@@ -25,6 +25,32 @@ onUnmounted(() => narrowQuery.removeEventListener('change', onNarrow))
 /** dd/mm/yyyy on phones whatever the language (en-GB's numeric order), the short localized date otherwise. */
 const date = (x: Date) => (narrow.value ? x.toLocaleDateString('en-GB') : d(x, 'short'))
 
+/** My games as a grid of covers or the table; the table unless the user picked the grid (kept like the theme). */
+const VIEW_KEY = 'gamesView'
+const grid = ref(localStorage.getItem(VIEW_KEY) === 'grid')
+function toggleView() {
+  grid.value = !grid.value
+  localStorage.setItem(VIEW_KEY, grid.value ? 'grid' : 'list')
+}
+
+/** Grid cards lean towards the mouse: they turn to face the pointer, up to 8° each way (CSS reads the angles). */
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+function tilt(e: PointerEvent) {
+  if (e.pointerType !== 'mouse' || reducedMotion.matches) return
+  const card = e.currentTarget as HTMLElement
+  const r = card.getBoundingClientRect()
+  // -0.5 to 0.5 from the card's centre.
+  const x = (e.clientX - r.left) / r.width - 0.5
+  const y = (e.clientY - r.top) / r.height - 0.5
+  card.style.setProperty('--tilt-x', `${-y * 16}deg`)
+  card.style.setProperty('--tilt-y', `${x * 16}deg`)
+}
+function untilt(e: PointerEvent) {
+  const card = e.currentTarget as HTMLElement
+  card.style.removeProperty('--tilt-x')
+  card.style.removeProperty('--tilt-y')
+}
+
 const owned = ref<Game[]>([])
 const notOwned = ref<Game[]>([])
 const labels = ref<string[]>([])
@@ -157,7 +183,6 @@ onMounted(async () => {
           class="icon-button"
           :aria-label="t('games.add')"
           :data-tooltip="t('games.add')"
-          data-placement="bottom"
         >🎲➕</RouterLink>
       </div>
     </article>
@@ -219,7 +244,23 @@ onMounted(async () => {
   <template v-else>
     <section v-for="list in [{ title: 'games.myGames', games: owned }, { title: 'games.notOwned', games: notOwned }]" v-show="list.games.length || list.title === 'games.myGames'" :key="list.title">
       <header class="page-header">
-        <article class="title-card"><h2>{{ t(list.title) }}</h2></article>
+        <article class="title-card">
+          <h2>{{ t(list.title) }}</h2>
+          <div v-if="list.title === 'games.myGames' && list.games.length" class="actions">
+            <button
+              type="button"
+              class="icon-button view-toggle"
+              :aria-label="grid ? t('games.showList') : t('games.showGrid')"
+              :data-tooltip="grid ? t('games.showList') : t('games.showGrid')"
+              @click="toggleView"
+            >
+              <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path v-if="grid" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+                <path v-else d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
+              </svg>
+            </button>
+          </div>
+        </article>
       </header>
       <template v-if="list.games.length === 0">
         <article v-if="hasFilters">
@@ -231,6 +272,25 @@ onMounted(async () => {
           <RouterLink v-if="isAdmin" to="/games/new" role="button">{{ t('games.addFirst') }}</RouterLink>
         </article>
       </template>
+      <!-- Covers fit, uncropped, in same-size boxes, so the grid lines up whatever their shapes. -->
+      <ul v-else-if="grid && list.title === 'games.myGames'" class="game-grid">
+        <li v-for="g in list.games" :key="g.id" :class="{ 'is-archived': g.archived_at }">
+          <RouterLink :to="{ path: `/games/${g.id}`, query: route.query }" @pointermove="tilt" @pointerleave="untilt">
+            <span class="game-grid-cover">
+              <!-- Decorative: the name follows. Hidden if the remote picture fails, leaving the empty box. -->
+              <img
+                v-if="g.image"
+                :src="g.image"
+                alt=""
+                loading="lazy"
+                referrerpolicy="no-referrer"
+                @error="($event.target as HTMLImageElement).hidden = true"
+              />
+            </span>
+            {{ g.name }}
+          </RouterLink>
+        </li>
+      </ul>
       <!-- Scrolls sideways on its own when ten columns do not fit, instead of widening the page. -->
       <div v-else class="overflow-auto">
         <table class="responsive striped games-table">

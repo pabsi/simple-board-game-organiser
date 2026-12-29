@@ -131,7 +131,7 @@ async function remove() {
   <!-- replace on « and »: Back returns to the list, not through every game browsed. -->
   <p class="game-nav">
     <template v-if="prev">
-      <RouterLink :to="gameLink(prev.id)" replace :data-tooltip="prev.name" data-placement="bottom">
+      <RouterLink :to="gameLink(prev.id)" replace :data-tooltip="prev.name">
         « {{ t('common.previous') }}<span class="visually-hidden">: {{ prev.name }}</span>
       </RouterLink>
       <span aria-hidden="true">-</span>
@@ -139,7 +139,7 @@ async function remove() {
     <RouterLink :to="{ path: '/games', query: route.query }">{{ t('games.backToList') }}</RouterLink>
     <template v-if="next">
       <span aria-hidden="true">-</span>
-      <RouterLink :to="gameLink(next.id)" replace :data-tooltip="next.name" data-placement="bottom">
+      <RouterLink :to="gameLink(next.id)" replace :data-tooltip="next.name">
         {{ t('common.next') }} »<span class="visually-hidden">: {{ next.name }}</span>
       </RouterLink>
     </template>
@@ -166,14 +166,12 @@ async function remove() {
             class="icon-button"
             :aria-label="t('common.edit')"
             :data-tooltip="t('common.edit')"
-            data-placement="bottom"
           >✏️</RouterLink>
           <button
             type="button"
             class="icon-button"
             :aria-label="game.archived_at ? t('games.restore') : t('games.archive')"
             :data-tooltip="game.archived_at ? t('games.restore') : t('games.archive')"
-            data-placement="bottom"
             @click="setArchived(!game.archived_at)"
           >{{ game.archived_at ? '📤' : '📥' }}</button>
           <button
@@ -182,7 +180,6 @@ async function remove() {
             class="icon-button"
             :aria-label="t('common.delete')"
             :data-tooltip="t('common.delete')"
-            data-placement="bottom"
             @click="confirmDelete = true"
           >🗑️</button>
         </div>
@@ -257,7 +254,6 @@ async function remove() {
             class="icon-button"
             :aria-label="t('sessions.add')"
             :data-tooltip="t('sessions.add')"
-            data-placement="bottom"
           >📝➕</RouterLink>
           </div>
         </article>

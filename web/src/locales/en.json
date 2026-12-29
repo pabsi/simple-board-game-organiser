@@ -219,7 +219,9 @@
     "coverOf": "Cover of {name}",
     "ownedByMe": "Me",
     "myGames": "My games",
-    "notOwned": "Not owned"
+    "notOwned": "Not owned",
+    "showGrid": "Show as grid",
+    "showList": "Show as list"
   },
   "format": {
     "playersRange": "{min}–{max}",
@@ -252,6 +254,7 @@
     "winnersHelp": "Optional. Tick several for a shared win, or none for co-op games and ties.",
     "winnersPickPlayers": "Pick the players first.",
     "scheduled": "The session is scheduled and yet to be played",
+    "scheduledShort": "scheduled",
     "addToCalendar": "Add to calendar (.ics)",
     "share": "Share",
     "fields": {

@@ -219,7 +219,9 @@
     "coverOf": "Couverture de {name}",
     "ownedByMe": "Moi",
     "myGames": "Mes jeux",
-    "notOwned": "Pas à moi"
+    "notOwned": "Pas à moi",
+    "showGrid": "Afficher en grille",
+    "showList": "Afficher en liste"
   },
   "format": {
     "playersRange": "{min}–{max}",
@@ -252,6 +254,7 @@
     "winnersHelp": "Facultatif. Coche-en plusieurs pour une victoire partagée, ou aucun pour les jeux coopératifs et les égalités.",
     "winnersPickPlayers": "Choisis d'abord les joueurs.",
     "scheduled": "La partie est planifiée et n'a pas encore été jouée",
+    "scheduledShort": "planifiée",
     "addToCalendar": "Ajouter au calendrier (.ics)",
     "share": "Partager",
     "fields": {

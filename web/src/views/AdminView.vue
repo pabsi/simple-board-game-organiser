@@ -157,7 +157,6 @@ async function fetchPictures() {
           class="icon-button"
           :aria-label="t('admin.logout')"
           :data-tooltip="t('admin.logout')"
-          data-placement="bottom"
           @click="logout"
         >👋</button>
         <!-- aria-disabled, not disabled: Pico turns off hover on disabled buttons, which hides the tooltip. -->
@@ -166,7 +165,6 @@ async function fetchPictures() {
           class="icon-button"
           :aria-label="t('admin.changePassword')"
           :data-tooltip="status.from_env ? t('admin.passwordFromEnv') : t('admin.changePassword')"
-          data-placement="bottom"
           :aria-disabled="status.from_env ? 'true' : undefined"
           @click="status.from_env || passwordDialog?.open()"
         >🔑</button>
@@ -176,7 +174,6 @@ async function fetchPictures() {
           class="icon-button"
           :aria-label="t('common.save')"
           :data-tooltip="t('common.save')"
-          data-placement="bottom"
           :aria-busy="saving"
           :disabled="saving"
         >💾</button>

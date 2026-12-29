@@ -219,7 +219,9 @@
     "coverOf": "Cover von {name}",
     "ownedByMe": "Ich",
     "myGames": "Meine Spiele",
-    "notOwned": "Nicht meins"
+    "notOwned": "Nicht meins",
+    "showGrid": "Als Raster anzeigen",
+    "showList": "Als Liste anzeigen"
   },
   "format": {
     "playersRange": "{min}–{max}",
@@ -252,6 +254,7 @@
     "winnersHelp": "Optional. Markiere mehrere für einen geteilten Sieg oder keinen bei kooperativen Spielen und Unentschieden.",
     "winnersPickPlayers": "Wähle zuerst die Spieler aus.",
     "scheduled": "Die Partie ist geplant und wurde noch nicht gespielt",
+    "scheduledShort": "geplant",
     "addToCalendar": "Zum Kalender hinzufügen (.ics)",
     "share": "Teilen",
     "fields": {
