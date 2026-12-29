@@ -46,24 +46,25 @@ onMounted(async () => {
       <table class="striped scoreboard">
         <thead>
           <tr>
-            <th scope="col">{{ t('scoreboard.rank') }}</th>
+            <th scope="col"><span class="wide-only">{{ t('scoreboard.rank') }}</span><span class="narrow-only"><span aria-hidden="true">#</span><span class="visually-hidden">{{ t('scoreboard.rank') }}</span></span></th>
             <th scope="col">{{ t('scoreboard.player') }}</th>
-            <th scope="col">{{ t('scoreboard.wins') }}</th>
-            <th scope="col">{{ t('scoreboard.plays') }}</th>
+            <th scope="col"><span class="wide-only">{{ t('scoreboard.wins') }}</span><span class="narrow-only"><span aria-hidden="true">🏆</span><span class="visually-hidden">{{ t('scoreboard.wins') }}</span></span></th>
+            <th scope="col"><span class="wide-only">{{ t('scoreboard.plays') }}</span><span class="narrow-only"><span aria-hidden="true">🎲</span><span class="visually-hidden">{{ t('scoreboard.plays') }}</span></span></th>
             <th scope="col">{{ t('scoreboard.winRate') }}</th>
             <th scope="col">{{ t('scoreboard.topGames') }}</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="s in ranked" :key="s.id" :class="{ muted: s.archived }">
-            <td>{{ s.rank }}</td>
+            <td>{{ ['🥇', '🥈', '🥉'][s.rank - 1] ?? s.rank }}</td>
             <td><ColorDot :color="s.color" />{{ s.name }}</td>
             <td><strong>{{ s.wins }}</strong></td>
             <td>{{ s.plays }}</td>
             <td>{{ percent.format(s.wins / s.plays) }}</td>
             <td>
-              <template v-for="(g, i) in s.top_games" :key="g.game_id">
-                <RouterLink :to="`/games/${g.game_id}`"><GameIcon :src="g.image" />{{ g.name }}</RouterLink><template v-if="i < s.top_games.length - 1">, </template>
+              <!-- At most 3: ties for most wins can list many games. -->
+              <template v-for="(g, i) in s.top_games.slice(0, 3)" :key="g.game_id">
+                <template v-if="i">, </template><RouterLink :to="`/games/${g.game_id}`"><GameIcon :src="g.image" />{{ g.name }}</RouterLink>
               </template>
               <template v-if="s.top_games.length === 0">-</template>
             </td>

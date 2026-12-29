@@ -96,13 +96,12 @@ onMounted(async () => {
           class="icon-button"
           :aria-label="t('sessions.add')"
           :data-tooltip="t('sessions.add')"
-          data-placement="bottom"
         >📝➕</RouterLink>
       </div>
     </article>
   </header>
 
-  <form class="filters" @submit.prevent>
+  <form class="filters session-filters" @submit.prevent>
     <select :value="query.game_id ?? ''" :aria-label="t('sessions.fields.game')" @change="update({ game_id: selected($event) })">
       <option value="">{{ t('sessions.allGames') }}</option>
       <option v-for="g in games" :key="g.id" :value="g.id">{{ g.name }}</option>
@@ -131,7 +130,7 @@ onMounted(async () => {
     <RouterLink v-if="isAdmin && !hasFilters" to="/sessions/new" role="button">{{ t('sessions.addFirst') }}</RouterLink>
   </article>
   <template v-else>
-    <table class="responsive striped">
+    <table class="responsive striped sessions-table">
       <thead>
         <tr>
           <th scope="col" class="date-cell">{{ t('sessions.fields.playedOn') }}</th>
@@ -145,11 +144,12 @@ onMounted(async () => {
       <tbody>
         <tr v-for="s in sessions" :key="s.id">
           <td class="date-cell">
-            {{ d(parseDate(s.played_on), 'short') }}
-            <!-- Focusable so keyboard users get the tooltip too; the hidden text is for screen readers. -->
-            <span v-if="s.played_on > today" tabindex="0" :data-tooltip="t('sessions.scheduled')" data-placement="right">
-              <span aria-hidden="true">ℹ️</span><span class="visually-hidden">{{ t('sessions.scheduled') }}</span>
-            </span>
+            <!-- Scheduled: a tooltip on wide screens (focusable for keyboard users), "(scheduled)" on phones;
+                 the hidden text is for screen readers, which skip tooltips. -->
+            <span v-if="s.played_on > today" class="scheduled" tabindex="0" :data-tooltip="t('sessions.scheduled')">{{ d(parseDate(s.played_on), 'short') }}</span>
+            <template v-else>{{ d(parseDate(s.played_on), 'short') }}</template>
+            <span class="narrow-only"> ({{ s.played_on > today ? t('sessions.scheduledShort') : fmt.duration(s.duration_minutes) }})</span>
+            <span v-if="s.played_on > today" class="wide-only visually-hidden"> ({{ t('sessions.scheduledShort') }})</span>
           </td>
           <td><RouterLink :to="`/games/${s.game_id}`"><GameIcon :src="s.game_image" />{{ s.game_name }}</RouterLink></td>
           <td><PlayerList :players="s.players" /></td>

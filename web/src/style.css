@@ -3,6 +3,13 @@
  * navigation on wide screens, a wrapping top bar below 1024px.
  */
 
+/* Pico keeps hidden tooltips in the layout; near the right edge they made the page scroll sideways.
+ * Both: on body alone it moves to the viewport as `hidden`, which phones still let a finger pan. */
+html,
+body {
+  overflow-x: clip;
+}
+
 .app-shell {
   min-height: 100vh;
 }
@@ -457,13 +464,79 @@ tr.is-archived td:not(:last-child) {
     display: none;
   }
 
-  /* Game page ratings: "• name (played n times)", then the stars and 🗑️ on the right, one line. */
+  /* Game page ratings: "• name" over a small "(played n times)", then the stars and 🗑️ on the right. */
   table.ratings-table tr {
     display: grid;
     /* The 🗑️ column has a fixed width, so the stars line up whether or not a row has one. */
-    grid-template-columns: auto minmax(0, 1fr) auto 2rem;
+    grid-template-columns: minmax(0, 1fr) auto 2rem;
     align-items: center;
     column-gap: 0.35rem;
+  }
+
+  .ratings-table td:first-child {
+    align-self: end;
+    padding-bottom: 0;
+  }
+
+  /* Indented past the colour dot (1rem + 0.5rem margin), so it lines up with the name. */
+  .ratings-table td:nth-child(2) {
+    grid-area: 2 / 1;
+    align-self: start;
+    padding: 0 0 0 1.5rem;
+    font-size: 0.8em;
+  }
+
+  .ratings-table td:nth-child(3) {
+    grid-area: 1 / 2 / span 2;
+  }
+
+  .ratings-table td:nth-child(4) {
+    grid-area: 1 / 3 / span 2;
+  }
+
+  /* Smaller than the touch-screen stars below, still over WCAG 2.5.8's 24px targets (≈26×29px). */
+  .ratings-table .star-rating label {
+    font-size: 1.4rem;
+    padding: 0.2rem 0.1rem;
+  }
+
+  /* Sessions list card: "date (duration)", then notes and actions on the right; game and players below. */
+  table.sessions-table tr {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+  }
+
+  /* .date-cell and .notes-icon are 1% wide for the wide table; in the grid that squeezes them. */
+  table.sessions-table td {
+    width: auto;
+  }
+
+  .sessions-table td:is(:nth-child(2), :nth-child(3)) {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+
+  .sessions-table td:nth-child(4) {
+    display: none;
+  }
+
+  /* Phones show "(scheduled)" instead: no tooltip to tap open. */
+  .date-cell .scheduled::before,
+  .date-cell .scheduled::after {
+    display: none;
+  }
+
+  /* Scoreboard: one line per player; the top games run off to the right of the scrolling box. */
+  .scoreboard :is(th, td) {
+    white-space: nowrap;
+  }
+
+  /* With Pico's width: 100%, Chrome sizes the top games cell as if it could break at the game
+     icons, and the text spills past the row. max-content fits it; min-width still fills the screen. */
+  table.scoreboard {
+    width: max-content;
+    min-width: 100%;
   }
 
 
@@ -508,6 +581,8 @@ tr.is-archived td:not(:last-child) {
   --pico-color-green-500: #398712;
   --pico-color-sand-100: #e8e2d2;
   --pico-color-sand-200: #ccc6b4;
+  --pico-color-slate-50: #eff1f4;
+  --pico-color-slate-850: #202632;
 }
 
 /* Home page pickers. Green takes Pico's white button text (4.5:1); sand needs dark text
@@ -718,6 +793,11 @@ dl.details dd {
   white-space: nowrap;
 }
 
+/* A scheduled session's date: italic, with Pico's dotted tooltip underline. */
+.date-cell .scheduled {
+  font-style: italic;
+}
+
 /* The sessions list shows notes as an icon that opens them in a dialog: a narrow column. */
 .notes-icon {
   width: 1%;
@@ -744,6 +824,31 @@ dl.details dd {
   /* Chrome draws date inputs 1px taller than Pico's other fields; use their height
    * (borders render 1px wide, not --pico-border-width's 0.0625rem). */
   height: calc(1rem * var(--pico-line-height) + var(--pico-form-element-spacing-vertical) * 2 + 2px);
+}
+
+/* Sessions filters on phones: full-width game and player pickers, then From and To side by side,
+ * each label above its field. Same selectors as above, so these win by coming later. */
+@media (max-width: 900px) {
+  .session-filters > :is(select, button) {
+    flex-basis: 100%;
+  }
+
+  .session-filters > label:has(input[type='date']) {
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+    width: auto;
+    min-width: 0;
+    font-size: 0.875rem;
+  }
+
+  /* 1rem: iOS zooms into fields with smaller text. min-width 0: date fields are wider than half a phone. */
+  .session-filters input[type='date'] {
+    width: 100%;
+    min-width: 0;
+    font-size: 1rem;
+  }
 }
 
 /* "Remove filters": Pico's button margin-bottom pushed it out of line with the fields. */
@@ -915,6 +1020,15 @@ button.small {
   white-space: nowrap;
 }
 
+/* Long game names are cut with "…" instead of wrapping: max-width 0 lets the cell shrink below its text. */
+.home-recent td:nth-child(2) {
+  width: 100%;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .home-winners :is(th, td):first-child {
   width: 1%;
   white-space: nowrap;
@@ -1014,9 +1128,24 @@ button.small {
   }
 }
 
+/* ☰ fades into ✕ while the menu is open, and back. */
+.menu-toggle path {
+  transition: opacity 0.2s ease;
+}
+
+.menu-toggle .icon-close,
+.menu-toggle[aria-expanded='true'] .icon-open {
+  opacity: 0;
+}
+
+.menu-toggle[aria-expanded='true'] .icon-close {
+  opacity: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .app-menu,
-  .app-menu-inner {
+  .app-menu-inner,
+  .menu-toggle path {
     transition: none;
   }
 }
@@ -1145,10 +1274,15 @@ button.small {
   line-height: 1;
 }
 
-/* Rank holds a number or two: as narrow as its content. */
-.scoreboard :is(th, td):first-child {
+/* Rank, wins and sessions hold a number or two: as narrow as their content. */
+.scoreboard :is(th, td):is(:first-child, :nth-child(3), :nth-child(4)) {
   width: 1%;
   white-space: nowrap;
+}
+
+/* Centred: the medal emojis have more blank space on their left than digits, so left-aligned they sat askew. */
+.scoreboard :is(th, td):first-child {
+  text-align: center;
 }
 
 /* Pico's sideways-scrolling box for wide tables. Positioned so absolutely positioned
@@ -1193,6 +1327,98 @@ button.small {
   vertical-align: middle;
   margin-right: 0.35rem;
   border-radius: 2px;
+}
+
+/* Games list as a grid: same-size boxes, each cover fitted inside without cropping or stretching. */
+.game-grid {
+  --cover: 256px;
+  --card-padding: 1rem;
+  display: grid;
+  /* As many columns as fit cards of a --cover box plus padding, then widened evenly to fill the row.
+     The box stays --cover tall; the cover is centred in it, never wider or taller than it fits. */
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--cover) + 2 * var(--card-padding)), 1fr));
+  gap: var(--pico-spacing);
+  margin: 0 0 var(--pico-spacing);
+  padding: 0;
+}
+
+@media (max-width: 900px) {
+  .game-grid {
+    --cover: 128px;
+  }
+}
+
+.game-grid li {
+  margin: 0;
+  list-style: none;
+}
+
+.game-grid a {
+  display: block;
+  height: 100%;
+  padding: var(--card-padding);
+  border-radius: 1.25rem;
+  background: var(--pico-color-slate-50);
+  text-align: center;
+  text-decoration: none;
+  /* --tilt-x and --tilt-y are set by GamesView while the mouse is over the card; --zoom on hover. */
+  transform: perspective(800px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) scale(var(--zoom, 1));
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+/* Slate 50 is near-white: the dark theme takes Pico's slate from the other end of the scale. */
+[data-theme='dark'] .game-grid a {
+  background: var(--pico-color-slate-850);
+}
+
+/* Zoom in and lift with a shadow on every side. */
+.game-grid a:focus-visible {
+  --zoom: 1.05;
+  box-shadow: 0 0 12px rgb(0 0 0 / 25%);
+}
+
+/* Touch screens keep :hover on the last tapped card, which would stay zoomed after Back. */
+@media (hover: hover) {
+  .game-grid a:hover {
+    --zoom: 1.05;
+    box-shadow: 0 0 12px rgb(0 0 0 / 25%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-grid a {
+    transition: none;
+  }
+}
+
+.game-grid .is-archived {
+  opacity: 0.6;
+}
+
+.game-grid-cover {
+  display: block;
+  height: var(--cover);
+  margin-bottom: 0.5rem;
+}
+
+.game-grid-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Not --pico-color: Pico redefines it inside buttons as the (white) button text.
+ * Equal padding keeps the button square around its block (centred) icon. */
+.view-toggle {
+  padding-block: 0.4rem;
+  color: var(--pico-contrast);
+}
+
+/* Inline, the icon sat on the text baseline, a little below the button's centre. */
+.view-toggle svg {
+  display: block;
 }
 
 .game-cover {

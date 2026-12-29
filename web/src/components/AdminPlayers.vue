@@ -149,7 +149,6 @@ onMounted(load)
           class="icon-button"
           :aria-label="t('members.addHeading')"
           :data-tooltip="t('members.addHeading')"
-          data-placement="bottom"
           :disabled="loading"
           @click="openAdd"
         >👤➕</button>

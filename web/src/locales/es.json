@@ -219,7 +219,9 @@
     "coverOf": "Portada de {name}",
     "ownedByMe": "Yo",
     "myGames": "Mis juegos",
-    "notOwned": "No es mío"
+    "notOwned": "No es mío",
+    "showGrid": "Ver en cuadrícula",
+    "showList": "Ver en lista"
   },
   "format": {
     "playersRange": "{min}–{max}",
@@ -252,6 +254,7 @@
     "winnersHelp": "Opcional. Marca varios si comparten la victoria, o ninguno en juegos cooperativos y empates.",
     "winnersPickPlayers": "Elige primero los jugadores.",
     "scheduled": "La partida está programada y aún no se ha jugado",
+    "scheduledShort": "programada",
     "addToCalendar": "Añadir al calendario (.ics)",
     "share": "Compartir",
     "fields": {
