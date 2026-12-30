@@ -123,7 +123,7 @@ onMounted(async () => {
           </thead>
           <tbody>
             <tr v-for="s in topWinners" :key="s.id" :class="{ muted: s.archived }">
-              <td>{{ s.rank }}</td>
+              <td>{{ ['🥇', '🥈', '🥉'][s.rank - 1] ?? s.rank }}</td>
               <td><ColorDot :color="s.color" />{{ s.name }}</td>
               <td><strong>{{ s.wins }}</strong></td>
               <td>{{ n(s.wins / s.plays, { style: 'percent', maximumFractionDigits: 0 }) }}</td>

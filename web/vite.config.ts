@@ -23,10 +23,13 @@ export default defineConfig({
     emptyOutDir: true,
   },
   server: {
-    host: '127.0.0.1',
+    // All interfaces, so phones on the LAN can test the dev build.
+    host: true,
+    // Object form: the string shorthand sets changeOrigin, which rewrites Host and makes the
+    // API's cross-origin check reject LAN browsers (no Sec-Fetch-Site over plain HTTP).
     proxy: {
-      '/api': backend,
-      '/healthz': backend,
+      '/api': { target: backend },
+      '/healthz': { target: backend },
     },
   },
 })
