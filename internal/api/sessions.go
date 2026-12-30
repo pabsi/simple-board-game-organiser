@@ -46,7 +46,7 @@ func toSessionJSON(s sqlc.ListSessionsRow, players []playerJSON) sessionJSON {
 		ID:              s.ID,
 		GameID:          s.GameID,
 		GameName:        s.GameName,
-		GameImage:       stringPtr(s.GameImage),
+		GameImage:       imageURL(s.GameImage, s.GameImageFile),
 		PlayedOn:        s.PlayedOn,
 		DurationMinutes: s.DurationMinutes,
 		Notes:           stringPtr(s.Notes),
@@ -446,7 +446,7 @@ func (s *server) scoreboard(w http.ResponseWriter, r *http.Request) {
 	}
 	topGames := map[int64][]topGameJSON{}
 	for _, g := range tops {
-		topGames[g.MemberID] = append(topGames[g.MemberID], topGameJSON{GameID: g.GameID, Name: g.GameName, Image: stringPtr(g.GameImage)})
+		topGames[g.MemberID] = append(topGames[g.MemberID], topGameJSON{GameID: g.GameID, Name: g.GameName, Image: imageURL(g.GameImage, g.GameImageFile)})
 	}
 	out := make([]scoreJSON, len(rows))
 	for i, row := range rows {

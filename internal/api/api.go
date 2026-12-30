@@ -11,9 +11,11 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/pabsi/simple-board-game-organiser/internal/db/sqlc"
+	"github.com/pabsi/simple-board-game-organiser/internal/images"
 )
 
 // server holds the dependencies shared by the API handlers.
@@ -25,13 +27,21 @@ type server struct {
 	flareSolverrURL string
 	// envPasswordHash is ADMIN_PASSWORD hashed at start; when set it wins over the stored password.
 	envPasswordHash string
+	// images holds the downloaded game pictures; imagesMu orders saving a file and
+	// recording it against deleting files no game uses.
+	images   images.Store
+	imagesMu sync.Mutex
 }
 
 // NewHandler returns the root HTTP handler: health endpoint, JSON API under
-// /api/, and spa for every other GET request. adminPassword (env
-// ADMIN_PASSWORD) may be empty: the password is then set in the app.
-func NewHandler(db *sql.DB, spa http.Handler, flareSolverrURL, adminPassword string) (http.Handler, error) {
-	s := &server{db: db, q: sqlc.New(db), flareSolverrURL: flareSolverrURL}
+// /api/, downloaded game pictures (kept in imagesDir) under /images/, and spa
+// for every other GET request. adminPassword (env ADMIN_PASSWORD) may be empty:
+// the password is then set in the app.
+func NewHandler(db *sql.DB, spa http.Handler, imagesDir, flareSolverrURL, adminPassword string) (http.Handler, error) {
+	s := &server{db: db, q: sqlc.New(db), flareSolverrURL: flareSolverrURL, images: images.Store{Dir: imagesDir}}
+	if err := s.forgetMissingImages(context.Background()); err != nil {
+		slog.Error("check downloaded game images", "err", err) // not fatal: pictures may show broken until fixed
+	}
 	if adminPassword != "" {
 		hash, err := hashPassword(adminPassword)
 		if err != nil {
@@ -42,6 +52,7 @@ func NewHandler(db *sql.DB, spa http.Handler, flareSolverrURL, adminPassword str
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /healthz", s.healthz)
+	mux.Handle("GET /images/{name}", s.images)
 
 	mux.HandleFunc("GET /api/setup/status", s.setupStatus)
 	mux.HandleFunc("POST /api/setup", s.completeSetup)
@@ -52,6 +63,8 @@ func NewHandler(db *sql.DB, spa http.Handler, flareSolverrURL, adminPassword str
 	mux.Handle("PUT /api/admin/password", s.requireSetup(s.changeAdminPassword))
 	mux.HandleFunc("GET /api/admin/settings", s.requireAdmin(s.getAdminSettings))
 	mux.Handle("PUT /api/admin/settings", s.requireSetup(s.requireAdmin(s.putAdminSettings)))
+	mux.HandleFunc("GET /api/admin/backup", s.requireAdmin(s.exportBackup))
+	mux.Handle("POST /api/admin/restore", s.requireSetup(s.requireAdmin(s.restoreBackup)))
 
 	mux.HandleFunc("GET /api/members", s.listMembers)
 	mux.Handle("POST /api/members", s.requireSetup(s.requireAdmin(s.createMember)))
@@ -64,6 +77,7 @@ func NewHandler(db *sql.DB, spa http.Handler, flareSolverrURL, adminPassword str
 	mux.Handle("PATCH /api/games/{id}", s.requireSetup(s.requireAdmin(s.updateGame)))
 	mux.Handle("DELETE /api/games/{id}", s.requireSetup(s.requireAdmin(s.deleteGame)))
 	mux.Handle("POST /api/games/{id}/fetch-image", s.requireSetup(s.requireAdmin(s.fetchGameImage)))
+	mux.Handle("POST /api/games/{id}/download-image", s.requireSetup(s.requireAdmin(s.downloadGameImage)))
 	mux.HandleFunc("GET /api/game-labels", s.listGameLabels)
 
 	mux.HandleFunc("GET /api/games/{id}/ratings", s.listGameRatings)

@@ -21,6 +21,7 @@ type Game struct {
 	Image         sql.NullString
 	OwnedBy       sql.NullInt64
 	OnlineGameUrl sql.NullString
+	ImageFile     sql.NullString
 }
 
 type Member struct {

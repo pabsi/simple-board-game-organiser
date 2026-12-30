@@ -12,13 +12,29 @@ RETURNING *;
 -- name: UpdateGame :one
 UPDATE games
 SET name = ?, labels = ?, min_players = ?, max_players = ?, est_minutes = ?,
-    link = ?, online_game_url = ?, image = ?, notes = ?, owned_by = ?, archived_at = ?
+    link = ?, online_game_url = ?, image = ?, image_file = ?, notes = ?, owned_by = ?, archived_at = ?
 WHERE id = ?
 RETURNING *;
 
 -- name: SetGameImage :execrows
--- Only while the links are the ones the picture was fetched from.
-UPDATE games SET image = ? WHERE id = ? AND link IS ? AND online_game_url IS ?;
+-- Only while the links are the ones the picture was fetched from. A new picture drops the local copy.
+UPDATE games SET image = ?, image_file = NULL WHERE id = ? AND link IS ? AND online_game_url IS ?;
+
+-- name: SetGameImageFile :execrows
+-- Only while the picture is still the one downloaded.
+UPDATE games SET image_file = ? WHERE id = ? AND image IS ?;
+
+-- name: CountGamesWithImageFile :one
+SELECT COUNT(*) FROM games WHERE image_file = ?;
+
+-- name: ListGameImageFiles :many
+SELECT DISTINCT image_file FROM games WHERE image_file IS NOT NULL;
+
+-- name: ClearGameImageFile :exec
+UPDATE games SET image_file = NULL WHERE image_file = ?;
+
+-- name: ClearAllGameImageFiles :exec
+UPDATE games SET image_file = NULL WHERE image_file IS NOT NULL;
 
 -- name: DeleteGame :exec
 DELETE FROM games WHERE id = ?;

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { api, ApiError, type AdminSettings, type AdminStatus } from '../api'
+import { api, ApiError, type AdminSettings, type AdminStatus, type Game } from '../api'
 import AdminPasswordDialog from '../components/AdminPasswordDialog.vue'
 import AdminPlayers from '../components/AdminPlayers.vue'
+import ConfirmDialog from '../components/ConfirmDialog.vue'
 import { useErrorMessages } from '../errors'
 import { isAdmin } from '../setup'
 
@@ -16,6 +17,7 @@ const form = ref<AdminSettings>({
   flaresolverr_url: '',
   zacatrus_fetch_metadata: true,
   bga_fetch_metadata: true,
+  download_images: true,
 })
 const status = ref<AdminStatus | null>(null)
 const loginPassword = ref('')
@@ -60,7 +62,36 @@ async function load() {
     loading.value = false
   }
 }
-onMounted(load)
+onMounted(async () => {
+  await load()
+  // Set just before the page reloads after a restore.
+  if (sessionStorage.getItem(RESTORED_KEY)) {
+    sessionStorage.removeItem(RESTORED_KEY)
+    notify(t('admin.restored'))
+  }
+})
+
+const RESTORED_KEY = 'backupRestored'
+const restoreFile = ref<File | null>(null)
+const confirmRestore = ref(false)
+const restoring = ref(false)
+const restoreError = ref('')
+
+/** Replaces everything with the backup, then reloads: settings, players and the login may all have changed. */
+async function restore() {
+  if (!restoreFile.value) return
+  restoring.value = true
+  restoreError.value = ''
+  try {
+    await api.restoreBackup(restoreFile.value)
+    sessionStorage.setItem(RESTORED_KEY, '1')
+    window.location.reload()
+  } catch (err) {
+    restoreError.value = errorMessage(err)
+    confirmRestore.value = false
+    restoring.value = false
+  }
+}
 
 async function logout() {
   loadError.value = ''
@@ -109,7 +140,8 @@ async function save(quiet = false): Promise<boolean> {
   }
 }
 
-/** Fetches the picture of every active game that has a link or online game link and no picture, one at a time. */
+/** One at a time: fetches the picture of every active game that has a link or online game link and no picture,
+ *  and, while downloads are on, downloads the pictures still shown from their websites. */
 async function fetchPictures() {
   // The server reads the saved FlareSolverr URL, so save what is on screen first.
   if (!(await save(true))) return
@@ -118,12 +150,14 @@ async function fetchPictures() {
   let skipped = 0
   let needsFlareSolverr = false
   try {
-    const games = (await api.listGames()).filter((g) => (g.link || g.online_game_url) && !g.image)
+    const toDownload = (g: Game) => form.value.download_images && !!g.image && g.image === g.image_source
+    const games = (await api.listGames()).filter((g) => ((g.link || g.online_game_url) && !g.image) || toDownload(g))
     progress.value = { done: 0, total: games.length }
     for (const g of games) {
       if (!alive) return
       try {
-        await api.fetchGameImage(g.id)
+        // fetch-image also downloads what it finds.
+        await (toDownload(g) ? api.downloadGameImage(g.id) : api.fetchGameImage(g.id))
       } catch (err) {
         // Keep going: other websites may not need FlareSolverr. Websites turned off are not failures.
         if (err instanceof ApiError && err.code === 'fetch_disabled') skipped++
@@ -272,6 +306,13 @@ async function fetchPictures() {
         <small v-if="fieldErrors.flaresolverr_url">{{ fieldMessage(fieldErrors.flaresolverr_url) }}</small>
         <small id="flaresolverr-help">{{ t('admin.flareSolverrHelp') }}</small>
       </label>
+      <fieldset>
+        <label>
+          <input v-model="form.download_images" type="checkbox" role="switch" aria-describedby="download-images-help" />
+          {{ t('admin.downloadImages') }}
+        </label>
+        <small id="download-images-help" class="muted">{{ t('admin.downloadImagesHelp') }}</small>
+      </fieldset>
       <button type="button" class="secondary" :aria-busy="!!progress" :disabled="!!progress" @click="fetchPictures">
         {{ t('admin.fetchPictures') }}
       </button>
@@ -284,6 +325,43 @@ async function fetchPictures() {
       </div>
       <p v-if="saveError" role="alert">{{ saveError }}</p>
     </form>
+    <section>
+      <header class="page-header">
+        <article class="title-card">
+          <h2>{{ t('admin.backupSection') }}</h2>
+        </article>
+      </header>
+      <details class="accordion">
+        <summary>{{ t('admin.backup') }}</summary>
+        <p class="muted">{{ t('admin.backupHelp') }}</p>
+        <a :href="api.backupUrl" download role="button" class="secondary">{{ t('admin.downloadBackup') }}</a>
+      </details>
+      <details class="accordion">
+        <summary>{{ t('admin.restore') }}</summary>
+        <p class="muted">{{ t('admin.restoreHelp') }}</p>
+        <label>
+          {{ t('admin.backupFile') }}
+          <input
+            type="file"
+            accept=".gz,.tgz,application/gzip"
+            @change="restoreFile = ($event.target as HTMLInputElement).files?.[0] ?? null"
+          />
+        </label>
+        <button type="button" class="danger" :disabled="!restoreFile" @click="confirmRestore = true">
+          {{ t('admin.restore') }}
+        </button>
+        <p v-if="restoreError" role="alert">{{ restoreError }}</p>
+      </details>
+    </section>
+    <ConfirmDialog
+      :open="confirmRestore"
+      :title="t('admin.restoreTitle')"
+      :message="t('admin.restoreMessage', { file: restoreFile?.name ?? '' })"
+      :confirm-label="t('admin.restore')"
+      :busy="restoring"
+      @cancel="confirmRestore = false"
+      @confirm="restore"
+    />
   </template>
   <AdminPasswordDialog ref="passwordDialog" :needs-current="!!status?.password_set" @changed="onPasswordChanged" />
 

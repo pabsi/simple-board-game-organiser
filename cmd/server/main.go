@@ -4,7 +4,8 @@
 //
 //	server [serve]      start the HTTP server (default)
 //	server healthcheck  exit 0 if the local server answers /healthz with 200
-//	server backup PATH  write a copy of the database (DB_PATH) to PATH
+//	server backup PATH  write a copy of the database (DB_PATH) to PATH, and of the
+//	                    downloaded game pictures to PATH-images
 package main
 
 import (
@@ -16,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -77,7 +79,10 @@ func serve(cfg config.Config) error {
 	defer conn.Close()
 	slog.Info("database ready", "path", cfg.DBPath)
 
-	handler, err := api.NewHandler(conn, web.SPAHandler(dist), cfg.FlareSolverrURL, cfg.AdminPassword)
+	if err := os.MkdirAll(imagesDir(cfg), 0o755); err != nil {
+		return fmt.Errorf("create images directory: %w", err)
+	}
+	handler, err := api.NewHandler(conn, web.SPAHandler(dist), imagesDir(cfg), cfg.FlareSolverrURL, cfg.AdminPassword)
 	if err != nil {
 		return err
 	}
@@ -141,8 +146,18 @@ func backup(cfg config.Config, path string) error {
 		return err
 	}
 	fmt.Println("backup written to", path)
+	if _, err := os.Stat(imagesDir(cfg)); errors.Is(err, os.ErrNotExist) {
+		return nil // no pictures downloaded yet
+	}
+	if err := os.CopyFS(path+"-images", os.DirFS(imagesDir(cfg))); err != nil {
+		return fmt.Errorf("back up game pictures: %w", err)
+	}
+	fmt.Println("game pictures written to", path+"-images")
 	return nil
 }
+
+// imagesDir holds the downloaded game pictures, next to the database (in Docker, the /data volume).
+func imagesDir(cfg config.Config) string { return filepath.Join(filepath.Dir(cfg.DBPath), "images") }
 
 // statusRecorder captures the response status for request logging.
 type statusRecorder struct {

@@ -14,8 +14,8 @@ func TestAdminSettings(t *testing.T) {
 	completeSetup(t, h, "Ana")
 	rec := do(t, h, http.MethodGet, "/api/admin/settings", nil)
 	expect(t, rec, http.StatusOK)
-	if got := decode[adminSettings](t, rec); got != (adminSettings{ZacatrusFetchMetadata: true, BGAFetchMetadata: true}) {
-		t.Fatalf("defaults = %+v, want BGG disabled with no key, other sources on", got)
+	if got := decode[adminSettings](t, rec); got != (adminSettings{ZacatrusFetchMetadata: true, BGAFetchMetadata: true, DownloadImages: true}) {
+		t.Fatalf("defaults = %+v, want BGG disabled with no key, other sources and downloads on", got)
 	}
 
 	expect(t, do(t, h, http.MethodPut, "/api/admin/settings", adminSettings{BGGEnabled: true, BGGAPIKey: "  abc  ", BGAFetchMetadata: true}), http.StatusOK)

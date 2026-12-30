@@ -1,6 +1,6 @@
 -- name: ListSessions :many
 -- Newest first. Every filter is optional (NULL = no filter).
-SELECT s.*, g.name AS game_name, g.image AS game_image
+SELECT s.*, g.name AS game_name, g.image AS game_image, g.image_file AS game_image_file
 FROM sessions s
 JOIN games g ON g.id = s.game_id
 WHERE (CAST(sqlc.narg(game_id) AS INTEGER) IS NULL OR s.game_id = sqlc.narg(game_id))
@@ -12,7 +12,7 @@ WHERE (CAST(sqlc.narg(game_id) AS INTEGER) IS NULL OR s.game_id = sqlc.narg(game
 ORDER BY s.played_on DESC, s.id DESC;
 
 -- name: GetSession :one
-SELECT s.*, g.name AS game_name, g.image AS game_image
+SELECT s.*, g.name AS game_name, g.image AS game_image, g.image_file AS game_image_file
 FROM sessions s
 JOIN games g ON g.id = s.game_id
 WHERE s.id = ?;
@@ -70,7 +70,7 @@ WITH per_game AS (
   WHERE sp.won = 1 AND s.played_on <= date('now')
   GROUP BY sp.member_id, s.game_id
 )
-SELECT pg.member_id, g.id AS game_id, g.name AS game_name, g.image AS game_image
+SELECT pg.member_id, g.id AS game_id, g.name AS game_name, g.image AS game_image, g.image_file AS game_image_file
 FROM per_game pg
 JOIN games g ON g.id = pg.game_id
 WHERE pg.wins = (SELECT MAX(o.wins) FROM per_game o WHERE o.member_id = pg.member_id)

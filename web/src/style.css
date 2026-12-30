@@ -1697,7 +1697,7 @@ button.small {
   }
 }
 
-/* Admin: bordered accordions (one per website, and Other players). */
+/* Bordered accordions: Admin (one per website, Other players) and the game form's Other data. */
 .accordion {
   margin-bottom: 0.75rem;
   padding: 0 var(--pico-spacing);

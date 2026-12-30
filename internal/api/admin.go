@@ -30,6 +30,8 @@ type adminSettings struct {
 	// "Fetch metadata if possible" per website; BGG has none, as it always wins.
 	ZacatrusFetchMetadata bool `json:"zacatrus_fetch_metadata"`
 	BGAFetchMetadata      bool `json:"bga_fetch_metadata"`
+	// Download game pictures and serve them from here; off shows the external URLs.
+	DownloadImages bool `json:"download_images"`
 }
 
 func (s *server) getAdminSettings(w http.ResponseWriter, r *http.Request) {
@@ -58,10 +60,19 @@ func (s *server) getAdminSettings(w http.ResponseWriter, r *http.Request) {
 		writeInternal(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, adminSettings{BGGEnabled: enabled == "true", BGGAPIKey: key, FlareSolverrURL: fs, ZacatrusFetchMetadata: zacatrus, BGAFetchMetadata: bga})
+	download, err := s.downloadImagesOn(r.Context())
+	if err != nil {
+		writeInternal(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, adminSettings{
+		BGGEnabled: enabled == "true", BGGAPIKey: key, FlareSolverrURL: fs,
+		ZacatrusFetchMetadata: zacatrus, BGAFetchMetadata: bga, DownloadImages: download,
+	})
 }
 
 // putAdminSettings replaces all admin settings. The key is kept when BGG is disabled.
+// Turning picture downloads off deletes the downloaded copies: games show their external pictures.
 func (s *server) putAdminSettings(w http.ResponseWriter, r *http.Request) {
 	var req adminSettings
 	if !decodeJSON(w, r, &req) {
@@ -90,6 +101,7 @@ func (s *server) putAdminSettings(w http.ResponseWriter, r *http.Request) {
 			settingFlareSolverrURL:                      req.FlareSolverrURL,
 			fetchMetadataSetting(scrape.SourceZacatrus): strconv.FormatBool(req.ZacatrusFetchMetadata),
 			fetchMetadataSetting(scrape.SourceBGA):      strconv.FormatBool(req.BGAFetchMetadata),
+			settingDownloadImages:                       strconv.FormatBool(req.DownloadImages),
 		} {
 			if err := q.SetSetting(r.Context(), sqlc.SetSettingParams{Key: key, Value: value}); err != nil {
 				return err
@@ -97,6 +109,9 @@ func (s *server) putAdminSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		return nil
 	})
+	if err == nil && !req.DownloadImages {
+		err = s.dropAllImageFiles(r.Context())
+	}
 	if err != nil {
 		writeInternal(w, r, err)
 		return

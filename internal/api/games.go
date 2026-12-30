@@ -40,7 +40,8 @@ type gameJSON struct {
 	EstMinutes   *int64   `json:"est_minutes"`
 	Link         *string  `json:"link"`
 	OnlineURL    *string  `json:"online_game_url"` // where the game is played online, e.g. Board Game Arena
-	Image        *string  `json:"image"`
+	Image        *string  `json:"image"`           // the picture to show: the local copy if downloaded, else the external URL
+	ImageSource  *string  `json:"image_source"`    // the external URL, as typed or fetched; what the form edits as "image"
 	Notes        *string  `json:"notes"`
 	OwnedBy      *int64   `json:"owned_by"` // a member's id; null when the game is yours
 	ArchivedAt   *string  `json:"archived_at"`
@@ -49,6 +50,8 @@ type gameJSON struct {
 	AvgMinutes   *int64   `json:"avg_minutes"`
 	AvgRating    *float64 `json:"avg_rating"`
 	RatingCount  int64    `json:"rating_count"`
+	// Set by POST and PATCH when the picture could not be downloaded: the external URL is shown instead.
+	ImageDownloadFailed bool `json:"image_download_failed,omitempty"`
 }
 
 // gameStats summarises a game's play sessions.
@@ -76,7 +79,8 @@ func toGameJSON(g sqlc.Game, st gameStats, rs ratingStats) gameJSON {
 		EstMinutes:   int64Ptr(g.EstMinutes),
 		Link:         stringPtr(g.Link),
 		OnlineURL:    stringPtr(g.OnlineGameUrl),
-		Image:        stringPtr(g.Image),
+		Image:        imageURL(g.Image, g.ImageFile),
+		ImageSource:  stringPtr(g.Image),
 		Notes:        stringPtr(g.Notes),
 		OwnedBy:      int64Ptr(g.OwnedBy),
 		ArchivedAt:   stringPtr(g.ArchivedAt),
@@ -526,7 +530,12 @@ func (s *server) createGame(w http.ResponseWriter, r *http.Request) {
 	case len(fields) > 0:
 		writeValidation(w, fields)
 	default:
-		writeJSON(w, http.StatusCreated, toGameJSON(s.autoFetchImage(r, created), gameStats{}, ratingStats{}))
+		extendWriteDeadline(w, autoFetchImageTimeout+downloadImageTimeout+5*time.Second)
+		created = s.autoFetchImage(r, created)
+		failed := s.storeGameImage(r.Context(), &created)
+		out := toGameJSON(created, gameStats{}, ratingStats{})
+		out.ImageDownloadFailed = failed
+		writeJSON(w, http.StatusCreated, out)
 	}
 }
 
@@ -543,6 +552,7 @@ func (s *server) updateGame(w http.ResponseWriter, r *http.Request) {
 
 	var (
 		updated sqlc.Game
+		old     sqlc.Game
 		stats   gameStats
 		ratings ratingStats
 		fields  map[string]string
@@ -555,11 +565,16 @@ func (s *server) updateGame(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
+		old = g
 		v := sqlc.UpdateGameParams{
 			ID: g.ID, Name: g.Name, Labels: g.Labels, MinPlayers: g.MinPlayers, MaxPlayers: g.MaxPlayers,
-			EstMinutes: g.EstMinutes, Link: g.Link, OnlineGameUrl: g.OnlineGameUrl, Image: g.Image, Notes: g.Notes, OwnedBy: g.OwnedBy, ArchivedAt: g.ArchivedAt,
+			EstMinutes: g.EstMinutes, Link: g.Link, OnlineGameUrl: g.OnlineGameUrl, Image: g.Image, ImageFile: g.ImageFile,
+			Notes: g.Notes, OwnedBy: g.OwnedBy, ArchivedAt: g.ArchivedAt,
 		}
 		in.apply(&v)
+		if v.Image != g.Image {
+			v.ImageFile = sql.NullString{} // the local copy is of the old picture
+		}
 		fields = validateGame(v)
 		if err := checkOwner(r, q, v.OwnedBy, g.OwnedBy, fields); err != nil || len(fields) > 0 {
 			return err
@@ -586,7 +601,15 @@ func (s *server) updateGame(w http.ResponseWriter, r *http.Request) {
 	case len(fields) > 0:
 		writeValidation(w, fields)
 	default:
-		writeJSON(w, http.StatusOK, toGameJSON(updated, stats, ratings))
+		var failed bool
+		if updated.Image != old.Image { // only a new picture is downloaded: other edits stay quick
+			extendWriteDeadline(w, downloadImageTimeout+5*time.Second)
+			failed = s.storeGameImage(r.Context(), &updated)
+			s.removeIfUnused(r.Context(), old.ImageFile)
+		}
+		out := toGameJSON(updated, stats, ratings)
+		out.ImageDownloadFailed = failed
+		writeJSON(w, http.StatusOK, out)
 	}
 }
 
@@ -601,12 +624,15 @@ func (s *server) deleteGame(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "game_not_found", "game not found")
 		return
 	}
+	var imageFile sql.NullString
 	err := s.inTx(r.Context(), func(q *sqlc.Queries) error {
-		if _, err := q.GetGame(r.Context(), id); errors.Is(err, sql.ErrNoRows) {
+		g, err := q.GetGame(r.Context(), id)
+		if errors.Is(err, sql.ErrNoRows) {
 			return errNotFound
 		} else if err != nil {
 			return err
 		}
+		imageFile = g.ImageFile
 		n, err := q.CountGameSessions(r.Context(), id)
 		if err != nil {
 			return err
@@ -627,6 +653,7 @@ func (s *server) deleteGame(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		writeInternal(w, r, err)
 	default:
+		s.removeIfUnused(r.Context(), imageFile)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -705,8 +732,7 @@ func (s *server) fetchGameImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Error ignored: without deadline support the server's WriteTimeout applies.
-	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(fetchImageTimeout + 5*time.Second))
+	extendWriteDeadline(w, fetchImageTimeout+downloadImageTimeout+5*time.Second)
 	ctx, cancel := context.WithTimeout(r.Context(), fetchImageTimeout)
 	defer cancel()
 	var image string
@@ -731,7 +757,8 @@ func (s *server) fetchGameImage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, "image_fetch_failed", "could not get the picture from the website")
 		return
 	}
-	n, err := s.q.SetGameImage(r.Context(), sqlc.SetGameImageParams{Image: sql.NullString{String: image, Valid: true}, ID: id, Link: g.Link, OnlineGameUrl: g.OnlineGameUrl})
+	img := sql.NullString{String: image, Valid: true}
+	n, err := s.q.SetGameImage(r.Context(), sqlc.SetGameImageParams{Image: img, ID: id, Link: g.Link, OnlineGameUrl: g.OnlineGameUrl})
 	if err != nil {
 		writeInternal(w, r, err)
 		return
@@ -740,7 +767,11 @@ func (s *server) fetchGameImage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "game_changed", "the game changed while its picture was being fetched")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"image": image})
+	oldFile := g.ImageFile
+	g.Image, g.ImageFile = img, sql.NullString{} // as SetGameImage left it
+	s.storeGameImage(r.Context(), &g)            // a failed download still leaves the fetched external picture
+	s.removeIfUnused(r.Context(), oldFile)       // after storing: the same picture keeps its file
+	writeJSON(w, http.StatusOK, map[string]*string{"image": imageURL(g.Image, g.ImageFile)})
 }
 
 // fetchLinks returns the game's links to fetch its picture from, in order, or the
