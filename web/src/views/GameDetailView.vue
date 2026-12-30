@@ -56,7 +56,9 @@ const confirmDelete = ref(false)
 const deleting = ref(false)
 /** Set by the game form after creating this game; cleared so reload or Back don't show it again. */
 const added = ref(history.state?.added === true)
-if (added.value) history.replaceState({ ...history.state, added: false }, '')
+/** Set by the game form when the picture could not be downloaded; stays until the user leaves. */
+const imageDownloadFailed = history.state?.imageDownloadFailed === true
+if (added.value || imageDownloadFailed) history.replaceState({ ...history.state, added: false, imageDownloadFailed: false }, '')
 const hideAdded = setTimeout(() => (added.value = false), 5000) // as the Admin page's NOTICE_MS
 onUnmounted(() => clearTimeout(hideAdded))
 
@@ -155,6 +157,7 @@ async function remove() {
           <RouterLink v-if="isAdmin" to="/games/new" role="button">{{ t('games.addAnother') }}</RouterLink>
         </article>
       </Transition>
+      <article v-if="imageDownloadFailed" class="notice" role="status">{{ t('games.imageDownloadFailed') }}</article>
       <article class="title-card game-title">
         <hgroup>
           <h1>{{ game.name }}</h1>

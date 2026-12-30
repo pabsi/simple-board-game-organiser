@@ -37,9 +37,9 @@ generate: ## Generate Go code from SQL with sqlc (runs in Docker)
 dev: web-stub dev-db ## Copy the Docker database, then run Go API (:8081) and Vite dev server (:5173)
 	$(MAKE) -j2 dev-api dev-web
 
-# shortcut: each run leaves a small snapshot in the container's /tmp (distroless has no rm);
-# they go away when the container is recreated (make docker).
-dev-db: ## Replace data/dev.db with a copy of the Docker app's database (if it is running)
+# shortcut: each run leaves a small snapshot (and a copy of the pictures) in the container's /tmp
+# (distroless has no rm); they go away when the container is recreated (make docker).
+dev-db: ## Replace data/dev.db and data/images with a copy of the Docker app's data (if it is running)
 	@mkdir -p $(dir $(DEV_DB_PATH))
 	@if [ -n "$$(docker compose ps -q --status running app 2>/dev/null)" ]; then \
 		snap=/tmp/dev-snapshot-$$(date +%s).db; \
@@ -47,7 +47,9 @@ dev-db: ## Replace data/dev.db with a copy of the Docker app's database (if it i
 		docker compose cp app:$$snap $(DEV_DB_PATH).tmp >/dev/null 2>&1 && \
 		rm -f $(DEV_DB_PATH)-wal $(DEV_DB_PATH)-shm && \
 		mv $(DEV_DB_PATH).tmp $(DEV_DB_PATH) && \
-		echo "dev-db: copied the Docker app's database into $(DEV_DB_PATH)"; \
+		rm -rf $(dir $(DEV_DB_PATH))images && \
+		{ docker compose cp app:$$snap-images $(dir $(DEV_DB_PATH))images >/dev/null 2>&1 || true; } && \
+		echo "dev-db: copied the Docker app's database and pictures into $(dir $(DEV_DB_PATH))"; \
 	else \
 		echo "dev-db: the Docker app is not running; keeping $(DEV_DB_PATH)"; \
 	fi
@@ -59,7 +61,9 @@ prod-snapshot:
 	@snap=/tmp/snapshot-$$(date +%s%N).db; \
 	docker compose exec -T app /app backup $$snap >/dev/null && \
 	docker compose cp app:$$snap $(PROD_SNAPSHOT).tmp >/dev/null 2>&1 && \
-	mv $(PROD_SNAPSHOT).tmp $(PROD_SNAPSHOT)
+	mv $(PROD_SNAPSHOT).tmp $(PROD_SNAPSHOT) && \
+	rm -rf $(BACKUP_DIR)/.prod-images && \
+	{ docker compose cp app:$$snap-images $(BACKUP_DIR)/.prod-images >/dev/null 2>&1 || true; }
 
 # $(1): file name suffix; $(2): tables, in insert order. Each file replaces its tables' rows.
 define dump
@@ -74,8 +78,12 @@ endef
 backup: backup-games backup-members backup-sessions ## Back up the Docker app's data to backups/<date>-*.sql
 	$(call dump,settings,settings)
 
-backup-games: prod-snapshot ## Back up only the games
+backup-games: prod-snapshot ## Back up only the games, and their downloaded pictures to backups/<date>-images
 	$(call dump,games,games)
+	@rm -rf $(BACKUP_DIR)/$(TODAY)-images
+	@if [ -d $(BACKUP_DIR)/.prod-images ]; then \
+		cp -r $(BACKUP_DIR)/.prod-images $(BACKUP_DIR)/$(TODAY)-images && echo "backup: wrote $(BACKUP_DIR)/$(TODAY)-images"; \
+	fi
 
 backup-members: prod-snapshot ## Back up only the members (players)
 	$(call dump,members,members)
@@ -83,8 +91,10 @@ backup-members: prod-snapshot ## Back up only the members (players)
 backup-sessions: prod-snapshot ## Back up only sessions, their players and winners, and ratings
 	$(call dump,sessions,sessions session_players ratings)
 
-# Applies the date's files to a fresh snapshot, checks it, then swaps it in while the app is stopped.
-# shortcut: writes made between the snapshot and the stop are lost; fine for a home app.
+# Applies the date's files to a fresh snapshot, checks it, then swaps it in while the app is stopped,
+# adding the date's pictures, if any, to the app's.
+# shortcut: writes made between the snapshot and the stop are lost, and pictures no game uses any more
+# stay on disk; fine for a home app.
 restore-db: ## Restore backups/<date>-*.sql into the Docker app: make restore-db 2026-12-04
 	@test -n "$(DATE)" || { echo "usage: make restore-db YYYY-MM-DD" >&2; exit 1; }
 	@ls $(BACKUP_DIR)/$(DATE)-*.sql >/dev/null 2>&1 || { echo "restore-db: no $(BACKUP_DIR)/$(DATE)-*.sql files" >&2; exit 1; }
@@ -101,7 +111,8 @@ restore-db: ## Restore backups/<date>-*.sql into the Docker app: make restore-db
 	@test -z "$$(sqlite3 $(PROD_SNAPSHOT) 'PRAGMA foreign_key_check')" || { echo "restore-db: the result has rows pointing at missing games, members or sessions; nothing was changed" >&2; exit 1; }
 	docker compose stop app
 	@docker run --rm --volumes-from "$$(docker compose ps -aq app)" -v "$(CURDIR)/$(BACKUP_DIR)":/backup:ro alpine:3 \
-		sh -c 'rm -f /data/app.db-wal /data/app.db-shm && cp /backup/.prod.db /data/app.db && chown 65532:65532 /data/app.db'; \
+		sh -c 'rm -f /data/app.db-wal /data/app.db-shm && cp /backup/.prod.db /data/app.db && chown 65532:65532 /data/app.db && \
+			if [ -d /backup/$(DATE)-images ]; then mkdir -p /data/images && cp -r /backup/$(DATE)-images/. /data/images/ && chown -R 65532:65532 /data/images; fi'; \
 	status=$$?; docker compose start app; exit $$status
 	@echo "restore-db: restored $(DATE); the previous data is in $(BACKUP_DIR)/pre-restore-*.db"
 

@@ -44,6 +44,9 @@ export const api = {
     request<void>('PUT', '/api/admin/password', { current_password: currentPassword, new_password: newPassword }),
   getAdminSettings: () => request<AdminSettings>('GET', '/api/admin/settings'),
   saveAdminSettings: (settings: AdminSettings) => request<AdminSettings>('PUT', '/api/admin/settings', settings),
+  /** Downloaded by the browser itself: a link to it saves the file. */
+  backupUrl: '/api/admin/backup',
+  restoreBackup: (file: File) => request<void>('POST', '/api/admin/restore', file),
 
   listMembers: (archived?: boolean) => request<Member[]>('GET', `/api/members${queryString({ archived })}`),
   createMember: (input: MemberInput) => request<Member>('POST', '/api/members', input),
@@ -56,6 +59,7 @@ export const api = {
   updateGame: (id: number, input: GameInput) => request<Game>('PATCH', `/api/games/${id}`, input),
   deleteGame: (id: number) => request<void>('DELETE', `/api/games/${id}`),
   fetchGameImage: (id: number) => request<{ image: string }>('POST', `/api/games/${id}/fetch-image`),
+  downloadGameImage: (id: number) => request<{ image: string }>('POST', `/api/games/${id}/download-image`),
   listGameLabels: (q = '') => request<string[]>('GET', `/api/game-labels${queryString({ q })}`),
 
   listSessions: (query: SessionListQuery = {}) =>

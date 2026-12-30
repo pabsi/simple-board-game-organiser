@@ -31,8 +31,12 @@ export interface Game {
   link: string | null
   /** Where the game is played online, usually its Board Game Arena page. */
   online_game_url: string | null
-  /** Picture URL (https), usually from BoardGameGeek; shown from the remote site. */
+  /** The picture to show: its copy on this server ("/images/…") when downloaded, else image_source. */
   image: string | null
+  /** The picture's https URL, usually from BoardGameGeek: what the form edits (as GameInput.image). */
+  image_source: string | null
+  /** Only from create and update: the picture could not be downloaded, so it is shown from its website. */
+  image_download_failed?: boolean
   notes: string | null
   /** The owning member's id, or null when the game is yours. */
   owned_by: number | null
@@ -173,4 +177,6 @@ export interface AdminSettings {
   /** "Fetch metadata if possible" per website; BGG has none, as it always wins. */
   zacatrus_fetch_metadata: boolean
   bga_fetch_metadata: boolean
+  /** Download game pictures and serve them from this server; off shows them from their websites. */
+  download_images: boolean
 }

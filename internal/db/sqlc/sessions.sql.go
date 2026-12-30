@@ -69,7 +69,7 @@ func (q *Queries) DeleteSessionPlayers(ctx context.Context, sessionID int64) err
 }
 
 const getSession = `-- name: GetSession :one
-SELECT s.id, s.game_id, s.played_on, s.duration_minutes, s.notes, s.created_at, g.name AS game_name, g.image AS game_image
+SELECT s.id, s.game_id, s.played_on, s.duration_minutes, s.notes, s.created_at, g.name AS game_name, g.image AS game_image, g.image_file AS game_image_file
 FROM sessions s
 JOIN games g ON g.id = s.game_id
 WHERE s.id = ?
@@ -84,6 +84,7 @@ type GetSessionRow struct {
 	CreatedAt       string
 	GameName        string
 	GameImage       sql.NullString
+	GameImageFile   sql.NullString
 }
 
 func (q *Queries) GetSession(ctx context.Context, id int64) (GetSessionRow, error) {
@@ -98,6 +99,7 @@ func (q *Queries) GetSession(ctx context.Context, id int64) (GetSessionRow, erro
 		&i.CreatedAt,
 		&i.GameName,
 		&i.GameImage,
+		&i.GameImageFile,
 	)
 	return i, err
 }
@@ -196,7 +198,7 @@ func (q *Queries) ListSessionPlayers(ctx context.Context, sessionID int64) ([]Li
 }
 
 const listSessions = `-- name: ListSessions :many
-SELECT s.id, s.game_id, s.played_on, s.duration_minutes, s.notes, s.created_at, g.name AS game_name, g.image AS game_image
+SELECT s.id, s.game_id, s.played_on, s.duration_minutes, s.notes, s.created_at, g.name AS game_name, g.image AS game_image, g.image_file AS game_image_file
 FROM sessions s
 JOIN games g ON g.id = s.game_id
 WHERE (CAST(?1 AS INTEGER) IS NULL OR s.game_id = ?1)
@@ -224,6 +226,7 @@ type ListSessionsRow struct {
 	CreatedAt       string
 	GameName        string
 	GameImage       sql.NullString
+	GameImageFile   sql.NullString
 }
 
 // Newest first. Every filter is optional (NULL = no filter).
@@ -250,6 +253,7 @@ func (q *Queries) ListSessions(ctx context.Context, arg ListSessionsParams) ([]L
 			&i.CreatedAt,
 			&i.GameName,
 			&i.GameImage,
+			&i.GameImageFile,
 		); err != nil {
 			return nil, err
 		}
@@ -324,7 +328,7 @@ WITH per_game AS (
   WHERE sp.won = 1 AND s.played_on <= date('now')
   GROUP BY sp.member_id, s.game_id
 )
-SELECT pg.member_id, g.id AS game_id, g.name AS game_name, g.image AS game_image
+SELECT pg.member_id, g.id AS game_id, g.name AS game_name, g.image AS game_image, g.image_file AS game_image_file
 FROM per_game pg
 JOIN games g ON g.id = pg.game_id
 WHERE pg.wins = (SELECT MAX(o.wins) FROM per_game o WHERE o.member_id = pg.member_id)
@@ -332,10 +336,11 @@ ORDER BY pg.member_id, g.name
 `
 
 type ScoreboardTopGamesRow struct {
-	MemberID  int64
-	GameID    int64
-	GameName  string
-	GameImage sql.NullString
+	MemberID      int64
+	GameID        int64
+	GameName      string
+	GameImage     sql.NullString
+	GameImageFile sql.NullString
 }
 
 // R12: per member, the game(s) they have won most often; ties return each game. Played sessions only (R13).
@@ -353,6 +358,7 @@ func (q *Queries) ScoreboardTopGames(ctx context.Context) ([]ScoreboardTopGamesR
 			&i.GameID,
 			&i.GameName,
 			&i.GameImage,
+			&i.GameImageFile,
 		); err != nil {
 			return nil, err
 		}

@@ -2,8 +2,10 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -19,7 +21,13 @@ var stubSPA = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 const testAdminPassword = "secret"
 
 // Full-strength hashing would make each test take a fraction of a second.
-func init() { pbkdf2Iterations = 1 }
+// Tests never download pictures from the internet: those that do swap downloadImage again.
+func init() {
+	pbkdf2Iterations = 1
+	downloadImage = func(context.Context, string) ([]byte, string, error) {
+		return nil, "", errors.New("no downloads in tests")
+	}
+}
 
 // newTestHandler returns an API handler backed by a fresh in-memory database,
 // logged in as admin (see newTestEnv).
@@ -39,7 +47,7 @@ func newTestEnv(t *testing.T) (http.Handler, *sql.DB) {
 
 func newRawHandler(t *testing.T, conn *sql.DB, flareSolverrURL, adminPassword string) http.Handler {
 	t.Helper()
-	h, err := NewHandler(conn, stubSPA, flareSolverrURL, adminPassword)
+	h, err := NewHandler(conn, stubSPA, t.TempDir(), flareSolverrURL, adminPassword)
 	if err != nil {
 		t.Fatal(err)
 	}

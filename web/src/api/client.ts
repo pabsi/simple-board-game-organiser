@@ -11,13 +11,15 @@ export class ApiError extends Error {
   }
 }
 
+/** body is sent as JSON, except a Blob (a backup file), sent as it is. */
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const blob = body instanceof Blob
   let res: Response
   try {
     res = await fetch(path, {
       method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined ? undefined : { 'Content-Type': blob ? 'application/gzip' : 'application/json' },
+      body: body === undefined ? undefined : blob ? body : JSON.stringify(body),
     })
   } catch (err) {
     throw new ApiError(0, 'network_error', String(err))

@@ -30,6 +30,7 @@ export default defineConfig({
     proxy: {
       '/api': { target: backend },
       '/healthz': { target: backend },
+      '/images': { target: backend },
     },
   },
 })

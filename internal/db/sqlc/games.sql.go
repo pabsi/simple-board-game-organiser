@@ -10,6 +10,24 @@ import (
 	"database/sql"
 )
 
+const clearAllGameImageFiles = `-- name: ClearAllGameImageFiles :exec
+UPDATE games SET image_file = NULL WHERE image_file IS NOT NULL
+`
+
+func (q *Queries) ClearAllGameImageFiles(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, clearAllGameImageFiles)
+	return err
+}
+
+const clearGameImageFile = `-- name: ClearGameImageFile :exec
+UPDATE games SET image_file = NULL WHERE image_file = ?
+`
+
+func (q *Queries) ClearGameImageFile(ctx context.Context, imageFile sql.NullString) error {
+	_, err := q.db.ExecContext(ctx, clearGameImageFile, imageFile)
+	return err
+}
+
 const countGameSessions = `-- name: CountGameSessions :one
 SELECT COUNT(*) FROM sessions WHERE game_id = ?
 `
@@ -21,10 +39,21 @@ func (q *Queries) CountGameSessions(ctx context.Context, gameID int64) (int64, e
 	return count, err
 }
 
+const countGamesWithImageFile = `-- name: CountGamesWithImageFile :one
+SELECT COUNT(*) FROM games WHERE image_file = ?
+`
+
+func (q *Queries) CountGamesWithImageFile(ctx context.Context, imageFile sql.NullString) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countGamesWithImageFile, imageFile)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createGame = `-- name: CreateGame :one
 INSERT INTO games (name, labels, min_players, max_players, est_minutes, link, online_game_url, image, notes, owned_by)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, name, labels, min_players, max_players, est_minutes, link, notes, archived_at, image, owned_by, online_game_url
+RETURNING id, name, labels, min_players, max_players, est_minutes, link, notes, archived_at, image, owned_by, online_game_url, image_file
 `
 
 type CreateGameParams struct {
@@ -67,6 +96,7 @@ func (q *Queries) CreateGame(ctx context.Context, arg CreateGameParams) (Game, e
 		&i.Image,
 		&i.OwnedBy,
 		&i.OnlineGameUrl,
+		&i.ImageFile,
 	)
 	return i, err
 }
@@ -134,7 +164,7 @@ func (q *Queries) GameSessionStats(ctx context.Context) ([]GameSessionStatsRow, 
 }
 
 const getGame = `-- name: GetGame :one
-SELECT id, name, labels, min_players, max_players, est_minutes, link, notes, archived_at, image, owned_by, online_game_url FROM games WHERE id = ?
+SELECT id, name, labels, min_players, max_players, est_minutes, link, notes, archived_at, image, owned_by, online_game_url, image_file FROM games WHERE id = ?
 `
 
 func (q *Queries) GetGame(ctx context.Context, id int64) (Game, error) {
@@ -153,6 +183,7 @@ func (q *Queries) GetGame(ctx context.Context, id int64) (Game, error) {
 		&i.Image,
 		&i.OwnedBy,
 		&i.OnlineGameUrl,
+		&i.ImageFile,
 	)
 	return i, err
 }
@@ -176,6 +207,33 @@ func (q *Queries) GetGameSessionStats(ctx context.Context, gameID int64) (GetGam
 	var i GetGameSessionStatsRow
 	err := row.Scan(&i.SessionCount, &i.LastPlayedOn, &i.AvgMinutes)
 	return i, err
+}
+
+const listGameImageFiles = `-- name: ListGameImageFiles :many
+SELECT DISTINCT image_file FROM games WHERE image_file IS NOT NULL
+`
+
+func (q *Queries) ListGameImageFiles(ctx context.Context) ([]sql.NullString, error) {
+	rows, err := q.db.QueryContext(ctx, listGameImageFiles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []sql.NullString{}
+	for rows.Next() {
+		var image_file sql.NullString
+		if err := rows.Scan(&image_file); err != nil {
+			return nil, err
+		}
+		items = append(items, image_file)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listGameLabels = `-- name: ListGameLabels :many
@@ -207,7 +265,7 @@ func (q *Queries) ListGameLabels(ctx context.Context, excludeID int64) ([]sql.Nu
 }
 
 const listGames = `-- name: ListGames :many
-SELECT id, name, labels, min_players, max_players, est_minutes, link, notes, archived_at, image, owned_by, online_game_url FROM games ORDER BY name
+SELECT id, name, labels, min_players, max_players, est_minutes, link, notes, archived_at, image, owned_by, online_game_url, image_file FROM games ORDER BY name
 `
 
 func (q *Queries) ListGames(ctx context.Context) ([]Game, error) {
@@ -232,6 +290,7 @@ func (q *Queries) ListGames(ctx context.Context) ([]Game, error) {
 			&i.Image,
 			&i.OwnedBy,
 			&i.OnlineGameUrl,
+			&i.ImageFile,
 		); err != nil {
 			return nil, err
 		}
@@ -247,7 +306,7 @@ func (q *Queries) ListGames(ctx context.Context) ([]Game, error) {
 }
 
 const setGameImage = `-- name: SetGameImage :execrows
-UPDATE games SET image = ? WHERE id = ? AND link IS ? AND online_game_url IS ?
+UPDATE games SET image = ?, image_file = NULL WHERE id = ? AND link IS ? AND online_game_url IS ?
 `
 
 type SetGameImageParams struct {
@@ -257,7 +316,7 @@ type SetGameImageParams struct {
 	OnlineGameUrl sql.NullString
 }
 
-// Only while the links are the ones the picture was fetched from.
+// Only while the links are the ones the picture was fetched from. A new picture drops the local copy.
 func (q *Queries) SetGameImage(ctx context.Context, arg SetGameImageParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setGameImage,
 		arg.Image,
@@ -271,12 +330,31 @@ func (q *Queries) SetGameImage(ctx context.Context, arg SetGameImageParams) (int
 	return result.RowsAffected()
 }
 
+const setGameImageFile = `-- name: SetGameImageFile :execrows
+UPDATE games SET image_file = ? WHERE id = ? AND image IS ?
+`
+
+type SetGameImageFileParams struct {
+	ImageFile sql.NullString
+	ID        int64
+	Image     sql.NullString
+}
+
+// Only while the picture is still the one downloaded.
+func (q *Queries) SetGameImageFile(ctx context.Context, arg SetGameImageFileParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setGameImageFile, arg.ImageFile, arg.ID, arg.Image)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const updateGame = `-- name: UpdateGame :one
 UPDATE games
 SET name = ?, labels = ?, min_players = ?, max_players = ?, est_minutes = ?,
-    link = ?, online_game_url = ?, image = ?, notes = ?, owned_by = ?, archived_at = ?
+    link = ?, online_game_url = ?, image = ?, image_file = ?, notes = ?, owned_by = ?, archived_at = ?
 WHERE id = ?
-RETURNING id, name, labels, min_players, max_players, est_minutes, link, notes, archived_at, image, owned_by, online_game_url
+RETURNING id, name, labels, min_players, max_players, est_minutes, link, notes, archived_at, image, owned_by, online_game_url, image_file
 `
 
 type UpdateGameParams struct {
@@ -288,6 +366,7 @@ type UpdateGameParams struct {
 	Link          sql.NullString
 	OnlineGameUrl sql.NullString
 	Image         sql.NullString
+	ImageFile     sql.NullString
 	Notes         sql.NullString
 	OwnedBy       sql.NullInt64
 	ArchivedAt    sql.NullString
@@ -304,6 +383,7 @@ func (q *Queries) UpdateGame(ctx context.Context, arg UpdateGameParams) (Game, e
 		arg.Link,
 		arg.OnlineGameUrl,
 		arg.Image,
+		arg.ImageFile,
 		arg.Notes,
 		arg.OwnedBy,
 		arg.ArchivedAt,
@@ -323,6 +403,7 @@ func (q *Queries) UpdateGame(ctx context.Context, arg UpdateGameParams) (Game, e
 		&i.Image,
 		&i.OwnedBy,
 		&i.OnlineGameUrl,
+		&i.ImageFile,
 	)
 	return i, err
 }
