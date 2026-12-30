@@ -169,8 +169,72 @@ table.compact .actions {
   margin: 0;
 }
 
-.players-table th:first-child {
-  width: 35%;
+/* Actions at the table's right end. */
+.players-table th:last-child {
+  text-align: right;
+}
+
+.players-table td:last-child .actions {
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+}
+
+/* The squeezed cell would otherwise split 👪➖ onto two lines. */
+.players-table .icon-button {
+  white-space: nowrap;
+}
+
+/* The name takes the free width; a name too long for it ends in an ellipsis instead of wrapping. */
+.players-table .name-cell {
+  width: 100%;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 576px) {
+  .players-table :is(th, td) {
+    padding-inline: 0.25rem;
+  }
+
+  .players-table td:last-child .actions {
+    gap: 0.25rem;
+  }
+}
+
+/* Header-less colour column, only as wide as its swatch. */
+.players-table .swatch-cell {
+  width: 1%;
+  padding-inline-end: 0.5rem;
+}
+
+/* A colour input drawn as a round dot. */
+table.compact input.color-swatch {
+  display: inline-block;
+  appearance: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 50%;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+input.color-swatch::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+input.color-swatch::-webkit-color-swatch {
+  border: none;
+  border-radius: 50%;
+}
+
+input.color-swatch::-moz-color-swatch {
+  border: none;
+  border-radius: 50%;
 }
 
 /* Renaming keeps the row's height and the column's width: the field shrinks to fit, as tall as the buttons. */
@@ -328,6 +392,36 @@ tr.is-archived td:not(:last-child) {
 
 .title-card .actions {
   margin-left: auto;
+}
+
+/* Game page: the icons stay on the title's line, on the right; a long name wraps instead. */
+.page-header > .title-card.game-title {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.game-title hgroup {
+  flex: 1 1 auto;
+}
+
+.game-title h1 {
+  overflow-wrap: break-word;
+}
+
+.game-title .actions {
+  flex: none;
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 576px) {
+  .game-title .icon-button {
+    font-size: 1.2rem;
+    padding: 0.2rem 0.3rem;
+  }
+
+  .game-title .actions {
+    gap: 0.25rem;
+  }
 }
 
 .icon-button {
@@ -662,6 +756,95 @@ dl.details dt {
 
 dl.details dd {
   margin: 0;
+}
+
+/* Game page: the details beside the cover. */
+.game-overview {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pico-spacing) 2rem;
+  margin-bottom: var(--pico-spacing);
+}
+
+/* The cover centred, uncropped, in a square box styled like the games grid's cards. */
+.cover-box {
+  flex: none;
+  box-sizing: content-box;
+  width: 256px;
+  height: 256px;
+  padding: 1rem;
+  border-radius: 1.25rem;
+  background: var(--pico-color-slate-50);
+  /* The games grid's hover shadow, always shown. */
+  box-shadow: 0 0 12px rgb(0 0 0 / 25%);
+}
+
+[data-theme='dark'] .cover-box {
+  background: var(--pico-color-slate-850);
+}
+
+.cover-box img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+@media (max-width: 576px) {
+  .cover-box {
+    width: 128px;
+    height: 128px;
+  }
+}
+
+.game-overview dl {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+dl.icon-details {
+  gap: 0.5rem 0.75rem;
+}
+
+/* The labels row's 🏷️ keeps Pico's tooltip, without its underline. */
+dl.icon-details dt[data-tooltip] {
+  border-bottom: none;
+}
+
+@media (max-width: 900px) {
+  .game-overview {
+    gap: 1rem;
+  }
+
+  /* Two rows of four, each an emoji over its value. The row is set and the column
+     left to auto-placement, which puts each item in the next free column of its row. */
+  .game-overview dl {
+    grid-template-columns: repeat(4, auto);
+    gap: 0.25rem 0.75rem;
+    justify-items: center;
+    text-align: center;
+  }
+
+  .game-overview dt:nth-of-type(-n + 4) {
+    grid-row: 1;
+  }
+
+  .game-overview dd:nth-of-type(-n + 4) {
+    grid-row: 2;
+  }
+
+  .game-overview dt:nth-of-type(n + 5) {
+    grid-row: 3;
+    margin-top: 0.5rem;
+  }
+
+  .game-overview dd:nth-of-type(n + 5) {
+    grid-row: 4;
+  }
+
+  .game-overview dl dt {
+    font-weight: normal;
+  }
 }
 
 .notes {
@@ -1291,8 +1474,9 @@ button.small {
   position: relative;
 }
 
-/* Games table: sortable headers look like plain header text. */
-.sort-header {
+/* Games table: sortable headers look like plain header text. Also the game page's rating, which opens the ratings. */
+.sort-header,
+.rating-button {
   width: auto;
   margin: 0;
   padding: 0;
@@ -1303,7 +1487,13 @@ button.small {
   text-align: left;
 }
 
-.sort-header:hover {
+/* Pico sets --pico-color to the button's (white) text; the rating's number uses it. */
+.rating-button {
+  --pico-color: inherit;
+}
+
+.sort-header:hover,
+.rating-button:hover {
   text-decoration: underline;
 }
 

@@ -79,7 +79,7 @@ Requires Go 1.26+, Node.js 22.12+ (Vite 8) and GNU Make.
 
 ```sh
 make web-install   # install frontend dependencies
-make dev           # copy the Docker app's data, then Go API on :8081 + Vite on :5173 (open :5173)
+make dev           # copy the Docker app's data, then Go API on :8081 + Vite on :5173 (open :5173, also from LAN devices)
 make dev-db        # only refresh data/dev.db from the Docker app
 make test          # go vet + go test (against in-memory SQLite)
 make generate      # regenerate Go code from internal/db/queries/*.sql (sqlc, via Docker)

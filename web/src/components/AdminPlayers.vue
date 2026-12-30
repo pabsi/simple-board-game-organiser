@@ -2,12 +2,11 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, ApiError, type Member, type MemberPatch } from '../api'
-import ColorDot from './ColorDot.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
 import { nextColor } from '../colors'
 import { useErrorMessages } from '../errors'
 
-const { t, d } = useI18n()
+const { t } = useI18n()
 const { errorMessage, fieldMessage } = useErrorMessages()
 
 const members = ref<Member[]>([])
@@ -164,18 +163,27 @@ onMounted(load)
       <!-- Active family always shown; other and archived players folded in accordions. -->
       <component :is="g.folded ? 'details' : 'div'" v-for="g in groups" :key="g.key" :class="{ accordion: g.folded }">
         <summary v-if="g.folded">{{ g.title }}</summary>
-        <table class="responsive compact players-table">
+        <!-- Not .responsive: one line per player, also on phones. -->
+        <table class="compact players-table">
           <thead>
             <tr>
+              <th scope="col" class="swatch-cell"><span class="visually-hidden">{{ t('members.color') }}</span></th>
               <th scope="col">{{ t('members.name') }}</th>
-              <th scope="col">{{ t('members.color') }}</th>
-              <th scope="col">{{ t('members.status') }}</th>
               <th scope="col">{{ t('common.actions') }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="m in g.members" :key="m.id" :class="{ 'is-archived': m.archived_at }">
-              <td>
+              <td class="swatch-cell">
+                <input
+                  type="color"
+                  class="color-swatch"
+                  :value="m.color ?? '#888888'"
+                  :aria-label="t('members.colorFor', { name: m.name })"
+                  @change="patch(m, { color: ($event.target as HTMLInputElement).value })"
+                />
+              </td>
+              <td class="name-cell">
                 <form v-if="editingId === m.id" class="form-row" @submit.prevent="saveEdit(m)">
                   <label class="grow">
                     <input
@@ -193,21 +201,7 @@ onMounted(load)
                     <button type="button" class="icon-button" :aria-label="t('common.cancel')" :data-tooltip="t('common.cancel')" @click="stopEdit(m)">🚫</button>
                   </div>
                 </form>
-                <template v-else><ColorDot :color="m.color" />{{ m.name }}</template>
-              </td>
-              <td>
-                <input
-                  type="color"
-                  :value="m.color ?? '#888888'"
-                  :aria-label="t('members.colorFor', { name: m.name })"
-                  @change="patch(m, { color: ($event.target as HTMLInputElement).value })"
-                />
-              </td>
-              <td>
-                <template v-if="m.archived_at">
-                  {{ t('members.archivedOn', { date: d(new Date(m.archived_at), 'short') }) }}
-                </template>
-                <template v-else>{{ t('members.active') }}</template>
+                <template v-else>{{ m.name }}</template>
               </td>
               <td>
                 <!-- Icon buttons; aria-disabled, not disabled, so the reason still shows on hover. -->
