@@ -8,6 +8,7 @@ import { parseDate } from '../dates'
 import { useGameFormat } from '../format'
 import { isAdmin } from '../setup'
 import StarDisplay from '../components/StarDisplay.vue'
+import StarRating from '../components/StarRating.vue'
 import GameIcon from '../components/GameIcon.vue'
 
 const { t, d } = useI18n()
@@ -62,10 +63,24 @@ function isSort(v: unknown): v is GameSort {
   return GAME_SORTS.includes(v as GameSort)
 }
 
+/** Advanced filters: applied here, to the games the server sent, so they are not sent to it. */
+interface AdvancedFilters {
+  players?: number
+  max_minutes?: number
+  min_rating?: number
+  online?: boolean
+}
+type Filters = Required<Pick<GameListQuery, 'sort' | 'order'>> & GameListQuery & AdvancedFilters
+
 /** Filters and sort live in the URL so reload and back/forward keep them. */
-function fromQuery(q: LocationQuery): Required<Pick<GameListQuery, 'sort' | 'order'>> & GameListQuery {
+function fromQuery(q: LocationQuery): Filters {
   const str = (v: unknown) => (typeof v === 'string' ? v : '')
+  const num = (v: unknown) => (str(v) !== '' && Number.isFinite(Number(v)) ? Number(v) : undefined)
   return {
+    players: num(q.players),
+    max_minutes: num(q.max_minutes),
+    min_rating: num(q.min_rating),
+    online: q.online === 'true' || undefined,
     q: str(q.q),
     label: [q.label ?? []].flat().filter((l): l is string => typeof l === 'string' && l !== ''),
     archived: q.archived === 'all' ? 'all' : undefined,
@@ -100,9 +115,32 @@ function ariaSort(col?: GameSort) {
   if (!col || query.value.sort !== col) return undefined
   return query.value.order === 'asc' ? 'ascending' : 'descending'
 }
-const hasFilters = computed(() => Boolean(query.value.q || query.value.label?.length))
+const hasAdvanced = computed(() => {
+  const { players, max_minutes, min_rating, online } = query.value
+  return players !== undefined || max_minutes !== undefined || min_rating !== undefined || Boolean(online)
+})
+const hasFilters = computed(() => Boolean(query.value.q || query.value.label?.length || hasAdvanced.value))
+/** Opened on load when one of its filters is set; then only the user, or "Clear filters", closes it. */
+const advancedOpen = ref(hasAdvanced.value || query.value.archived === 'all')
 
-function update(patch: Partial<GameListQuery>) {
+/** A game with an unknown value (no player counts, duration or ratings) does not match that filter. */
+function matchesAdvanced(g: Game, f: AdvancedFilters): boolean {
+  const { players, max_minutes, min_rating } = f
+  if (players !== undefined) {
+    if (g.min_players === null && g.max_players === null) return false
+    // One bound only: "2+" or "up to 4".
+    if (players < (g.min_players ?? 1) || players > (g.max_players ?? Infinity)) return false
+  }
+  if (max_minutes !== undefined && (g.est_minutes === null || g.est_minutes > max_minutes)) return false
+  if (min_rating !== undefined && (g.avg_rating === null || g.avg_rating < min_rating)) return false
+  return !f.online || Boolean(g.online_game_url)
+}
+const shownOwned = computed(() => owned.value.filter((g) => matchesAdvanced(g, query.value)))
+
+/** A number field's value for the URL: empty clears the filter. */
+const numberValue = (e: Event) => (e.target as HTMLInputElement).value === '' ? undefined : (e.target as HTMLInputElement).valueAsNumber
+
+function update(patch: Partial<Filters>) {
   const next = { ...query.value, ...patch }
   const q: Record<string, string | string[]> = {}
   for (const [k, v] of Object.entries(next)) {
@@ -113,8 +151,9 @@ function update(patch: Partial<GameListQuery>) {
 }
 
 function clearFilters() {
+  advancedOpen.value = false
   search.value = ''
-  update({ q: '', label: [], archived: undefined })
+  update({ q: '', label: [], archived: undefined, players: undefined, max_minutes: undefined, min_rating: undefined, online: undefined })
 }
 
 function toggleLabel(label: string, on: boolean) {
@@ -151,8 +190,8 @@ async function load() {
   error.value = ''
   try {
     // The filters narrow only your games; games you do not own always all show, in the same sort.
-    const { sort, order } = query.value
-    const [filtered, all] = await Promise.all([api.listGames(query.value), api.listGames({ sort, order })])
+    const { sort, order, players, max_minutes, min_rating, online, ...rest } = query.value
+    const [filtered, all] = await Promise.all([api.listGames({ ...rest, sort, order }), api.listGames({ sort, order })])
     if (mine === loadSeq) {
       owned.value = filtered.filter((g) => g.owned_by === null)
       notOwned.value = all.filter((g) => g.owned_by !== null)
@@ -164,7 +203,11 @@ async function load() {
   }
 }
 
-watch(query, load, { deep: true })
+// The advanced filters apply here, so only a change to the others asks the server again.
+watch(() => {
+  const { players, max_minutes, min_rating, online, ...rest } = query.value
+  return JSON.stringify(rest)
+}, load)
 onMounted(async () => {
   search.value = query.value.q ?? ''
   load()
@@ -206,16 +249,7 @@ onMounted(async () => {
         </li>
       </ul>
     </details>
-    <label>
-      <input
-        type="checkbox"
-        role="switch"
-        :checked="query.archived === 'all'"
-        @change="update({ archived: ($event.target as HTMLInputElement).checked ? 'all' : undefined })"
-      />
-      {{ t('games.archivedFilter') }}
-    </label>
-    <button type="button" class="secondary outline small" :disabled="!hasFilters && !query.archived" @click="clearFilters">
+    <button type="button" class="secondary outline" :disabled="!hasFilters && !query.archived" @click="clearFilters">
       {{ t('games.clearFilters') }}
     </button>
     <!-- Only below 900px, where the table hides its clickable headers. -->
@@ -236,13 +270,60 @@ onMounted(async () => {
         <option value="desc">{{ t('games.desc') }}</option>
       </select>
     </div>
+    <!-- Full width, under the row above. -->
+    <details
+      class="accordion advanced-filters"
+      :open="advancedOpen"
+      @toggle="advancedOpen = ($event.target as HTMLDetailsElement).open"
+    >
+      <summary>{{ t('games.advancedFilters') }}</summary>
+      <div class="grid">
+        <label>
+          {{ t('games.filterPlayers') }}
+          <input type="number" min="1" step="1" inputmode="numeric" :value="query.players" @input="update({ players: numberValue($event) })" />
+        </label>
+        <label>
+          {{ t('games.filterMaxMinutes') }}
+          <input type="number" min="1" step="1" inputmode="numeric" :value="query.max_minutes" @input="update({ max_minutes: numberValue($event) })" />
+        </label>
+        <!-- The stars' fieldset names itself for screen readers; this text is for sight only. -->
+        <div class="min-rating">
+          <span aria-hidden="true">{{ t('games.filterMinRating') }}</span>
+          <StarRating
+            id="min-rating"
+            :model-value="query.min_rating ?? null"
+            :label="t('games.filterMinRating')"
+            clearable
+            @update:model-value="update({ min_rating: $event || undefined })"
+          />
+        </div>
+      </div>
+      <label>
+        <input
+          type="checkbox"
+          role="switch"
+          :checked="query.online"
+          @change="update({ online: ($event.target as HTMLInputElement).checked || undefined })"
+        />
+        {{ t('games.filterOnline') }}
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          role="switch"
+          :checked="query.archived === 'all'"
+          @change="update({ archived: ($event.target as HTMLInputElement).checked ? 'all' : undefined })"
+        />
+        {{ t('games.archivedFilter') }}
+      </label>
+    </details>
   </form>
   </search>
 
   <p v-if="loading && owned.length + notOwned.length === 0" aria-busy="true">{{ t('common.loading') }}</p>
   <p v-else-if="error" role="alert" class="error">{{ error }}</p>
   <template v-else>
-    <section v-for="list in [{ title: 'games.myGames', games: owned }, { title: 'games.notOwned', games: notOwned }]" v-show="list.games.length || list.title === 'games.myGames'" :key="list.title">
+    <section v-for="list in [{ title: 'games.myGames', games: shownOwned }, { title: 'games.notOwned', games: notOwned }]" v-show="list.games.length || list.title === 'games.myGames'" :key="list.title">
       <header class="page-header">
         <article class="title-card">
           <h2>{{ t(list.title) }}</h2>

@@ -59,13 +59,10 @@ async function pick(kind: 'random' | 'dust') {
         </header>
         <template v-if="picked">
           <h2><RouterLink :to="`/games/${picked.id}`" @click="dialog?.close()">{{ picked.name }}</RouterLink></h2>
-          <img
-            v-if="picked.image"
-            class="game-cover"
-            :src="picked.image"
-            :alt="t('games.coverOf', { name: picked.name })"
-            referrerpolicy="no-referrer"
-          />
+          <!-- Boxed like the game page's cover. -->
+          <span v-if="picked.image" class="cover-box">
+            <img :src="picked.image" :alt="t('games.coverOf', { name: picked.name })" referrerpolicy="no-referrer" />
+          </span>
           <dl class="details">
             <dt>{{ t('games.fields.labels') }}</dt>
             <dd>{{ picked.labels.join(', ') || '—' }}</dd>

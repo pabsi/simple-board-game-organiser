@@ -138,13 +138,6 @@ function cancel() {
       <!-- Save is outside the form, so form= ties it to it. -->
       <div v-if="!loading" class="actions">
         <button
-          type="button"
-          class="icon-button"
-          :aria-label="t('common.cancel')"
-          :data-tooltip="t('common.cancel')"
-          @click="cancel"
-        >🚫</button>
-        <button
           type="submit"
           form="game-form"
           class="icon-button"
@@ -153,6 +146,13 @@ function cancel() {
           :aria-busy="saving"
           :disabled="saving"
         >💾</button>
+        <button
+          type="button"
+          class="icon-button"
+          :aria-label="t('common.cancel')"
+          :data-tooltip="t('common.cancel')"
+          @click="cancel"
+        >🚫</button>
       </div>
     </article>
   </header>

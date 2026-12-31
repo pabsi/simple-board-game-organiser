@@ -93,8 +93,8 @@ onMounted(async () => {
             <ul v-if="stats.least_recently_played.length">
               <li v-for="g in stats.least_recently_played" :key="g.id">
                 <RouterLink :to="`/games/${g.id}`"><GameIcon :src="g.image" />{{ g.name }}</RouterLink>
-                <span class="muted">
-                  · {{ g.last_played_on ? d(parseDate(g.last_played_on), 'short') : t('games.never') }}
+                <span class="muted push-right">
+                  {{ g.last_played_on ? d(parseDate(g.last_played_on), 'short') : t('games.never') }}
                 </span>
               </li>
             </ul>

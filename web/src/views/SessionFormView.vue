@@ -57,6 +57,13 @@ const memberOptions = computed(() =>
   members.value.filter((m) => !m.archived_at || existing.value?.players.some((p) => p.id === m.id)),
 )
 
+/** Players shown in the dropdown: those whose name contains the typed text. */
+const playerFilter = ref('')
+const filteredMembers = computed(() => {
+  const typed = playerFilter.value.trim().toLocaleLowerCase()
+  return memberOptions.value.filter((m) => m.name.toLocaleLowerCase().includes(typed))
+})
+
 /** Winners are picked from the session's players (R12). */
 const winnerOptions = computed(() => memberOptions.value.filter((m) => form.member_ids.includes(m.id)))
 watch(
@@ -185,9 +192,32 @@ function invalid(field: string) {
 </script>
 
 <template>
-  <h1>{{ sessionId !== null ? t('sessions.editTitle') : scheduled ? t('sessions.scheduleTitle') : t('sessions.newTitle') }}</h1>
+  <header class="page-header">
+    <article class="title-card">
+      <h1>{{ sessionId !== null ? t('sessions.editTitle') : scheduled ? t('sessions.scheduleTitle') : t('sessions.newTitle') }}</h1>
+      <!-- Save is outside the form, so form= ties it to it. -->
+      <div v-if="!loading" class="actions">
+        <button
+          type="submit"
+          form="session-form"
+          class="icon-button"
+          :aria-label="t('common.save')"
+          :data-tooltip="t('common.save')"
+          :aria-busy="saving"
+          :disabled="saving"
+        >💾</button>
+        <RouterLink
+          :to="returnTo"
+          role="button"
+          class="icon-button"
+          :aria-label="t('common.cancel')"
+          :data-tooltip="t('common.cancel')"
+        >🚫</RouterLink>
+      </div>
+    </article>
+  </header>
   <p v-if="loading" aria-busy="true">{{ t('common.loading') }}</p>
-  <form v-else class="game-form" novalidate @submit.prevent="save">
+  <form v-else id="session-form" class="game-form" novalidate @submit.prevent="save">
     <p v-if="formError" role="alert" class="error">{{ formError }}</p>
 
     <label>
@@ -229,11 +259,31 @@ function invalid(field: string) {
     <div class="grid">
       <fieldset :aria-invalid="invalid('member_ids')">
         <legend>{{ t('sessions.fields.players') }} *</legend>
-        <label v-for="m in memberOptions" :key="m.id">
-          <input v-model="form.member_ids" type="checkbox" :value="m.id" />
-          <ColorDot :color="m.color" />{{ m.name }}
-          <span v-if="m.archived_at" class="badge muted">{{ t('members.archived') }}</span>
-        </label>
+        <!-- Pico dropdown: the chosen names when closed; a name filter and the checkboxes when open. -->
+        <details class="dropdown player-picker">
+          <summary :aria-invalid="invalid('member_ids')" :class="{ chosen: winnerOptions.length }">
+            {{ winnerOptions.length ? winnerOptions.map((m) => m.name).join(', ') : t('sessions.pickPlayers') }}
+          </summary>
+          <ul>
+            <li>
+              <!-- Enter would submit the form. -->
+              <input
+                v-model="playerFilter"
+                type="search"
+                :placeholder="t('games.search')"
+                :aria-label="t('games.search')"
+                @keydown.enter.prevent
+              />
+            </li>
+            <li v-for="m in filteredMembers" :key="m.id">
+              <label>
+                <input v-model="form.member_ids" type="checkbox" :value="m.id" />
+                <ColorDot :color="m.color" />{{ m.name }}
+                <span v-if="m.archived_at" class="badge muted">{{ t('members.archived') }}</span>
+              </label>
+            </li>
+          </ul>
+        </details>
         <small v-if="errors.member_ids" class="error">{{ fieldMessage(errors.member_ids) }}</small>
       </fieldset>
 
@@ -257,8 +307,8 @@ function invalid(field: string) {
       <small v-if="errors.notes">{{ fieldMessage(errors.notes) }}</small>
     </label>
 
-    <div class="actions">
-      <button type="submit" :aria-busy="saving" :disabled="saving">{{ t('common.save') }}</button>
+    <!-- Calendar, share and delete; nothing left here for a new past session. -->
+    <div v-if="scheduled || sessionId !== null" class="actions">
       <button v-if="scheduled" type="button" class="secondary outline" :disabled="form.game_id === ''" @click="exportIcs">
         📅 {{ t('sessions.addToCalendar') }}
       </button>
@@ -268,7 +318,6 @@ function invalid(field: string) {
         :game-link="games.find((g) => g.id === form.game_id)?.link"
         class="drop-up"
       />
-      <RouterLink :to="returnTo" role="button" class="secondary outline">{{ t('common.cancel') }}</RouterLink>
       <button v-if="sessionId !== null" type="button" class="danger push-right" @click="confirmDelete = true">
         {{ t('common.delete') }}
       </button>
