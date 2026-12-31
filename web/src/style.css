@@ -63,7 +63,6 @@ body {
 
 .app-main {
   padding: var(--pico-spacing);
-  max-width: 1600px;
   min-width: 0; /* a grid item otherwise grows to its widest content (a wide table) and widens the page */
 }
 
@@ -434,6 +433,7 @@ tr.is-archived td:not(:last-child) {
 
 .icon-button[aria-disabled='true'] {
   opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .icon-button:is(:hover, :focus-visible):not([aria-disabled='true']) {
@@ -477,6 +477,25 @@ tr.is-archived td:not(:last-child) {
 .labels-filter ul {
   max-height: 18rem;
   overflow-y: auto;
+}
+
+.filters > button {
+  width: auto;
+  margin-bottom: 0;
+}
+
+/* Laid out like the number fields beside it: text above, stars below. */
+.min-rating {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--pico-spacing) * 0.375);
+  margin-bottom: var(--pico-spacing);
+}
+
+/* Games page: on a row of its own, under the search field and the others. */
+.filters .advanced-filters {
+  flex-basis: 100%;
+  margin-bottom: 0;
 }
 
 .filters .sort {
@@ -676,6 +695,8 @@ tr.is-archived td:not(:last-child) {
   --pico-color-sand-100: #e8e2d2;
   --pico-color-sand-200: #ccc6b4;
   --pico-color-slate-50: #eff1f4;
+  --pico-color-slate-150: #cfd5e2;
+  --pico-color-slate-750: #333c4e;
   --pico-color-slate-850: #202632;
 }
 
@@ -706,6 +727,19 @@ button.dust:is(:hover, :active, :focus) {
 
 .pick-dialog article {
   width: min(28rem, 100%);
+  /* Pico's side padding, doubled; its header follows it too. */
+  --pico-block-spacing-horizontal: calc(var(--pico-spacing) * 2);
+}
+
+/* Pico's close button is 1rem tall and floats at the top of the title's taller line, so it sat high:
+ * as tall as that line, its centred icon lines up with the title. */
+dialog > article > header button[rel='prev'] {
+  height: calc(1rem * var(--pico-line-height));
+}
+
+.pick-dialog .cover-box {
+  display: block;
+  margin-bottom: var(--pico-spacing);
 }
 
 .pick-dialog h2 {
@@ -1218,10 +1252,6 @@ button.small {
 }
 
 @media (min-width: 1800px) {
-  .app-main:has(> .home) {
-    max-width: 2400px;
-  }
-
   .home:has(> .home-side) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(26rem, 40%);
@@ -1548,7 +1578,7 @@ button.small {
   height: 100%;
   padding: var(--card-padding);
   border-radius: 1.25rem;
-  background: var(--pico-color-slate-50);
+  background: linear-gradient(var(--pico-color-slate-50), var(--pico-color-slate-150));
   text-align: center;
   text-decoration: none;
   /* --tilt-x and --tilt-y are set by GamesView while the mouse is over the card; --zoom on hover. */
@@ -1560,7 +1590,7 @@ button.small {
 
 /* Slate 50 is near-white: the dark theme takes Pico's slate from the other end of the scale. */
 [data-theme='dark'] .game-grid a {
-  background: var(--pico-color-slate-850);
+  background: linear-gradient(var(--pico-color-slate-750), var(--pico-color-slate-850));
 }
 
 /* Zoom in and lift with a shadow on every side. */
@@ -1609,26 +1639,6 @@ button.small {
 /* Inline, the icon sat on the text baseline, a little below the button's centre. */
 .view-toggle svg {
   display: block;
-}
-
-.game-cover {
-  display: block;
-  /* Same height whatever the picture's size; the width follows its proportions. */
-  height: 256px;
-  width: auto;
-  /* A very wide picture shrinks to fit instead of overflowing, and keeps its proportions. */
-  max-width: 100%;
-  object-fit: contain;
-  margin-bottom: var(--pico-spacing);
-  border-radius: var(--pico-border-radius);
-  /* Offset with negative spread keeps the shadow off the top and left edges. */
-  box-shadow: 10px 10px 16px -3px rgb(0 0 0 / 40%);
-}
-
-@media (max-width: 576px) {
-  .game-cover {
-    height: 128px;
-  }
 }
 
 /* Admin: progress of fetching game pictures, pinned to the bottom of the page. */
@@ -1729,4 +1739,15 @@ details.dropdown.icon-menu > summary::after {
 details.dropdown.icon-menu > summary + ul {
   left: auto;
   right: 0;
+}
+
+/* Session form players dropdown: chosen names on one line, cut with an ellipsis. */
+details.dropdown.player-picker > summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+details.dropdown.player-picker > summary.chosen {
+  color: var(--pico-form-element-color);
 }

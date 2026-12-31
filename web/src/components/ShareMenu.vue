@@ -17,10 +17,10 @@ const links = computed(() => {
     `${t('sessions.fields.players')}: ${s.players.map((p) => p.name).join(', ')}`,
     s.notes ?? '',
   ].filter(Boolean).join('\n')
-  // The game's page (BGG, Zacatrus…); Telegram needs a link, so a game without one shares the sessions list.
+  // Only Telegram, which needs a link: the game's page (BGG, Zacatrus…), or the sessions list for a game without one.
   const url = props.gameLink || new URL(router.resolve('/sessions').href, location.origin).href
   return [
-    { name: 'WhatsApp', href: `https://web.whatsapp.com/send?text=${encodeURIComponent(`${text}\n${url}`)}` },
+    { name: 'WhatsApp', href: `https://wa.me/?text=${encodeURIComponent(text)}` },
     { name: 'Telegram', href: `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}` },
   ]
 })

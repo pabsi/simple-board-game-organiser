@@ -2,11 +2,12 @@
 /**
  * 1–5 star input built on a radio group, so it works with the keyboard
  * (arrow keys) and screen readers. Emits the chosen value; the parent saves it.
+ * clearable: picking the chosen star again emits 0 (none).
  */
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const props = defineProps<{ id: string; modelValue: number | null; label: string; disabled?: boolean }>()
+const props = defineProps<{ id: string; modelValue: number | null; label: string; disabled?: boolean; clearable?: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [number] }>()
 const { t } = useI18n()
 const hover = ref<number | null>(null)
@@ -34,6 +35,7 @@ function lit(n: number) {
         :value="n"
         :checked="modelValue === n"
         @change="onChange($event, n)"
+        @click="clearable && modelValue === n && emit('update:modelValue', 0)"
       />
       <label :for="`${id}-${n}`" :class="{ lit: lit(n) }" :title="t('ratings.nStars', { n }, n)" @mouseenter="hover = disabled ? null : n">
         <span aria-hidden="true">★</span>

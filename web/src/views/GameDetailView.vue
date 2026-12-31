@@ -181,13 +181,14 @@ async function remove() {
             :data-tooltip="game.archived_at ? t('games.restore') : t('games.archive')"
             @click="setArchived(!game.archived_at)"
           >{{ game.archived_at ? '📤' : '📥' }}</button>
+          <!-- aria-disabled, not disabled, so the reason still shows on hover. -->
           <button
-            v-if="game.session_count === 0"
             type="button"
             class="icon-button"
             :aria-label="t('common.delete')"
-            :data-tooltip="t('common.delete')"
-            @click="confirmDelete = true"
+            :data-tooltip="game.session_count > 0 ? t('games.cannotDelete') : t('common.delete')"
+            :aria-disabled="game.session_count > 0 ? 'true' : undefined"
+            @click="game.session_count > 0 || (confirmDelete = true)"
           >🗑️</button>
         </div>
       </article>
@@ -279,9 +280,6 @@ async function remove() {
       <p class="notes">{{ game.notes }}</p>
     </section>
 
-    <p v-if="game.session_count > 0" class="muted">
-      <small>{{ t('games.cannotDelete', { n: game.session_count }, game.session_count) }}</small>
-    </p>
     <section>
       <header class="page-header">
         <article class="title-card">
